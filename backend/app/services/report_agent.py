@@ -1681,7 +1681,10 @@ class ReportAgent:
         self, 
         progress_callback: Optional[Callable[[str, int, str], None]] = None,
         report_id: Optional[str] = None,
-        use_v2: Optional[bool] = None
+        use_v2: Optional[bool] = None,
+        analyst_signature: Optional[str] = None,
+        calibration_result: Optional[Dict[str, Any]] = None,
+        allow_draft: bool = True,
     ) -> Report:
         """
         生成完整报告（分章节实时输出）
@@ -1763,16 +1766,27 @@ class ReportAgent:
                 bundle_data = v2_helper._ensure_analytics_bundle(self.simulation_id)
                 st = SimulationManager().get_simulation(self.simulation_id)
                 sctx = load_study_context(st.project_id) if (st and st.project_id) else None
+                eff_sig = analyst_signature if analyst_signature is not None else bundle_data.get("analyst_signature")
+                eff_cal = calibration_result if calibration_result is not None else bundle_data.get("calibration_result")
                 v2_res = ReportBuilderV3().build_report(
                     report_id=report_id,
                     simulation_id=self.simulation_id,
                     bundle=bundle_data,
                     study_context=sctx,
+                    analyst_signature=eff_sig,
+                    calibration_result=eff_cal,
                 )
+                val_status = str((v2_res.get("validation_report") or {}).get("status") or "PASS")
+                is_blocked = val_status in ("BLOCKED", "BLOQUEADO")
+                if is_blocked and not allow_draft:
+                    raise ValueError("Informe bloqueado por validador de consistencia V3")
                 manifest = v2_res["manifest"]
+                summary_text = manifest["summary"]
+                if is_blocked:
+                    summary_text = f"[BLOQUEADO POR VALIDADOR — BORRADOR NO PUBLICABLE] {summary_text}"
                 report.outline = ReportOutline(
                     title=manifest["title"],
-                    summary=manifest["summary"],
+                    summary=summary_text,
                     sections=[
                         ReportSection(title=c["title"], content=c["content_markdown"])
                         for c in v2_res["chapters"]

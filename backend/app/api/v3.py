@@ -317,7 +317,22 @@ def generate_v3_report():
         bundle=bundle,
         study_context=sctx,
         analyst_signature=analyst_sig,
+        calibration_result=data.get("calibration_result"),
+        real_data_batch=data.get("real_data_batch"),
     )
+    val_status = str((res.get("validation_report") or {}).get("status") or "BLOCKED")
+    if val_status in ("BLOCKED", "BLOQUEADO") and not bool(data.get("allow_draft", False)):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "error": "informe bloqueado por validador",
+                    "blocking_errors": (res.get("validation_report") or {}).get("blocking_errors", []),
+                    "validation_report": res.get("validation_report"),
+                }
+            ),
+            422,
+        )
     return jsonify({"success": True, "data": res})
 
 
