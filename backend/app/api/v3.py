@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -367,20 +368,44 @@ def get_compliance_records():
 
 @v3_bp.route("/project/<project_id>/data", methods=["DELETE"])
 def delete_project_data_compliance(project_id: str):
-    """Elimina datos del proyecto bajo demanda (Ley 1581 Habeas Data)."""
+    """Elimina datos del proyecto bajo demanda (Ley 1581 Habeas Data) con rol admin y auditoría."""
     import shutil
+
+    admin_key = request.headers.get("X-Admin-Key", "")
+    expected_admin = Config.ADMIN_API_KEY or ""
+    if not expected_admin or not hmac.compare_digest(admin_key, expected_admin):
+        return jsonify({"success": False, "error": "Requiere credencial de administrador X-Admin-Key"}), 403
+
+    payload = request.get_json(silent=True) or {}
+    confirm_id = request.headers.get("X-Confirm-Delete") or str(payload.get("confirm_project_id") or "")
+    if confirm_id.strip() != project_id:
+        return jsonify({"success": False, "error": "Se requiere confirmación explícita X-Confirm-Delete con el project_id"}), 400
 
     pdir = _resolve_project_dir(project_id)
     existed = pdir.exists()
     if existed:
         shutil.rmtree(pdir, ignore_errors=True)
+
+    deleted_at = datetime.now(timezone.utc).isoformat()
+    audit_path = Path(Config.UPLOAD_FOLDER) / "audit_log.jsonl"
+    audit_path.parent.mkdir(parents=True, exist_ok=True)
+    audit_entry = {
+        "timestamp": deleted_at,
+        "action": "delete_project_data",
+        "project_id": project_id,
+        "actor": request.headers.get("X-Actor-Id", "admin"),
+        "existed": existed,
+    }
+    with audit_path.open("a", encoding="utf-8") as af:
+        af.write(json.dumps(audit_entry, ensure_ascii=False) + "\n")
+
     return jsonify(
         {
             "success": True,
             "data": {
                 "project_id": project_id,
                 "deleted": existed,
-                "deleted_at": datetime.now(timezone.utc).isoformat(),
+                "deleted_at": deleted_at,
             },
         }
     )
