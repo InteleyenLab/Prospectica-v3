@@ -162,6 +162,7 @@ class FunnelFinanceEngine:
 
         base_leads_m1 = 220 if ticket_a_prob < 20_000 else (80 if ticket_a_prob > 250_000 else 180)
         monthly_rows: List[Dict[str, Any]] = []
+        base_monthly_details: List[Dict[str, Any]] = []
         quarterly_rows: List[Dict[str, Any]] = []
         cum_cash = 0.0
         break_even_month: Optional[int] = None
@@ -193,7 +194,8 @@ class FunnelFinanceEngine:
             )
 
             if sc["name"] == "base":
-                monthly_rows = sc_monthly_details[:12]
+                base_monthly_details = list(sc_monthly_details)
+                monthly_rows = base_monthly_details[:12]
                 cum_cash = sc_cum
                 break_even_month = sc_be_month
                 for q_idx in range(4):
@@ -417,7 +419,7 @@ class FunnelFinanceEngine:
             "scenario_probabilities_sum_pct": sum(s["probability_pct"] for s in scenario_summaries),
             "projection_24m": {
                 "monthly_m1_m12": monthly_rows,
-                "monthly_m1_m24": sc_monthly_details if "sc_monthly_details" in locals() else monthly_rows,
+                "monthly_m1_m24": base_monthly_details,
                 "quarterly_m13_m24": quarterly_rows,
                 "base_ending_cumulative_cash": round(cum_cash, 2),
             },
