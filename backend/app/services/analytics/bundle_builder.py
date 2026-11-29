@@ -89,11 +89,19 @@ class AnalyticsBundleBuilder:
             "12": {"data_audit": data.audit.to_dict(), "corpus_coverage_pct": qual_out.get("corpus_coverage_pct"), "hypothesis_tests": stats_out.get("hypothesis_tests")},
         }
 
+        has_llm_agent = bool(data.survey_responses) and all(
+            s.get("generation_mode") == "llm_agent" for s in data.survey_responses
+        )
+        gen_mode = "llm_agent" if has_llm_agent else "heuristic"
+        audit_dict = data.audit.to_dict()
+        audit_dict["generation_mode"] = gen_mode
+
         core_payload = {
             "simulation_id": simulation_id,
             "country_code": country_code,
+            "generation_mode": gen_mode,
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "data_audit": data.audit.to_dict(),
+            "data_audit": audit_dict,
             "weighting_and_stats": stats_out,
             "cx_and_polarization": cx_out,
             "pricing_econometrics": pricing_out,

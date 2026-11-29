@@ -42,8 +42,14 @@ def compute_confidence_grade(
     has_real_data: bool = False,
     validation_status: str = "PASS",
     triangulation_ok: bool = True,
+    is_heuristic: bool = False,
 ) -> Dict[str, Any]:
     """Calcula el Semáforo de Confianza A/B/C/D (§4.3)."""
+    if is_heuristic:
+        return {
+            "grade": "D",
+            "label": "SIMULACIÓN HEURÍSTICA — NO USAR PARA DECISIONES (Confianza Baja)",
+        }
     if validation_status == "BLOCKED" or calibration_gate == "NO APROBADO":
         grade = "D"
         label = "Confianza Baja — Requiere corrección o validación en campo antes de invertir"
@@ -98,12 +104,15 @@ class ReportBuilderV3:
         opt_p = float(gg.get("optimal_price") or (vw.get("nms") or {}).get("optimal_revenue_price") or sctx.get("reference_price_cop") or 50000.0)
         nps_val = float((cx.get("nps") or {}).get("nps", 0.0))
         triangulation_ok = bool(tam.get("triangulation_within_3x", True))
+        gen_mode = str(bundle.get("generation_mode") or audit.get("generation_mode") or "heuristic")
+        is_heuristic = gen_mode != "llm_agent"
 
         prelim_conf = compute_confidence_grade(
             calibration_gate=str(cal.get("gate", "APROBADO")),
             has_real_data=bool(real_data_batch and int(real_data_batch.get("real_trials", 0)) >= 30),
             validation_status="PASS",
             triangulation_ok=triangulation_ok,
+            is_heuristic=is_heuristic,
         )
 
         report_dir = Path(output_dir) if output_dir else (Path(Config.UPLOAD_FOLDER) / "reports" / report_id)
@@ -112,9 +121,10 @@ class ReportBuilderV3:
         chapters_dir.mkdir(parents=True, exist_ok=True)
 
         chapters_out: List[Dict[str, Any]] = []
+        watermark = "> ⚠️ **MARCA DE AGUA: SIMULACIÓN HEURÍSTICA — NO USAR PARA DECISIONES**\n\n" if is_heuristic else ""
         md_parts: List[str] = [
             f"# {project_name} · Estudio de Inteligencia de Mercados V3 ({simulation_id})\n",
-            f"> **Semáforo de Confianza:** **Grado {prelim_conf['grade']}** — {prelim_conf['label']}\n",
+            watermark + f"> **Semáforo de Confianza:** **Grado {prelim_conf['grade']}** — {prelim_conf['label']}\n",
         ]
 
         for ch_num, ch_title, ch_desc in CHAPTER_SPECS_V3:
@@ -184,6 +194,7 @@ class ReportBuilderV3:
             has_real_data=bool(real_data_batch and int(real_data_batch.get("real_trials", 0)) >= 30),
             validation_status=str(validation.get("status", "PASS")),
             triangulation_ok=triangulation_ok,
+            is_heuristic=is_heuristic,
         )
         (report_dir / "validation_report.json").write_text(
             json.dumps(validation, ensure_ascii=False, indent=2),
@@ -274,11 +285,19 @@ class ReportBuilderV3:
         bundle = kw["bundle"]
 
         if ch == 0:
+            gen_mode = str(bundle.get("generation_mode") or audit.get("generation_mode") or "heuristic")
+            heuristic_warn = (
+                "> ⚠️ **MARCA DE AGUA: SIMULACIÓN HEURÍSTICA — NO USAR PARA DECISIONES**\n\n"
+                if gen_mode != "llm_agent"
+                else ""
+            )
             return (
-                f"> {SYNTHETIC_DISCLOSURE_NOTICE}\n\n"
+                heuristic_warn
+                + f"> {SYNTHETIC_DISCLOSURE_NOTICE}\n\n"
                 "| Campo de Transparencia | Detalle |\n|---|---|\n"
                 f"| Proyecto evaluado | **{pname}** `[CLIENTE]` |\n"
-                f"| Naturaleza de datos primarios simulados | Agentes sintéticos calibrados `[SINTÉTICO·CALIBRADO]` |\n"
+                f"| Modo de generación | `{gen_mode}` |\n"
+                f"| Naturaleza de datos primarios simulados | Agentes sintéticos (`{gen_mode}`) |\n"
                 f"| Cobertura de Base de Datos | {audit.get('db_coverage_pct', 100.0)}% (`surveys={audit.get('surveys_analyzed', 0)}`, `events={audit.get('events_analyzed', 0)}`) |\n"
                 f"| Hash SHA-256 de analítica | `{bundle.get('sha256_hash', '')}` |\n"
             )

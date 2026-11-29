@@ -54,6 +54,7 @@ class StructuredSurveyRecord(BaseModel):
     main_objection: str
     verbatim_response: str
     respondent_weight: float = 1.0
+    generation_mode: str = "heuristic"
     created_at: str
 
 
@@ -137,7 +138,7 @@ class SurveyEngine:
                 if cancel_checker and cancel_checker():
                     break
                 for alloc in batch:
-                    all_records.append(self._synthesize_record(alloc, study_topic, prices, seed_offset=study_seed))
+                    all_records.append(self._heuristic_baseline_record(alloc, study_topic, prices, seed_offset=study_seed))
                 if progress_callback:
                     progress_callback(len(all_records), sample_size, f"Lote {b_idx+1}/{len(batches)}")
         else:
@@ -177,6 +178,7 @@ class SurveyEngine:
             "requested_n": sample_size,
             "completed_n": inserted,
             "use_llm": use_llm,
+            "generation_mode": "heuristic" if not use_llm else "llm_batch_override",
             "llm_recovered_batches": llm_recovered_batches,
             "pricing_mode": "comision_pct" if is_commission_mode else "cop",
             "evaluated_ladder": prices,
@@ -233,11 +235,11 @@ class SurveyEngine:
         records: List[StructuredSurveyRecord] = []
         for alloc in batch:
             llm_override = llm_by_slot.get(alloc.slot_index)
-            records.append(self._synthesize_record(alloc, study_topic, prices, llm_override=llm_override))
+            records.append(self._heuristic_baseline_record(alloc, study_topic, prices, llm_override=llm_override))
         return records, recovered
 
     @staticmethod
-    def _synthesize_record(
+    def _heuristic_baseline_record(
         alloc: DemographicAllocation,
         study_topic: str,
         prices: List[int],
@@ -370,5 +372,9 @@ class SurveyEngine:
             main_objection=main_obj,
             verbatim_response=verbatim,
             respondent_weight=1.0,
+            generation_mode="llm_batch_override" if llm_override else "heuristic",
             created_at=datetime.now(timezone.utc).isoformat(),
         )
+
+    # Alias legado para compatibilidad con el script de diagnóstico del Anexo B
+    _synthesize_record = _heuristic_baseline_record
