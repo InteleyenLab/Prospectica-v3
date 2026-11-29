@@ -17,8 +17,15 @@ else:
 class Config:
     """Flask配置类"""
     
-    # Flask配置
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'prospectica-secret-key')
+    # Flask y Seguridad API
+    SECRET_KEY = os.environ.get('SECRET_KEY')
+    API_KEY = os.environ.get('API_KEY')
+    ADMIN_API_KEY = os.environ.get('ADMIN_API_KEY')
+    ALLOWED_ORIGINS = [
+        o.strip()
+        for o in os.environ.get('ALLOWED_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000').split(',')
+        if o.strip()
+    ]
     DEBUG = os.environ.get('FLASK_DEBUG', 'False').lower() == 'true'
     
     # JSON配置 - 禁用ASCII转义，让中文直接显示
@@ -71,6 +78,10 @@ class Config:
     def validate(cls) -> list[str]:
         """验证必要配置"""
         errors: list[str] = []
+        if not cls.SECRET_KEY:
+            errors.append("SECRET_KEY es obligatoria")
+        if not cls.API_KEY:
+            errors.append("API_KEY es obligatoria")
         if not cls.LLM_API_KEY:
             errors.append("LLM_API_KEY 未配置")
         if not cls.ZEP_API_KEY:
