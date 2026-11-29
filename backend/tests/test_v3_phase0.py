@@ -24,6 +24,18 @@ from app.services.survey_engine import SurveyEngine
 from app.services.validators import ReportValidator
 
 
+def _valid_calibration() -> dict:
+    return {
+        "executed": True,
+        "gate": "APROBADO",
+        "anchors_count": 16,
+        "verified_anchors_count": 16,
+        "sector_geo_anchors": 6,
+        "all_dated": True,
+        "all_verified": True,
+    }
+
+
 def _build_valid_bundle() -> tuple[dict, dict]:
     sctx = extract_and_build_study_context(
         project_id="proj_p0_valid",
@@ -36,7 +48,13 @@ def _build_valid_bundle() -> tuple[dict, dict]:
         use_llm=False,
     )
     confirm_study_context("proj_p0_valid", confirmed_by="analista_test")
+    sctx["confirmed"] = True
     sec = SecondaryResearchEngine().run(sctx)
+    for idx, entry in enumerate(sec.get("evidence_ledger") or []):
+        entry["verified"] = True
+        entry["label"] = "[VERIFICADO]"
+        entry["snapshot_path"] = f"tests/fixtures/snap_{idx:02d}.html"
+    sec["verified_sources_count"] = len(sec.get("evidence_ledger") or [])
     fin = FunnelFinanceEngine().analyze(
         country_code="co",
         optimal_price_a=70000.0,
@@ -52,6 +70,7 @@ def _build_valid_bundle() -> tuple[dict, dict]:
             "agents_analyzed": 80,
         },
         "pricing_econometrics": {
+            "mechanism_evaluated": "comision_pct",
             "van_westendorp": {"pmc": 35000.0, "opp": 52000.0, "idp": 65000.0, "pme": 110000.0},
             "gabor_granger": {"optimal_price": 70000.0},
         },
@@ -152,8 +171,16 @@ def test_p0_survey_engine_supports_commission_pct(tmp_path: Path):
 
 def test_p0_validators_pass_valid_and_block_mutations():
     bundle, sctx = _build_valid_bundle()
+    cal = _valid_calibration()
+    sig = "Dra. Camila Restrepo"
     valid_md = f"{SYNTHETIC_DISCLOSURE_NOTICE}\n\n## Capítulo 1\nResultados [SINTÉTICO·CALIBRADO] [CALCULADO]. LTV y recurrencia verificados."
-    ok = ReportValidator().validate(bundle, study_context=sctx, report_markdown=valid_md)
+    ok = ReportValidator().validate(
+        bundle,
+        study_context=sctx,
+        report_markdown=valid_md,
+        analyst_signature=sig,
+        calibration_result=cal,
+    )
     assert ok["status"] == "PASS"
     assert ok["can_publish"] is True
     assert ok["total_rules"] == 45
@@ -163,6 +190,8 @@ def test_p0_validators_pass_valid_and_block_mutations():
         bundle,
         study_context=sctx,
         report_markdown="Este informe cumple con Ficha Técnica ESOMAR / ISO 20252 y margen de error ±2.1%.",
+        analyst_signature=sig,
+        calibration_result=cal,
     )
     assert bad_v40["status"] == "BLOCKED"
     assert any(b["rule_id"] == "V-40" for b in bad_v40["blocking_errors"])
@@ -172,6 +201,8 @@ def test_p0_validators_pass_valid_and_block_mutations():
         bundle,
         study_context=sctx,
         report_markdown="Tabla con NPS medio de 4.5 en estrato 3.",
+        analyst_signature=sig,
+        calibration_result=cal,
     )
     assert bad_v03["status"] == "BLOCKED"
     assert any(b["rule_id"] == "V-03" for b in bad_v03["blocking_errors"])
@@ -179,7 +210,7 @@ def test_p0_validators_pass_valid_and_block_mutations():
     # Mutación V-12: etapa intermedia al 100% con fricción
     b_v12 = json.loads(json.dumps(bundle))
     b_v12["funnel_and_cdj"]["funnel_stages"][1]["share_of_total_pct"] = 100.0
-    bad_v12 = ReportValidator().validate(b_v12, study_context=sctx, report_markdown=valid_md)
+    bad_v12 = ReportValidator().validate(b_v12, study_context=sctx, report_markdown=valid_md, analyst_signature=sig, calibration_result=cal)
     assert bad_v12["status"] == "BLOCKED"
     assert any(b["rule_id"] == "V-12" for b in bad_v12["blocking_errors"])
 
@@ -188,21 +219,21 @@ def test_p0_validators_pass_valid_and_block_mutations():
     b_v17["pricing_econometrics"]["van_westendorp"]["status"] = "ok"
     b_v17["pricing_econometrics"]["van_westendorp"]["pmc"] = 150000.0
     b_v17["pricing_econometrics"]["van_westendorp"]["pme"] = 90000.0
-    bad_v17 = ReportValidator().validate(b_v17, study_context=sctx, report_markdown=valid_md)
+    bad_v17 = ReportValidator().validate(b_v17, study_context=sctx, report_markdown=valid_md, analyst_signature=sig, calibration_result=cal)
     assert any(w["rule_id"] == "V-17" for w in bad_v17["warnings"])
 
     # Mutación V-21: fricción 100% uniforme en todos los canales
     b_v21 = json.loads(json.dumps(bundle))
     for c in b_v21["funnel_and_cdj"]["cdj_channel_loops"]:
         c["friction_rate"] = 1.0
-    bad_v21 = ReportValidator().validate(b_v21, study_context=sctx, report_markdown=valid_md)
+    bad_v21 = ReportValidator().validate(b_v21, study_context=sctx, report_markdown=valid_md, analyst_signature=sig, calibration_result=cal)
     assert bad_v21["status"] == "BLOCKED"
     assert any(b["rule_id"] == "V-21" for b in bad_v21["blocking_errors"])
 
     # Mutación V-42: categoría excluida (encuesta electoral)
     sctx_v42 = json.loads(json.dumps(sctx))
     sctx_v42["offer_summary"] = "Encuesta electoral de intención de voto presidencial"
-    bad_v42 = ReportValidator().validate(bundle, study_context=sctx_v42, report_markdown=valid_md)
+    bad_v42 = ReportValidator().validate(bundle, study_context=sctx_v42, report_markdown=valid_md, analyst_signature=sig, calibration_result=cal)
     assert bad_v42["status"] == "BLOCKED"
     assert any(b["rule_id"] == "V-42" for b in bad_v42["blocking_errors"])
 
@@ -213,12 +244,19 @@ def test_p0_validators_pass_valid_and_block_mutations():
         bundle,
         study_context=sctx,
         report_markdown=valid_md + "\nEmail real: juan@empresa.co",
+        analyst_signature=sig,
+        calibration_result=cal,
     )
     assert bad_v43["status"] == "BLOCKED"
     assert any(b["rule_id"] == "V-43" for b in bad_v43["blocking_errors"])
 
 
 def test_p0_api_endpoints(tmp_path: Path, monkeypatch):
+    from app.config import Config
+    monkeypatch.setattr(Config, "SECRET_KEY", Config.SECRET_KEY or "test-secret")
+    monkeypatch.setattr(Config, "API_KEY", Config.API_KEY or "test-api-key")
+    headers = {"X-API-Key": Config.API_KEY}
+
     app = create_app()
     app.config["TESTING"] = True
     client = app.test_client()
@@ -226,6 +264,7 @@ def test_p0_api_endpoints(tmp_path: Path, monkeypatch):
     pid = "proj_api_p0_test"
     r1 = client.post(
         "/api/brief",
+        headers=headers,
         json={
             "project_id": pid,
             "brief": {
@@ -245,26 +284,30 @@ def test_p0_api_endpoints(tmp_path: Path, monkeypatch):
 
     r2 = client.post(
         "/api/study-context/confirm",
+        headers=headers,
         json={"project_id": pid, "confirmed_by": "qa_user"},
     )
     assert r2.status_code == 200
     assert r2.get_json()["data"]["confirmed"] is True
 
-    r3 = client.post("/api/research/secondary/run", json={"project_id": pid})
+    r3 = client.post("/api/research/secondary/run", headers=headers, json={"project_id": pid})
     assert r3.status_code == 200
     assert len(r3.get_json()["data"]["competitor_matrix"]) >= 8
 
-    r4 = client.get(f"/api/research/evidence?project_id={pid}")
+    r4 = client.get(f"/api/research/evidence?project_id={pid}", headers=headers)
     assert r4.status_code == 200
     assert r4.get_json()["data"]["count"] >= 1
 
     bundle, sctx = _build_valid_bundle()
     r5 = client.post(
         "/api/validators/run",
+        headers=headers,
         json={
             "bundle": bundle,
             "study_context": sctx,
-            "report_markdown": f"{SYNTHETIC_DISCLOSURE_NOTICE}\nLTV y recurrencia.",
+            "report_markdown": f"{SYNTHETIC_DISCLOSURE_NOTICE}\nResultados [SINTÉTICO·CALIBRADO] [CALCULADO]. LTV y recurrencia.",
+            "analyst_signature": "Dra. Camila Restrepo",
+            "calibration_result": _valid_calibration(),
         },
     )
     assert r5.status_code == 200

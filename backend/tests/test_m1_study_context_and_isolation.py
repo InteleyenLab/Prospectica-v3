@@ -349,6 +349,10 @@ def test_graph_ontology_and_build_persist_real_name_and_study_context(tmp_path: 
     monkeypatch.setattr(graph_api, "TaskManager", FakeTaskManager)
     monkeypatch.setattr(graph_api.threading, "Thread", DummyThread)
 
+    monkeypatch.setattr(Config, "SECRET_KEY", Config.SECRET_KEY or "test-secret")
+    monkeypatch.setattr(Config, "API_KEY", Config.API_KEY or "test-api-key")
+    headers = {"X-API-Key": Config.API_KEY}
+
     app = create_app()
     client = app.test_client()
 
@@ -356,6 +360,7 @@ def test_graph_ontology_and_build_persist_real_name_and_study_context(tmp_path: 
         mock_gen_cls.return_value.generate.return_value = mock_ontology
         resp = client.post(
             "/api/graph/ontology/generate",
+            headers=headers,
             data={
                 "simulation_requirement": (
                     "BLOQUE 1 - ROL Y MISION\n"
@@ -382,7 +387,7 @@ def test_graph_ontology_and_build_persist_real_name_and_study_context(tmp_path: 
     assert loaded_ctx is not None and loaded_ctx["project_name"] == "COFRE"
 
     # Build graph sin enviar graph_name: debe usar "COFRE", nunca "Prospéctica Market Intelligence Graph"
-    build_resp = client.post("/api/graph/build", json={"project_id": project_id})
+    build_resp = client.post("/api/graph/build", headers=headers, json={"project_id": project_id})
     assert build_resp.status_code == 200
     assert captured_task_names and "COFRE" in captured_task_names[0]
     assert "Prospéctica" not in captured_task_names[0]
@@ -405,9 +410,11 @@ def test_simulation_history_includes_project_name_and_requirement_fallback(tmp_p
     sim_mgr = SimulationManager()
     state = sim_mgr.create_simulation(project_id=proj.project_id, graph_id="graph_misc_1")
 
+    monkeypatch.setattr(Config, "SECRET_KEY", Config.SECRET_KEY or "test-secret")
+    monkeypatch.setattr(Config, "API_KEY", Config.API_KEY or "test-api-key")
     app = create_app()
     client = app.test_client()
-    resp = client.get("/api/simulation/history")
+    resp = client.get("/api/simulation/history", headers={"X-API-Key": Config.API_KEY})
     assert resp.status_code == 200
     items = resp.get_json()["data"]
     item = next(x for x in items if x["simulation_id"] == state.simulation_id)
@@ -584,14 +591,17 @@ def test_channels_and_survey_reruns_do_not_duplicate_rows(tmp_path: Path, monkey
     monkeypatch.setattr(Config, "OASIS_SIMULATION_DATA_DIR", str(sims_dir))
     monkeypatch.setattr(SimulationManager, "SIMULATION_DATA_DIR", str(sims_dir))
 
+    monkeypatch.setattr(Config, "SECRET_KEY", Config.SECRET_KEY or "test-secret")
+    monkeypatch.setattr(Config, "API_KEY", Config.API_KEY or "test-api-key")
+    headers = {"X-API-Key": Config.API_KEY}
     app = create_app()
     client = app.test_client()
     sim_id = "sim_rerun_iso"
 
     # Ejecutar encuesta N=20 dos veces + canales dos veces en distinto orden
-    r_sv1 = client.post(f"/api/swarm/{sim_id}/survey/run", json={"sample_size": 20, "use_llm": False, "sync": True})
+    r_sv1 = client.post(f"/api/swarm/{sim_id}/survey/run", headers=headers, json={"sample_size": 20, "use_llm": False, "sync": True})
     assert r_sv1.status_code == 200
-    r_ch1 = client.post(f"/api/channels/{sim_id}/run", json={"rounds": 1, "enabled_channels": ["whatsapp_1on1", "street_survey"]})
+    r_ch1 = client.post(f"/api/channels/{sim_id}/run", headers=headers, json={"rounds": 1, "enabled_channels": ["whatsapp_1on1", "street_survey"]})
     assert r_ch1.status_code == 200
 
     store = ChannelSQLiteStore(sims_dir / sim_id)
@@ -601,13 +611,13 @@ def test_channels_and_survey_reruns_do_not_duplicate_rows(tmp_path: Path, monkey
     assert sv_count_1 == 20 and st_count_1 >= 3
 
     # Re-ejecutar canales y encuesta: los conteos no deben acumularse ni borrar el otro origen
-    r_ch2 = client.post(f"/api/channels/{sim_id}/run", json={"rounds": 1, "enabled_channels": ["whatsapp_1on1", "street_survey"]})
+    r_ch2 = client.post(f"/api/channels/{sim_id}/run", headers=headers, json={"rounds": 1, "enabled_channels": ["whatsapp_1on1", "street_survey"]})
     assert r_ch2.status_code == 200
     assert len(store.query_surveys(simulation_id=sim_id, channel_origin="structured_survey")) == 20
     assert len(store.query_events(simulation_id=sim_id, limit=500)) == ch_count_1
     assert len(store.query_surveys(simulation_id=sim_id, channel_origin="street_survey")) == st_count_1
 
-    r_sv2 = client.post(f"/api/swarm/{sim_id}/survey/run", json={"sample_size": 20, "use_llm": False, "sync": True})
+    r_sv2 = client.post(f"/api/swarm/{sim_id}/survey/run", headers=headers, json={"sample_size": 20, "use_llm": False, "sync": True})
     assert r_sv2.status_code == 200
     assert len(store.query_surveys(simulation_id=sim_id, channel_origin="structured_survey")) == 20
     assert len(store.query_surveys(simulation_id=sim_id, channel_origin="street_survey")) == st_count_1
@@ -671,12 +681,17 @@ def test_report_manager_sorting_status_task_priority_and_slug_download(tmp_path:
     active_task_id = tm.create_task("report_generate", metadata={"simulation_id": sim.simulation_id})
     tm.update_task(active_task_id, status=TaskStatus.PROCESSING, progress=35, message="Regenerando...")
 
+    monkeypatch.setattr(Config, "SECRET_KEY", Config.SECRET_KEY or "test-secret")
+    monkeypatch.setattr(Config, "API_KEY", Config.API_KEY or "test-api-key")
+    headers = {"X-API-Key": Config.API_KEY}
+
     app = create_app()
     client = app.test_client()
 
     # Con task_id + simulation_id debe priorizar task_id (retorna processing, NO already_completed)
     r_poll_task = client.post(
         "/api/report/generate/status",
+        headers=headers,
         json={"task_id": active_task_id, "simulation_id": sim.simulation_id},
     )
     assert r_poll_task.status_code == 200
@@ -687,6 +702,7 @@ def test_report_manager_sorting_status_task_priority_and_slug_download(tmp_path:
     # Sin task_id debe mantener el respaldo de simulation_id ya completado
     r_poll_sim = client.post(
         "/api/report/generate/status",
+        headers=headers,
         json={"simulation_id": sim.simulation_id},
     )
     assert r_poll_sim.status_code == 200
@@ -695,7 +711,7 @@ def test_report_manager_sorting_status_task_priority_and_slug_download(tmp_path:
     assert sim_data["report_id"] == "report_aaaa_newer"
 
     # Descarga debe usar {project_slug}_{report_id}.md en UTF-8
-    r_dl = client.get("/api/report/report_aaaa_newer/download")
+    r_dl = client.get("/api/report/report_aaaa_newer/download", headers=headers)
     assert r_dl.status_code == 200
     content_disp = r_dl.headers.get("Content-Disposition", "")
     assert "cofre_report_aaaa_newer.md" in content_disp

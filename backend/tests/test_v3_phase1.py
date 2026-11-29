@@ -111,21 +111,27 @@ def test_p1_emergent_funnel_prevents_100pct_middle_stages():
     assert not all(c["friction_rate"] == 1.0 for c in res["cdj_channel_loops"])
 
 
-def test_p1_api_endpoints():
+def test_p1_api_endpoints(monkeypatch):
+    from app.config import Config
+    monkeypatch.setattr(Config, "SECRET_KEY", Config.SECRET_KEY or "test-secret")
+    monkeypatch.setattr(Config, "API_KEY", Config.API_KEY or "test-api-key")
+    headers = {"X-API-Key": Config.API_KEY}
+
     app = create_app()
     app.config["TESTING"] = True
     client = app.test_client()
 
-    r1 = client.post("/api/personas/v2/generate", json={"count": 20, "seed": 99})
+    r1 = client.post("/api/personas/v2/generate", headers=headers, json={"count": 20, "seed": 99})
     assert r1.status_code == 200
     assert r1.get_json()["data"]["count"] == 20
 
-    r2 = client.post("/api/calibration/run", json={"bundle": {}, "study_context": {"sector": "general"}})
+    r2 = client.post("/api/calibration/run", headers=headers, json={"bundle": {}, "study_context": {"sector": "general"}})
     assert r2.status_code == 200
     assert r2.get_json()["data"]["anchors_count"] >= 15
 
     r3 = client.post(
         "/api/real-data/upload",
+        headers=headers,
         json={"project_id": "proj_p1_api", "prior_conversion_rate": 0.1, "real_trials": 40, "real_conversions": 8},
     )
     assert r3.status_code == 200

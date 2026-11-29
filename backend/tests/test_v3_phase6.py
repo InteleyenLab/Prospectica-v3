@@ -24,8 +24,13 @@ def test_p6_country_packs_latam_pe_cl():
 
 
 def test_p6_report_agent_uses_v3_18_chapters_and_exports(tmp_path: Path, monkeypatch):
-    from tests.test_v3_phase0 import _build_valid_bundle
+    from app.config import Config
+    from tests.test_v3_phase0 import _build_valid_bundle, _valid_calibration
     from app.services import report_agent_v2
+
+    monkeypatch.setattr(Config, "SECRET_KEY", Config.SECRET_KEY or "test-secret")
+    monkeypatch.setattr(Config, "API_KEY", Config.API_KEY or "test-api-key")
+    headers = {"X-API-Key": Config.API_KEY}
 
     bundle, sctx = _build_valid_bundle()
     monkeypatch.setattr(
@@ -39,7 +44,12 @@ def test_p6_report_agent_uses_v3_18_chapters_and_exports(tmp_path: Path, monkeyp
         simulation_id="sim_p0_valid",
         simulation_requirement="Validar COFRE en Colombia",
     )
-    report = agent.generate_report(report_id="rep_p6_e2e", use_v2=True)
+    report = agent.generate_report(
+        report_id="rep_p6_e2e",
+        use_v2=True,
+        analyst_signature="Dra. Camila Restrepo",
+        calibration_result=_valid_calibration(),
+    )
     assert report.outline is not None
     assert len(report.outline.sections) == 18
     assert "Capítulo 00." in report.outline.sections[0].title
@@ -50,6 +60,6 @@ def test_p6_report_agent_uses_v3_18_chapters_and_exports(tmp_path: Path, monkeyp
     client = app.test_client()
 
     for fmt in ("md", "pdf", "pptx", "xlsx", "zip"):
-        resp = client.get(f"/api/report/rep_p6_e2e/download?format={fmt}")
+        resp = client.get(f"/api/report/rep_p6_e2e/download?format={fmt}", headers=headers)
         assert resp.status_code == 200
         assert len(resp.data) > 100

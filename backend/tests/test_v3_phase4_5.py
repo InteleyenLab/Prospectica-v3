@@ -7,18 +7,23 @@ from app.services.backtesting import DEFAULT_BACKTEST_CASES, BacktestingEngine
 from app.services.calibration import COLOMBIA_ANCHORS
 
 
-def test_p5_40_colombia_anchors_and_backtesting_dashboard():
-    assert len(COLOMBIA_ANCHORS) >= 40
-    assert len(DEFAULT_BACKTEST_CASES) >= 15
+def test_p5_40_colombia_anchors_and_backtesting_dashboard(monkeypatch):
+    from app.config import Config
+    monkeypatch.setattr(Config, "SECRET_KEY", Config.SECRET_KEY or "test-secret")
+    monkeypatch.setattr(Config, "API_KEY", Config.API_KEY or "test-api-key")
+    headers = {"X-API-Key": Config.API_KEY}
 
-    dash = BacktestingEngine.run_benchmark_suite(DEFAULT_BACKTEST_CASES)
-    assert dash["cases_count"] == 15
-    assert dash["decision_accuracy_pct"] == 100.0
-    assert dash["mean_conversion_mae_pp"] <= 5.0
+    assert len(COLOMBIA_ANCHORS) >= 40
+    assert len(DEFAULT_BACKTEST_CASES) == 0
+
+    dash = BacktestingEngine.get_dashboard_status()
+    assert dash["status"] == "sin_casos_verificados"
+    assert dash["n_cases"] == 0
 
     app = create_app()
     app.config["TESTING"] = True
     client = app.test_client()
-    r = client.get("/api/backtesting/dashboard")
+    r = client.get("/api/backtesting/dashboard", headers=headers)
     assert r.status_code == 200
-    assert r.get_json()["data"]["cases_count"] == 15
+    assert r.get_json()["data"]["status"] == "sin_casos_verificados"
+    assert r.get_json()["data"]["n_cases"] == 0

@@ -9,7 +9,7 @@ from app import create_app
 from app.services.backtesting import BacktestingEngine
 from app.services.report_builder_v3 import CHAPTER_SPECS_V3, ReportBuilderV3
 from app.services.report_exporters import export_pdf, export_pptx, export_xlsx, export_zip
-from tests.test_v3_phase0 import _build_valid_bundle
+from tests.test_v3_phase0 import _build_valid_bundle, _valid_calibration
 
 
 def test_p2_report_builder_v3_18_chapters_and_validation(tmp_path: Path):
@@ -20,6 +20,7 @@ def test_p2_report_builder_v3_18_chapters_and_validation(tmp_path: Path):
         bundle=bundle,
         study_context=sctx,
         analyst_signature="Dra. Camila Restrepo",
+        calibration_result=_valid_calibration(),
         output_dir=tmp_path,
     )
     assert len(CHAPTER_SPECS_V3) == 18
@@ -61,7 +62,12 @@ def test_p2_exporters_pdf_pptx_xlsx_zip(tmp_path: Path):
         assert "validation_report.json" in names
 
 
-def test_p2_backtesting_engine_and_api():
+def test_p2_backtesting_engine_and_api(monkeypatch):
+    from app.config import Config
+    monkeypatch.setattr(Config, "SECRET_KEY", Config.SECRET_KEY or "test-secret")
+    monkeypatch.setattr(Config, "API_KEY", Config.API_KEY or "test-api-key")
+    headers = {"X-API-Key": Config.API_KEY}
+
     suite = BacktestingEngine.run_benchmark_suite(
         [
             {
@@ -93,6 +99,7 @@ def test_p2_backtesting_engine_and_api():
     client = app.test_client()
     r = client.post(
         "/api/backtesting/run",
+        headers=headers,
         json={
             "cases": [
                 {
