@@ -160,10 +160,21 @@ class EvidenceLedger:
         source_type: str = "oficial",
         reliability: int = 4,
         used_in: Optional[List[str]] = None,
+        snapshot_path: str = "",
+        content_bytes: Optional[bytes] = None,
+        verified: bool = False,
     ) -> Dict[str, Any]:
         retrieved_at = datetime.now(timezone.utc).isoformat()
-        raw_sig = f"{claim}|{value}|{unit}|{period}|{source_name}|{source_url}"
-        content_hash = hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()
+        snap_exists = bool(snapshot_path) and Path(snapshot_path).exists()
+        is_verified = bool(verified) and snap_exists
+        if is_verified:
+            payload_bytes = content_bytes if content_bytes is not None else Path(snapshot_path).read_bytes()
+            content_hash = hashlib.sha256(payload_bytes).hexdigest()
+            label = "[VERIFICADO]"
+        else:
+            raw_sig = f"{claim}|{value}|{unit}|{period}|{source_name}|{source_url}"
+            content_hash = hashlib.sha256(raw_sig.encode("utf-8")).hexdigest()
+            label = "[SUPUESTO]"
         eid = f"EV-{len(self.entries) + 1:03d}"
         entry = {
             "evidence_id": eid,
@@ -173,9 +184,11 @@ class EvidenceLedger:
             "period": period,
             "source_name": source_name,
             "source_url": source_url,
-            "retrieved_at": retrieved_at,
+            "retrieved_at": retrieved_at if is_verified else "",
             "content_hash": content_hash,
-            "snapshot_path": "",
+            "snapshot_path": str(snapshot_path) if is_verified else "",
+            "verified": is_verified,
+            "label": label,
             "source_type": source_type,
             "reliability": max(1, min(5, int(reliability))),
             "used_in": used_in or ["cap_04", "cap_05"],
@@ -215,6 +228,8 @@ class SecondaryResearchEngine:
                 source_type=item["source_type"],
                 reliability=item["reliability"],
                 used_in=["cap_04", "cap_05", "cap_08", "cap_14"],
+                verified=bool(item.get("verified", False)),
+                snapshot_path=str(item.get("snapshot_path") or ""),
             )
 
         for q in (quant_indicators or [])[:12]:
@@ -237,6 +252,7 @@ class SecondaryResearchEngine:
 
         return {
             "evidence_count": len(ledger.entries),
+            "verified_sources_count": sum(1 for e in ledger.entries if e.get("verified") is True),
             "evidence_ledger": ledger.entries,
             "sources_count": len(ledger.entries),
             "tam_sam_som": tam_sam_som,
@@ -334,7 +350,7 @@ class SecondaryResearchEngine:
                 "segment": study_context.get("geographic_scope", "Colombia"),
                 "strength": "Presencia actual en el mercado",
                 "weakness": "Brecha frente a la propuesta evaluada",
-                "source_tag": "[CLIENTE/VERIFICADO]",
+                "source_tag": "[CLIENTE]",
             })
         for d in defaults:
             if len(matrix) >= 8:
@@ -349,6 +365,6 @@ class SecondaryResearchEngine:
                     "segment": "Colombia",
                     "strength": d["strength"],
                     "weakness": d["weakness"],
-                    "source_tag": "[VERIFICADO]",
+                    "source_tag": "[SUPUESTO]",
                 })
         return matrix

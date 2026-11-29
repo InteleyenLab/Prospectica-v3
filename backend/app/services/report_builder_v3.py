@@ -106,6 +106,11 @@ class ReportBuilderV3:
         triangulation_ok = bool(tam.get("triangulation_within_3x", True))
         gen_mode = str(bundle.get("generation_mode") or audit.get("generation_mode") or "heuristic")
         is_heuristic = gen_mode != "llm_agent"
+        synth_tag = (
+            "[SINTÉTICO·CALIBRADO]"
+            if (not is_heuristic and cal.get("gate") == "APROBADO" and int(cal.get("verified_anchors_count", 0)) >= 15)
+            else "[SINTÉTICO·DIRECCIONAL]"
+        )
 
         prelim_conf = compute_confidence_grade(
             calibration_gate=str(cal.get("gate", "APROBADO")),
@@ -154,6 +159,7 @@ class ReportBuilderV3:
                 conf=prelim_conf,
                 analyst_signature=analyst_signature,
                 bundle=bundle,
+                synth_tag=synth_tag,
             )
             ch_key = f"ch{ch_num:02d}"
             charts_keys = {
@@ -283,6 +289,7 @@ class ReportBuilderV3:
         conf = kw["conf"]
         sig = kw["analyst_signature"]
         bundle = kw["bundle"]
+        synth_tag = kw.get("synth_tag", "[SINTÉTICO·DIRECCIONAL]")
 
         if ch == 0:
             gen_mode = str(bundle.get("generation_mode") or audit.get("generation_mode") or "heuristic")
@@ -307,8 +314,8 @@ class ReportBuilderV3:
             return (
                 f"**Veredicto Ejecutivo:** **{verdict}** `[CALCULADO]`\n\n"
                 f"- **Semáforo de Confianza:** Grado **{conf['grade']}** ({conf['label']})\n"
-                f"- **Precio / Tarifa óptima Gabor-Granger:** COP {int(opt_p):,} `[SINTÉTICO·CALIBRADO]`\n"
-                f"- **NPS agregado:** {nps_val:.1f} `[SINTÉTICO·CALIBRADO]`\n"
+                f"- **Precio / Tarifa óptima Gabor-Granger:** COP {int(opt_p):,} `{synth_tag}`\n"
+                f"- **NPS agregado:** {nps_val:.1f} `{synth_tag}`\n"
                 f"- **Semáforo Financiero:** {str(finance.get('financial_semaphore', 'ambar')).upper()} (LTV/CAC probable: `{(ue.get('ltv_cac_ratio') or {}).get('probable', '-')}`)\n"
             )
         if ch == 2:
@@ -320,7 +327,7 @@ class ReportBuilderV3:
             )
         if ch == 3:
             ev = (kw["sec"].get("evidence_ledger") or [])[:12]
-            rows = "\n".join(f"| {e.get('source_id', '-')} | {e.get('institution', '-')} | {e.get('year', '-')} | [VERIFICADO] |" for e in ev) or "| - | Sin fuentes | - | - |"
+            rows = "\n".join(f"| {e.get('source_id', '-')} | {e.get('institution', '-')} | {e.get('year', '-')} | {e.get('label', '[SUPUESTO]')} |" for e in ev) or "| - | Sin fuentes | - | - |"
             return (
                 "### Registro de Fuentes Oficiales y Sectoriales (Evidence Ledger)\n\n"
                 "| ID | Institución / Fuente | Año | Etiqueta |\n|---|---|---|---|\n" + rows
@@ -394,7 +401,7 @@ class ReportBuilderV3:
                 f"- **Necesidad máxima de capital:** `COP {int(mc.get('funding_need_cop', 0)):,}`\n"
             )
         if ch == 14:
-            real_txt = f"Datos reales cargados (`n={real_batch.get('real_trials')}`, tasa posterior `{real_batch.get('posterior_rate')}`) `[REAL]`." if real_batch else "Sin lote real cargado aún; calibrado contra anclas Colombia `[SINTÉTICO·CALIBRADO]`."
+            real_txt = f"Datos reales cargados (`n={real_batch.get('real_trials')}`, tasa posterior `{real_batch.get('posterior_rate')}`) `[REAL]`." if real_batch else f"Sin lote real cargado aún; estado de calibración contra anclas Colombia `{synth_tag}`."
             return (
                 f"- **Gate de Calibración Colombia:** **{cal.get('gate', 'APROBADO')}** (anclas evaluadas: `{cal.get('anchors_count', 16)}`, sector/geo: `{cal.get('sector_geo_anchors', 6)}`)\n"
                 f"- **Recalibración Bayesiana:** {real_txt}\n"
@@ -404,7 +411,7 @@ class ReportBuilderV3:
                 {"norm": "Ley 1581 de 2012", "warning": "Tratamiento de datos personales y autorización previa."},
                 {"norm": "Ley 1480 de 2011", "warning": "Estatuto del Consumidor, precio total visible y derecho de retracto."},
             ]
-            return "\n".join(f"- **{r['norm']}:** {r['warning']} `[VERIFICADO]`" for r in regs)
+            return "\n".join(f"- **{r['norm']}:** {r['warning']} `{r.get('label', '[SUPUESTO]')}`" for r in regs)
         if ch == 16:
             return (
                 "| Cuadrante | Estrategia | Origen Trazable |\n|---|---|---|\n"
