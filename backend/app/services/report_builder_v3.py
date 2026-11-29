@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -202,6 +204,17 @@ class ReportBuilderV3:
             triangulation_ok=triangulation_ok,
             is_heuristic=is_heuristic,
         )
+        # Reconciliar encabezado y resumen con el grado posterior a la validación (BK-11)
+        old_header = f"> **Semáforo de Confianza:** **Grado {prelim_conf['grade']}** — {prelim_conf['label']}"
+        new_header = f"> **Semáforo de Confianza:** **Grado {final_conf['grade']}** — {final_conf['label']}"
+        if old_header != new_header:
+            full_markdown = full_markdown.replace(old_header, new_header)
+            full_markdown = full_markdown.replace(
+                f"Grado **{prelim_conf['grade']}** ({prelim_conf['label']})",
+                f"Grado **{final_conf['grade']}** ({final_conf['label']})",
+            )
+            (report_dir / "full_report.md").write_text(full_markdown, encoding="utf-8")
+
         (report_dir / "validation_report.json").write_text(
             json.dumps(validation, ensure_ascii=False, indent=2),
             encoding="utf-8",
@@ -293,6 +306,18 @@ class ReportBuilderV3:
 
         if ch == 0:
             gen_mode = str(bundle.get("generation_mode") or audit.get("generation_mode") or "heuristic")
+            git_commit = os.environ.get("GIT_COMMIT", "").strip()
+            if not git_commit or git_commit == "unknown":
+                try:
+                    git_commit = subprocess.check_output(
+                        ["git", "rev-parse", "--short", "HEAD"],
+                        cwd=os.path.dirname(__file__),
+                        stderr=subprocess.DEVNULL,
+                        text=True,
+                        timeout=2,
+                    ).strip()
+                except Exception:
+                    git_commit = "unknown"
             heuristic_warn = (
                 "> ⚠️ **MARCA DE AGUA: SIMULACIÓN HEURÍSTICA — NO USAR PARA DECISIONES**\n\n"
                 if gen_mode != "llm_agent"
@@ -303,6 +328,7 @@ class ReportBuilderV3:
                 + f"> {SYNTHETIC_DISCLOSURE_NOTICE}\n\n"
                 "| Campo de Transparencia | Detalle |\n|---|---|\n"
                 f"| Proyecto evaluado | **{pname}** `[CLIENTE]` |\n"
+                f"| Versión del motor | `Prospéctica-V3.1-FaseA` (`{git_commit}`) |\n"
                 f"| Modo de generación | `{gen_mode}` |\n"
                 f"| Naturaleza de datos primarios simulados | Agentes sintéticos (`{gen_mode}`) |\n"
                 f"| Cobertura de Base de Datos | {audit.get('db_coverage_pct', 100.0)}% (`surveys={audit.get('surveys_analyzed', 0)}`, `events={audit.get('events_analyzed', 0)}`) |\n"
@@ -327,7 +353,10 @@ class ReportBuilderV3:
             )
         if ch == 3:
             ev = (kw["sec"].get("evidence_ledger") or [])[:12]
-            rows = "\n".join(f"| {e.get('source_id', '-')} | {e.get('institution', '-')} | {e.get('year', '-')} | {e.get('label', '[SUPUESTO]')} |" for e in ev) or "| - | Sin fuentes | - | - |"
+            rows = "\n".join(
+                f"| {e.get('evidence_id') or e.get('source_id', '-')} | {e.get('source_name') or e.get('institution', '-')} | {e.get('period') or e.get('year', '-')} | {e.get('label', '[SUPUESTO]')} |"
+                for e in ev
+            ) or "| - | Sin fuentes verificadas | - | - |"
             return (
                 "### Registro de Fuentes Oficiales y Sectoriales (Evidence Ledger)\n\n"
                 "| ID | Institución / Fuente | Año | Etiqueta |\n|---|---|---|---|\n" + rows
@@ -347,7 +376,7 @@ class ReportBuilderV3:
             )
         if ch == 5:
             rows = "\n".join(
-                f"| {c.get('name', '-')} | {c.get('category', '-')} | {c.get('pricing_model', '-')} | {c.get('differentiator', '-')} |"
+                f"| {c.get('name', '-')} | {c.get('type') or c.get('category', '-')} | {c.get('price_model') or c.get('pricing_model', '-')} | {c.get('strength') or c.get('differentiator', '-')} |"
                 for c in comp[:10]
             ) or "| Sin competidores | - | - | - |"
             return "| Alternativa | Categoría | Modelo | Diferenciador |\n|---|---|---|---|\n" + rows
