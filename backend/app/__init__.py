@@ -2,7 +2,9 @@
 Prospéctica Inc. Backend - Fábrica de Aplicación Flask
 """
 
+import hashlib
 import os
+import subprocess
 import warnings
 
 # 抑制 multiprocessing resource_tracker 的警告（来自第三方库如 transformers）
@@ -77,6 +79,29 @@ def create_app(config_class=Config):
     @app.route('/health')
     def health():
         return {'status': 'ok', 'service': 'Prospéctica Inc. Backend'}
+
+    @app.route('/api/version')
+    def api_version():
+        git_commit = os.environ.get('GIT_COMMIT', '').strip()
+        if not git_commit or git_commit == 'unknown':
+            try:
+                git_commit = subprocess.check_output(
+                    ['git', 'rev-parse', '--short', 'HEAD'],
+                    cwd=os.path.dirname(__file__),
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=2,
+                ).strip()
+            except Exception:
+                git_commit = 'unknown'
+        engine_version = 'Prospéctica-V3.1-FaseA'
+        build_hash = hashlib.sha256(f"{engine_version}:{git_commit}".encode('utf-8')).hexdigest()[:12]
+        return {
+            'status': 'ok',
+            'engine_version': engine_version,
+            'git_commit': git_commit,
+            'build_hash': build_hash,
+        }
     
     if should_log_startup:
         logger.info("Prospéctica Inc. Backend iniciado con éxito")
