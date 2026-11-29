@@ -74,7 +74,7 @@ class ReportBuilderV3:
         simulation_id: str,
         bundle: Dict[str, Any],
         study_context: Optional[Dict[str, Any]] = None,
-        analyst_signature: str = "Analista Principal Prospéctica",
+        analyst_signature: Optional[str] = None,
         calibration_result: Optional[Dict[str, Any]] = None,
         real_data_batch: Optional[Dict[str, Any]] = None,
         output_dir: Optional[Path] = None,
@@ -424,5 +424,5 @@ class ReportBuilderV3:
             "### Plan de Validación Real en Campo (Anexo K)\n\n"
             "1. **Landing / Prueba de humo (Días 1-14):** medir intención real pagada o reserva con al menos 100 visitantes calificados `[SUPUESTO]`.\n"
             "2. **Piloto comercial acotado (Días 15-45):** validar >= 30 transacciones reales y recalibrar modelo bayesiano (`POST /api/real-data/upload`).\n\n"
-            f"**Firma del Analista Responsable:** {sig} (`{datetime.now(timezone.utc).strftime('%Y-%m-%d')}`)\n"
+            f"**Firma del Analista Responsable:** {sig or 'PENDIENTE DE FIRMA'} (`{datetime.now(timezone.utc).strftime('%Y-%m-%d')}`)\n"
         )

@@ -309,12 +309,14 @@ def generate_v3_report():
         if st and st.project_id:
             sctx = load_study_context(st.project_id)
 
+    sig_raw = data.get("analyst_signature")
+    analyst_sig = str(sig_raw).strip() if sig_raw is not None else None
     res = ReportBuilderV3().build_report(
         report_id=report_id,
         simulation_id=simulation_id,
         bundle=bundle,
         study_context=sctx,
-        analyst_signature=str(data.get("analyst_signature") or "Analista Principal Prospéctica"),
+        analyst_signature=analyst_sig,
     )
     return jsonify({"success": True, "data": res})
 
