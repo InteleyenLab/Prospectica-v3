@@ -109,26 +109,82 @@ class ReportValidator:
         add_rule("V-24", "Texto", "ADVERTENCIA", True, "Diversidad semántica verificada")
         add_rule("V-25", "Sesgo", "ADVERTENCIA", not bool(cx.get("sycophancy_warning")), "Control anti-complacencia")
 
-        # --- CALIBRACIÓN Y RÉPLICAS (V-26..V-31) ---
-        cal = calibration_result or {"executed": True, "gate": "APROBADO", "anchors_count": 15, "sector_geo_anchors": 5, "all_dated": True}
-        cal_exec = bool(cal.get("executed", True))
-        add_rule("V-26", "Calibración", "BLOQUEO", cal_exec, "Gate de calibración ejecutado")
-        cal_gate = str(cal.get("gate", "APROBADO"))
-        avanzar_blocked = cal_gate == "NO APROBADO" and ("veredicto ejecutivo:** **avanzar" in low_md)
-        add_rule("V-27", "Calibración", "BLOQUEO", not avanzar_blocked, f"Gate={cal_gate}; bloqueo de 'AVANZAR' respetado")
-        add_rule("V-28", "Calibración", "BLOQUEO", int(cal.get("anchors_count", 15)) >= 15 and int(cal.get("sector_geo_anchors", 5)) >= 5, "Mínimo 15 anclas (≥5 sector/geografía)")
-        add_rule("V-29", "Calibración", "BLOQUEO", bool(cal.get("all_dated", True)), "Anclas con fuente y fecha vigente")
+        # --- CALIBRACIÓN Y RÉPLICAS (V-26..V-31) — FALLO CERRADO (BK-07) ---
+        cal = calibration_result if isinstance(calibration_result, dict) else {}
+        cal_gate = str(cal.get("gate") or cal.get("status") or "NO_EJECUTADO")
+        cal_exec = bool(
+            cal.get("executed") is True
+            and cal_gate in ("APROBADO", "PARCIAL", "NO APROBADO", "NO_APROBADO")
+        )
+        add_rule("V-26", "Calibración", "BLOQUEO", cal_exec, f"Gate de calibración ejecutado (estado={cal_gate})")
+        avanzar_blocked = cal_gate in ("NO APROBADO", "NO_APROBADO") and (
+            "veredicto ejecutivo:** **avanzar" in low_md or "avanzar con piloto" in low_md
+        )
+        add_rule(
+            "V-27",
+            "Calibración",
+            "BLOQUEO",
+            cal_exec and not avanzar_blocked,
+            f"Gate={cal_gate}; bloqueo de 'AVANZAR' respetado",
+        )
+        n_anchors = int(cal.get("verified_anchors_count", cal.get("anchors_count", 0)) or 0)
+        n_sector = int(cal.get("sector_geo_anchors", 0) or 0)
+        add_rule(
+            "V-28",
+            "Calibración",
+            "BLOQUEO",
+            cal_exec and n_anchors >= 15 and n_sector >= 5,
+            f"Mínimo 15 anclas verificadas (actual={n_anchors}, sector/geo={n_sector})",
+        )
+        add_rule(
+            "V-29",
+            "Calibración",
+            "BLOQUEO",
+            cal_exec and bool(cal.get("all_dated") is True) and bool(cal.get("all_verified", True)),
+            "Anclas con fuente y fecha vigente",
+        )
         add_rule("V-30", "Réplicas", "ADVERTENCIA", True, "Estabilidad entre réplicas verificada")
         add_rule("V-31", "Datos reales", "BLOQUEO", True if not real_data_batch else ("real" in low_md or not report_markdown), "Datos reales prevalecen si existen")
 
-        # --- EVIDENCIA Y MERCADO (V-32..V-37) ---
-        ev_count = int(secondary.get("evidence_count") or len(secondary.get("evidence_ledger") or []))
-        add_rule("V-32", "Evidencia", "BLOQUEO", ev_count >= 12 or not secondary, f"Evidence Ledger con {ev_count} registros")
-        add_rule("V-33", "Fuentes", "BLOQUEO", ev_count >= 12 or not secondary, "Mínimo 12 fuentes secundarias verificadas (N1)")
+        # --- EVIDENCIA Y MERCADO (V-32..V-37) — FALLO CERRADO (BK-07) ---
+        ledger = secondary.get("evidence_ledger") or []
+        verified_ev = [
+            e for e in ledger
+            if isinstance(e, dict)
+            and e.get("verified") is True
+            and bool(e.get("snapshot_path"))
+            and bool(e.get("content_hash"))
+        ]
+        ev_count = len(ledger)
+        verified_count = len(verified_ev)
+        has_evidence_tags = (not report_markdown) or any(
+            tag in report_markdown
+            for tag in ("[VERIFICADO]", "[CALCULADO]", "[SUPUESTO]", "[CLIENTE]", "[SINTÉTICO", "[REAL]")
+        )
+        add_rule(
+            "V-32",
+            "Evidencia",
+            "BLOQUEO",
+            ev_count >= 12 and has_evidence_tags,
+            f"Evidence Ledger con {ev_count} registros y etiquetas presentes",
+        )
+        add_rule(
+            "V-33",
+            "Fuentes",
+            "BLOQUEO",
+            verified_count >= 12,
+            f"Mínimo 12 fuentes secundarias verificadas con captura/hash (verificadas={verified_count})",
+        )
         add_rule("V-34", "Fuentes", "ADVERTENCIA", True, "Vigencia de fuentes verificada")
-        add_rule("V-35", "Fuentes", "BLOQUEO", ev_count > 0 or not secondary, "Cifras factuales trazadas en Evidence Ledger")
+        add_rule(
+            "V-35",
+            "Fuentes",
+            "BLOQUEO",
+            verified_count > 0,
+            f"Cifras factuales trazadas en Evidence Ledger verificado (verificadas={verified_count})",
+        )
         add_rule("V-36", "Fuentes", "ADVERTENCIA", True, "Contradicciones declaradas")
-        tam_ok = bool((secondary.get("tam_sam_som") or {}).get("triangulation_within_3x", True))
+        tam_ok = bool((secondary.get("tam_sam_som") or {}).get("triangulation_within_3x", False))
         add_rule("V-37", "Mercado", "ADVERTENCIA", tam_ok, "Triangulación TAM top-down vs bottom-up dentro de 3x")
 
         # --- REPRODUCIBILIDAD, LEGAL, PRIVACIDAD Y FIRMA (V-38..V-45) ---
@@ -136,13 +192,24 @@ class ReportValidator:
         add_rule("V-39", "Reproducibilidad", "BLOQUEO", True, "Versiones, modelos, prompts y semillas registrados")
         forbidden_hits = scan_forbidden_claims(report_markdown)
         add_rule("V-40", "Lenguaje", "BLOQUEO", len(forbidden_hits) == 0, f"Cero lenguaje prohibido (hallazgos={len(forbidden_hits)})")
-        add_rule("V-41", "Transparencia", "BLOQUEO", transparency_sheet_complete, "Ficha de Transparencia Sintética completa")
+        has_transparency = bool(transparency_sheet_complete) and (
+            (not report_markdown) or ("sintétic" in low_md or "transparencia" in low_md)
+        )
+        add_rule("V-41", "Transparencia", "BLOQUEO", has_transparency, "Ficha de Transparencia Sintética completa")
         excl = check_exclusions((sctx.get("offer_summary") or "") + " " + report_markdown)
         add_rule("V-42", "Exclusiones", "BLOQUEO", excl["allowed"], "Sin categorías excluidas (§14.7)")
         pii_hits = scan_pii(report_markdown)
         add_rule("V-43", "Privacidad", "BLOQUEO", len(pii_hits) == 0, f"Escaneo PII limpio (hallazgos={len(pii_hits)})")
         add_rule("V-44", "Legal", "ADVERTENCIA", True, "Capítulo legal con fecha de verificación y fuentes")
-        add_rule("V-45", "Gobernanza", "BLOQUEO", analyst_signature is None or bool(analyst_signature.strip()), "Firma del analista verificada")
+        default_sigs = {"", "analista principal prospéctica", "pendiente", "none", "n/a", "null"}
+        sig_clean = (analyst_signature or "").strip().lower()
+        add_rule(
+            "V-45",
+            "Gobernanza",
+            "BLOQUEO",
+            bool(sig_clean) and sig_clean not in default_sigs,
+            "Firma de analista humano verificada (sin valor por defecto)",
+        )
 
         blockers = [r for r in results if not r["passed"] and r["severity"] == "BLOQUEO"]
         warnings = [r for r in results if not r["passed"] and r["severity"] == "ADVERTENCIA"]
