@@ -1,14 +1,19 @@
 services:
-  mirofish:
-    image: ghcr.io/666ghj/mirofish:latest
-    # 加速镜像（如拉取缓慢可替换上方地址）
-    # image: ghcr.nju.edu.cn/666ghj/mirofish:latest
-    container_name: mirofish
+  prospectica:
+    build: .
+    container_name: prospectica
     env_file:
       - .env
+    environment:
+      - FLASK_DEBUG=False
     ports:
-      - "3000:3000"
-      - "5001:5001"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:5001:5001"
     restart: unless-stopped
     volumes:
       - ./backend/uploads:/app/backend/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
