@@ -17,6 +17,18 @@ from .qualitative_coder import QualitativeCoder
 from .weighting_and_stats import WeightingAndStatsEngine
 
 
+_VOLATILE_HASH_KEYS = frozenset({"generated_at", "sha256_hash", "retrieved_at"})
+
+
+def _strip_volatile_fields(obj: Any) -> Any:
+    """Elimina marcas de tiempo efímeras para que el hash SHA-256 sea reproducible."""
+    if isinstance(obj, dict):
+        return {k: _strip_volatile_fields(v) for k, v in obj.items() if k not in _VOLATILE_HASH_KEYS}
+    if isinstance(obj, list):
+        return [_strip_volatile_fields(item) for item in obj]
+    return obj
+
+
 class AnalyticsBundleBuilder:
     """Ejecuta todos los motores determinísticos y escribe `analytics_bundle.json`."""
 
@@ -120,7 +132,8 @@ class AnalyticsBundleBuilder:
             "chapter_slices": chapter_slices,
         }
 
-        canonical_bytes = json.dumps(core_payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
+        hash_payload = _strip_volatile_fields(core_payload)
+        canonical_bytes = json.dumps(hash_payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
         core_payload["sha256_hash"] = hashlib.sha256(canonical_bytes).hexdigest()
 
         if write_file:
