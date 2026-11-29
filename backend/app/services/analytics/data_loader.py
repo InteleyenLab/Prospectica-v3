@@ -22,6 +22,7 @@ class DataCoverageAudit:
     total_media_db: int
     is_legacy: bool
     db_coverage_pct: float
+    discarded_records_count: int = 0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -44,23 +45,30 @@ class LoadedSimulationData:
 
 
 class DataLoader:
-    """Lee la totalidad de artefactos de simulación garantizando `db_coverage_pct == 100.0`."""
+    """Lee la totalidad de artefactos de simulación calculando cobertura real sobre registros crudos."""
 
     @staticmethod
-    def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
+    def _read_jsonl_with_stats(path: Path) -> tuple[List[Dict[str, Any]], int]:
         if not path.exists():
-            return []
+            return [], 0
         items: List[Dict[str, Any]] = []
+        raw_count = 0
         for line in path.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if not line:
                 continue
+            raw_count += 1
             try:
                 raw = json.loads(line)
                 if not raw.get("event_type"):
                     items.append(raw)
             except json.JSONDecodeError:
                 continue
+        return items, raw_count
+
+    @classmethod
+    def _read_jsonl(cls, path: Path) -> List[Dict[str, Any]]:
+        items, _ = cls._read_jsonl_with_stats(path)
         return items
 
     @staticmethod
@@ -136,9 +144,12 @@ class DataLoader:
                 conn.close()
 
         # Fallback legado para simulaciones OASIS (como sim_345b78a4490f)
+        raw_legacy_lines = 0
         if not events:
             for plat in ("twitter", "reddit"):
-                for raw in self._read_jsonl(sim_dir / plat / "actions.jsonl"):
+                parsed_rows, plat_raw_count = self._read_jsonl_with_stats(sim_dir / plat / "actions.jsonl")
+                raw_legacy_lines += plat_raw_count
+                for raw in parsed_rows:
                     args = raw.get("action_args") or {}
                     text = args.get("content") or args.get("quote_content") or raw.get("action_type", "")
                     events.append(
@@ -166,17 +177,20 @@ class DataLoader:
         quant_inds, gaps = self._load_quant_store(project_dir)
 
         completed_surveys = [s for s in surveys if s.get("status", "completed") == "completed"]
+        valid_events = [e for e in events if str(e.get("content_text") or "").strip()]
         total_agents_db = len(profiles)
-        total_events_db = len(events)
-        total_surveys_db = len(completed_surveys)
+        total_events_db = max(len(events), raw_legacy_lines)
+        total_surveys_db = len(surveys)
         denom = total_agents_db + total_events_db + total_surveys_db
-        cov = 100.0 if denom == 0 else round(100.0 * (len(profiles) + len(events) + len(completed_surveys)) / denom, 2)
+        numer = len(profiles) + len(valid_events) + len(completed_surveys)
+        discarded = max(0, denom - numer)
+        cov = 100.0 if denom == 0 else round(100.0 * numer / denom, 2)
 
         audit = DataCoverageAudit(
             total_agents_db=total_agents_db,
             agents_analyzed=len(profiles),
             total_events_db=total_events_db,
-            events_analyzed=len(events),
+            events_analyzed=len(valid_events),
             total_surveys_db=total_surveys_db,
             surveys_analyzed=len(completed_surveys),
             total_whatsapp_db=len(wa),
@@ -184,6 +198,7 @@ class DataLoader:
             total_media_db=len(media),
             is_legacy=is_legacy,
             db_coverage_pct=cov,
+            discarded_records_count=discarded,
         )
 
         return LoadedSimulationData(
