@@ -2,30 +2,60 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
-
-DEFAULT_BACKTEST_CASES: List[Dict[str, Any]] = [
-    {"case_name": "Billetera QR Comercios Bogotá 2023", "predicted_conversion": 0.14, "actual_conversion": 0.12, "predicted_price_cop": 25000, "actual_price_cop": 24000, "predicted_go": True, "actual_success": True},
-    {"case_name": "Marketplace Repuestos Moto Medellín 2023", "predicted_conversion": 0.09, "actual_conversion": 0.08, "predicted_price_cop": 45000, "actual_price_cop": 42000, "predicted_go": True, "actual_success": True},
-    {"case_name": "SaaS Contable Pymes Cali 2023", "predicted_conversion": 0.06, "actual_conversion": 0.05, "predicted_price_cop": 89000, "actual_price_cop": 95000, "predicted_go": True, "actual_success": True},
-    {"case_name": "Suscripción Gimnasio Premium Estrato 2 2023", "predicted_conversion": 0.03, "actual_conversion": 0.02, "predicted_price_cop": 120000, "actual_price_cop": 90000, "predicted_go": False, "actual_success": False},
-    {"case_name": "Domicilios Frutas Orgánicas Barranquilla 2024", "predicted_conversion": 0.05, "actual_conversion": 0.04, "predicted_price_cop": 35000, "actual_price_cop": 32000, "predicted_go": False, "actual_success": False},
-    {"case_name": "Gestión Reclamaciones Tránsito CO 2024", "predicted_conversion": 0.11, "actual_conversion": 0.10, "predicted_price_cop": 60000, "actual_price_cop": 55000, "predicted_go": True, "actual_success": True},
-    {"case_name": "Escrow Pagos Compra-Venta Segura CO 2024", "predicted_conversion": 0.10, "actual_conversion": 0.09, "predicted_price_cop": 35000, "actual_price_cop": 33000, "predicted_go": True, "actual_success": True},
-    {"case_name": "Curso Inglés Corporativo B2B CO 2024", "predicted_conversion": 0.08, "actual_conversion": 0.07, "predicted_price_cop": 180000, "actual_price_cop": 170000, "predicted_go": True, "actual_success": True},
-    {"case_name": "App Citas Médicas Rurales Sin Conectividad 2024", "predicted_conversion": 0.02, "actual_conversion": 0.015, "predicted_price_cop": 30000, "actual_price_cop": 20000, "predicted_go": False, "actual_success": False},
-    {"case_name": "Microcrédito Tenderos Barrio Bucaramanga 2024", "predicted_conversion": 0.16, "actual_conversion": 0.14, "predicted_price_cop": 22000, "actual_price_cop": 20000, "predicted_go": True, "actual_success": True},
-    {"case_name": "Lavandería a Domicilio Chapinero 2024", "predicted_conversion": 0.12, "actual_conversion": 0.11, "predicted_price_cop": 38000, "actual_price_cop": 40000, "predicted_go": True, "actual_success": True},
-    {"case_name": "Plataforma Eventos VIP Cartagena 2024", "predicted_conversion": 0.07, "actual_conversion": 0.06, "predicted_price_cop": 150000, "actual_price_cop": 140000, "predicted_go": True, "actual_success": True},
-    {"case_name": "Seguro Mascotas Mensual Estrato 4-5 2024", "predicted_conversion": 0.09, "actual_conversion": 0.085, "predicted_price_cop": 49000, "actual_price_cop": 52000, "predicted_go": True, "actual_success": True},
-    {"case_name": "Software Nómina Microempresa Sin Contador 2024", "predicted_conversion": 0.04, "actual_conversion": 0.03, "predicted_price_cop": 70000, "actual_price_cop": 55000, "predicted_go": False, "actual_success": False},
-    {"case_name": "Red Logística Última Milla Pereira 2025", "predicted_conversion": 0.10, "actual_conversion": 0.095, "predicted_price_cop": 14000, "actual_price_cop": 13500, "predicted_go": True, "actual_success": True},
-]
+# Prohibido incluir casos históricos inventados en el código (R-03 / Ley 1480).
+DEFAULT_BACKTEST_CASES: List[Dict[str, Any]] = []
 
 
 class BacktestingEngine:
-    """Evalúa predicciones sintéticas vs resultados observados en casos históricos reales."""
+    """Evalúa predicciones sintéticas vs resultados observados en casos históricos reales verificados."""
+
+    CASES_DIR = Path(__file__).resolve().parents[2] / "backtest_cases"
+
+    @staticmethod
+    def _parse_case_file(path: Path) -> Optional[Dict[str, Any]]:
+        text = path.read_text(encoding="utf-8")
+        if path.suffix.lower() == ".json":
+            return json.loads(text)
+        try:
+            import yaml  # type: ignore
+
+            loaded = yaml.safe_load(text)
+            return loaded if isinstance(loaded, dict) else None
+        except Exception:
+            return None
+
+    @classmethod
+    def load_verified_cases(cls, cases_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
+        """Carga únicamente casos con procedencia real verificada (snapshot previo + fuente + firma)."""
+        target_dir = Path(cases_dir) if cases_dir else cls.CASES_DIR
+        if not target_dir.exists() or not target_dir.is_dir():
+            return []
+
+        verified: List[Dict[str, Any]] = []
+        for fpath in sorted(target_dir.iterdir()):
+            if fpath.suffix.lower() not in (".yaml", ".yml", ".json"):
+                continue
+            data = cls._parse_case_file(fpath)
+            if not isinstance(data, dict):
+                continue
+            has_provenance = (
+                bool(str(data.get("verified_by") or "").strip())
+                and bool(str(data.get("outcome_source_url") or "").strip())
+                and bool(str(data.get("public_inputs_snapshot") or "").strip())
+            )
+            if not has_provenance:
+                continue
+            snap_path = Path(str(data["public_inputs_snapshot"]))
+            if not snap_path.is_absolute():
+                snap_path = target_dir / snap_path
+            if not snap_path.exists():
+                continue
+            verified.append(data)
+        return verified
 
     @staticmethod
     def evaluate_case(
@@ -50,13 +80,38 @@ class BacktestingEngine:
     @classmethod
     def run_benchmark_suite(cls, cases: List[Dict[str, Any]]) -> Dict[str, Any]:
         if not cases:
-            return {"cases_count": 0, "mean_conversion_mae_pp": 0.0, "mean_price_mape_pct": 0.0, "decision_accuracy_pct": 0.0, "results": []}
+            return {
+                "status": "sin_casos_verificados",
+                "n_cases": 0,
+                "cases_count": 0,
+                "message": "No hay evidencia de precisión publicable",
+                "results": [],
+            }
         evaluated = [cls.evaluate_case(**c) for c in cases]
         n = len(evaluated)
         return {
+            "status": "ok",
+            "n_cases": n,
             "cases_count": n,
             "mean_conversion_mae_pp": round(sum(r["conversion_abs_error_pp"] for r in evaluated) / n, 2),
             "mean_price_mape_pct": round(sum(r["price_mape_pct"] for r in evaluated) / n, 2),
             "decision_accuracy_pct": round(100.0 * sum(1 for r in evaluated if r["decision_hit"]) / n, 2),
             "results": evaluated,
         }
+
+    @classmethod
+    def get_dashboard_status(
+        cls,
+        cases: Optional[List[Dict[str, Any]]] = None,
+        min_verified: int = 10,
+    ) -> Dict[str, Any]:
+        verified_cases = cases if cases is not None else cls.load_verified_cases()
+        if len(verified_cases) < min_verified:
+            return {
+                "status": "sin_casos_verificados",
+                "n_cases": len(verified_cases),
+                "cases_count": len(verified_cases),
+                "min_required": min_verified,
+                "message": "No hay evidencia de precisión publicable",
+            }
+        return cls.run_benchmark_suite(verified_cases)

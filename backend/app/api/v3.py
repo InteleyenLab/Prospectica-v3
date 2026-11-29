@@ -320,17 +320,20 @@ def generate_v3_report():
 
 @v3_bp.route("/backtesting/run", methods=["POST"])
 def run_backtesting():
-    """Ejecuta el suite de backtesting histórico contra casos reales."""
+    """Ejecuta el suite de backtesting histórico contra casos reales verificados."""
     data = request.get_json(silent=True) or {}
-    cases = data.get("cases") or DEFAULT_BACKTEST_CASES
+    cases = data.get("cases")
+    if not cases:
+        res = BacktestingEngine.get_dashboard_status()
+        return jsonify({"success": True, "data": res})
     res = BacktestingEngine.run_benchmark_suite(cases)
     return jsonify({"success": True, "data": res})
 
 
 @v3_bp.route("/backtesting/dashboard", methods=["GET"])
 def get_backtesting_dashboard():
-    """Retorna el tablero de desempeño histórico con los 15 casos de referencia Colombia."""
-    res = BacktestingEngine.run_benchmark_suite(DEFAULT_BACKTEST_CASES)
+    """Retorna el tablero de desempeño histórico únicamente con casos reales verificados."""
+    res = BacktestingEngine.get_dashboard_status()
     return jsonify({"success": True, "data": res})
 
 
