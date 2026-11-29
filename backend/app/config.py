@@ -28,6 +28,13 @@ class Config:
     LLM_API_KEY = os.environ.get('LLM_API_KEY')
     LLM_BASE_URL = os.environ.get('LLM_BASE_URL', 'https://api.openai.com/v1')
     LLM_MODEL_NAME = os.environ.get('LLM_MODEL_NAME', 'gpt-4o-mini')
+
+    # NVIDIA Build (NIM API) 配置
+    NVIDIA_API_KEY = os.environ.get('NVIDIA_API_KEY')
+    NVIDIA_BASE_URL = os.environ.get('NVIDIA_BASE_URL', 'https://integrate.api.nvidia.com/v1')
+    NVIDIA_MODEL_PRIMARY = os.environ.get('NVIDIA_MODEL_PRIMARY', 'nvidia/nemotron-3-ultra-550b-a55b')
+    NVIDIA_MODEL_FAST = os.environ.get('NVIDIA_MODEL_FAST', 'nvidia/nemotron-3.5-lightning-30b-a3b')
+    NVIDIA_MODEL_SECONDARY = os.environ.get('NVIDIA_MODEL_SECONDARY', 'minimaxai/minimax-m3.1-flash')
     
     # Zep配置
     ZEP_API_KEY = os.environ.get('ZEP_API_KEY')

@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "skills": {
+    "accelerated-computing-cudf": {
+      "source": "NVIDIA/skills",
+      "commit": "de63a5c968f10bf5c03870bb3cceda7959c3fc19",
+      "sourceType": "github",
+      "skillPath": "skills/accelerated-computing-cudf/SKILL.md",
+      "computedHash": "4c2a1650e7ac57761885d03a376e9a023ee9537903941be2775d71ec902f4e73"
+    },
+    "nvidia-skill-finder": {
+      "source": "NVIDIA/skills",
+      "commit": "de63a5c968f10bf5c03870bb3cceda7959c3fc19",
+      "sourceType": "github",
+      "skillPath": "skills/nvidia-skill-finder/SKILL.md",
+      "computedHash": "e032a891047b42654114598e2d6667155a3f68e3a210c5ac122d395ee928cfa0"
+    }
+  }
+}

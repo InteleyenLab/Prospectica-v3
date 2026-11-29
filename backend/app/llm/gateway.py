@@ -28,10 +28,16 @@ FALLBACK_MODELS = [
     "qwen/qwen3.8-27b",
 ]
 
+NVIDIA_FALLBACK_MODELS = [
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "minimaxai/minimax-m3.1-flash",
+]
+
 EXHAUSTED_MODELS: Dict[str, float] = {}
 
 
-def get_candidate_models(requested_model: str) -> List[str]:
+def get_candidate_models(requested_model: str, base_url: str = "") -> List[str]:
     """Obtiene candidatos ordenados excluyendo modelos en enfriamiento TPD."""
     if requested_model and requested_model.strip().lower() == "auto":
         return ["auto"]
@@ -40,8 +46,14 @@ def get_candidate_models(requested_model: str) -> List[str]:
     for m in [k for k, exp in EXHAUSTED_MODELS.items() if now > exp]:
         del EXHAUSTED_MODELS[m]
 
+    is_nvidia = (
+        (requested_model and (requested_model.startswith("nvidia/") or requested_model.startswith("minimaxai/")))
+        or ("nvidia.com" in (base_url or ""))
+    )
+    fb_list = NVIDIA_FALLBACK_MODELS if is_nvidia else FALLBACK_MODELS
+
     candidates = [requested_model] if requested_model else []
-    for fb in FALLBACK_MODELS:
+    for fb in fb_list:
         if fb not in candidates:
             candidates.append(fb)
 
@@ -363,8 +375,13 @@ def extract_chat_completion_text(response: Any) -> str:
             return "\n".join(xml_parts)
 
     content = getattr(message, "content", "")
-    if isinstance(content, str):
+    if isinstance(content, str) and content.strip():
         return content
+
+    # Soporte para modelos de razonamiento (NVIDIA Nemotron, DeepSeek-R1, etc.)
+    reasoning = getattr(message, "reasoning_content", None)
+    if (not content or content == "") and reasoning:
+        return str(reasoning).strip()
 
     if isinstance(content, list):
         chunks: List[str] = []
@@ -415,6 +432,21 @@ class UnifiedLLMGateway:
         self.client = client or OpenAI(api_key=self.api_key, base_url=self.base_url, timeout=timeout)
         self._async_client = async_client
         self._timeout = timeout
+
+    @classmethod
+    def for_nvidia(cls, role: str = "primary", timeout: float = 120.0) -> "UnifiedLLMGateway":
+        """Instancia la pasarela configurada directamente con los microservicios NVIDIA NIM."""
+        api_key = Config.NVIDIA_API_KEY
+        if not api_key:
+            raise ValueError("NVIDIA_API_KEY no configurada en el entorno")
+        base_url = Config.NVIDIA_BASE_URL or "https://integrate.api.nvidia.com/v1"
+        if role == "fast":
+            model = Config.NVIDIA_MODEL_FAST or "nvidia/nemotron-3.5-lightning-30b-a3b"
+        elif role == "secondary":
+            model = Config.NVIDIA_MODEL_SECONDARY or "minimaxai/minimax-m3.1-flash"
+        else:
+            model = Config.NVIDIA_MODEL_PRIMARY or "nvidia/nemotron-3-ultra-550b-a55b"
+        return cls(api_key=api_key, base_url=base_url, model=model, timeout=timeout)
 
     @property
     def async_client(self) -> Any:
