@@ -3,6 +3,7 @@ Prospéctica Inc. Backend - Fábrica de Aplicación Flask
 """
 
 import hashlib
+import hmac
 import os
 import subprocess
 import warnings
@@ -11,7 +12,7 @@ import warnings
 # 需要在所有其他导入之前设置
 warnings.filterwarnings("ignore", message=".*resource_tracker.*")
 
-from flask import Flask, request
+from flask import Flask, jsonify, request
 from flask_cors import CORS
 
 from .config import Config
@@ -22,6 +23,8 @@ def create_app(config_class=Config):
     """Flask应用工厂函数"""
     app = Flask(__name__)
     app.config.from_object(config_class)
+    if not app.config.get('SECRET_KEY'):
+        raise RuntimeError("SECRET_KEY es obligatoria y no tiene valor por defecto")
     
     # 设置JSON编码：确保中文直接显示（而不是 \uXXXX 格式）
     # Flask >= 2.3 使用 app.json.ensure_ascii，旧版本使用 JSON_AS_ASCII 配置
@@ -41,8 +44,20 @@ def create_app(config_class=Config):
         logger.info("Prospéctica Inc. Backend iniciando...")
         logger.info("=" * 50)
     
-    # 启用CORS
-    CORS(app, resources={r"/api/*": {"origins": "*"}})
+    # CORS restringido a orígenes explícitos (BK-03)
+    allowed_origins = app.config.get('ALLOWED_ORIGINS') or Config.ALLOWED_ORIGINS
+    CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
+
+    @app.before_request
+    def require_api_key():
+        if request.path.startswith("/api/") and request.method != "OPTIONS":
+            if request.path == "/api/version":
+                return None
+            key = request.headers.get("X-API-Key", "")
+            expected = app.config.get("API_KEY") or Config.API_KEY or ""
+            if not expected or not hmac.compare_digest(key, expected):
+                return jsonify({"success": False, "error": "No autorizado: X-API-Key inválida o ausente"}), 401
+        return None
     
     # 注册模拟进程清理函数（确保服务器关闭时终止所有模拟进程）
     from .services.simulation_runner import SimulationRunner
