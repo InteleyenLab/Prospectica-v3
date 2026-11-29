@@ -1,0 +1,23 @@
+Prospéctica V3 — Avisos de Autoría y Atribuciones de Terceros
+================================================================
+
+Este software se distribuye bajo la licencia GNU Affero General Public License v3.0 (AGPL-3.0).
+Consulta el archivo LICENSE en la raíz del repositorio para los términos completos.
+
+1. Código Derivado Principal
+----------------------------
+Prospéctica V3 incorpora arquitectura base y módulos derivados de:
+- MiroFish (https://github.com/666ghj/MiroFish)
+  Copyright (c) 2025 666ghj / MiroFish Contributors
+  Licencia: GNU Affero General Public License v3.0 (AGPL-3.0)
+
+2. Dependencias y Ecosistema de Terceros
+----------------------------------------
+- CAMEL-AI & OASIS (https://github.com/camel-ai/oasis, https://github.com/camel-ai/camel)
+  Licencia: Apache License 2.0
+- Zep Cloud / Zep Python SDK (https://github.com/getzep/zep-python)
+  Licencia: Apache License 2.0
+- Flask, Flask-CORS (Pallets Projects)
+  Licencia: BSD-3-Clause
+- Vue 3, Vite, ECharts
+  Licencias: MIT / Apache-2.0

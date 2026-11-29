@@ -103,6 +103,8 @@ npm run build
 
 ---
 
-## Licencia y Uso
+## Licencia y Atribuciones
 
-Repositorio privado de **InteleyenLab** (`https://github.com/InteleyenLab/prospectica-v3`). Todos los derechos reservados.
+Este proyecto se distribuye bajo la licencia **GNU Affero General Public License v3.0 (AGPL-3.0)**, cuyo texto íntegro se encuentra en el archivo [`LICENSE`](./LICENSE).
+
+El motor base incluye código derivado de **MiroFish** (`https://github.com/666ghj/MiroFish`), CAMEL-AI / OASIS y componentes de terceros documentados en [`NOTICE`](./NOTICE). Si se ofrece este software modificado como servicio en red (SaaS), aplican las obligaciones de divulgación de código fuente de la sección 13 de la AGPL-3.0.
