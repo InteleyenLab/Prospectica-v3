@@ -29,6 +29,53 @@ class RangeEstimate:
 class FunnelFinanceEngine:
     """Modela economía unitaria, punto de equilibrio y proyección a 24 meses sin inventar certezas puntuales."""
 
+    @staticmethod
+    def _simulate_24m(
+        *,
+        base_leads_m1: int,
+        growth_monthly: float,
+        eff_conv: float,
+        attach_rate: float,
+        ticket_prob: float,
+        upsell_price: float,
+        eff_cpl: float,
+        var_cost_prob: float,
+        upsell_var_cost: float,
+        fixed_opex_prob: float,
+    ) -> tuple[float, int, float, Optional[int], List[Dict[str, Any]]]:
+        sc_cum = 0.0
+        sc_cases_24m = 0
+        sc_rev_24m = 0.0
+        sc_be_month: Optional[int] = None
+        sc_monthly_details: List[Dict[str, Any]] = []
+
+        for m in range(1, 25):
+            leads = int(round(base_leads_m1 * ((1.0 + growth_monthly) ** (m - 1))))
+            cases_a = int(round(leads * eff_conv))
+            cases_b = int(round(cases_a * attach_rate))
+            rev = cases_a * ticket_prob + cases_b * upsell_price
+            mkt_spend = leads * eff_cpl
+            op_var = cases_a * var_cost_prob + cases_b * upsell_var_cost
+            ebitda = rev - mkt_spend - op_var - fixed_opex_prob
+            sc_cum += ebitda
+            sc_cases_24m += cases_a
+            sc_rev_24m += rev
+            if sc_be_month is None and ebitda >= 0:
+                sc_be_month = m
+            sc_monthly_details.append(
+                {
+                    "month": m,
+                    "leads": leads,
+                    "cases_a": cases_a,
+                    "cases_b": cases_b,
+                    "revenue": round(rev, 2),
+                    "marketing_spend": round(mkt_spend, 2),
+                    "ebitda": round(ebitda, 2),
+                    "cumulative_cash": round(sc_cum, 2),
+                }
+            )
+        return sc_cum, sc_cases_24m, sc_rev_24m, sc_be_month, sc_monthly_details
+
     SCENARIOS = [
         {"name": "conservador", "probability_pct": 30.0, "cpl_mult": 1.35, "conv_mult": 0.65, "growth_monthly": 0.06},
         {"name": "base", "probability_pct": 50.0, "cpl_mult": 1.00, "conv_mult": 1.00, "growth_monthly": 0.11},
@@ -121,37 +168,18 @@ class FunnelFinanceEngine:
 
         scenario_summaries: List[Dict[str, Any]] = []
         for sc in self.SCENARIOS:
-            sc_cum = 0.0
-            sc_cases_24m = 0
-            sc_rev_24m = 0.0
-            sc_be_month: Optional[int] = None
-            sc_monthly_details: List[Dict[str, Any]] = []
-
-            for m in range(1, 25):
-                leads = int(round(base_leads_m1 * ((1.0 + sc["growth_monthly"]) ** (m - 1))))
-                eff_conv = conv.probable * sc["conv_mult"]
-                cases_a = int(round(leads * eff_conv))
-                cases_b = int(round(cases_a * attach_rate))
-                rev = cases_a * ticket_a.probable + cases_b * upsell_price
-                mkt_spend = leads * (cpl.probable * sc["cpl_mult"])
-                op_var = cases_a * var_cost_a.probable + cases_b * upsell_var_cost
-                ebitda = rev - mkt_spend - op_var - fixed_opex.probable
-                sc_cum += ebitda
-                sc_cases_24m += cases_a
-                sc_rev_24m += rev
-                if sc_be_month is None and ebitda >= 0:
-                    sc_be_month = m
-                row = {
-                    "month": m,
-                    "leads": leads,
-                    "cases_a": cases_a,
-                    "cases_b": cases_b,
-                    "revenue": round(rev, 2),
-                    "marketing_spend": round(mkt_spend, 2),
-                    "ebitda": round(ebitda, 2),
-                    "cumulative_cash": round(sc_cum, 2),
-                }
-                sc_monthly_details.append(row)
+            sc_cum, sc_cases_24m, sc_rev_24m, sc_be_month, sc_monthly_details = self._simulate_24m(
+                base_leads_m1=base_leads_m1,
+                growth_monthly=sc["growth_monthly"],
+                eff_conv=conv.probable * sc["conv_mult"],
+                attach_rate=attach_rate,
+                ticket_prob=ticket_a.probable,
+                upsell_price=upsell_price,
+                eff_cpl=cpl.probable * sc["cpl_mult"],
+                var_cost_prob=var_cost_a.probable,
+                upsell_var_cost=upsell_var_cost,
+                fixed_opex_prob=fixed_opex.probable,
+            )
 
             scenario_summaries.append(
                 {
@@ -184,25 +212,60 @@ class FunnelFinanceEngine:
                         }
                     )
 
-        # Sensibilidad determinística (choques de riesgo)
-        base_24m_cash = next(s["ending_cumulative_cash"] for s in scenario_summaries if s["scenario"] == "base")
+        # Sensibilidad determinística real (reejecutando el modelo de 24 meses sobre el caso base)
+        conv_shock_cash, _, _, _, _ = self._simulate_24m(
+            base_leads_m1=base_leads_m1,
+            growth_monthly=0.11,
+            eff_conv=conv.probable * 0.70,
+            attach_rate=attach_rate,
+            ticket_prob=ticket_a.probable,
+            upsell_price=upsell_price,
+            eff_cpl=cpl.probable,
+            var_cost_prob=var_cost_a.probable,
+            upsell_var_cost=upsell_var_cost,
+            fixed_opex_prob=fixed_opex.probable,
+        )
+        cpl_shock_cash, _, _, _, _ = self._simulate_24m(
+            base_leads_m1=base_leads_m1,
+            growth_monthly=0.11,
+            eff_conv=conv.probable,
+            attach_rate=attach_rate,
+            ticket_prob=ticket_a.probable,
+            upsell_price=upsell_price,
+            eff_cpl=cpl.probable * 1.50,
+            var_cost_prob=var_cost_a.probable,
+            upsell_var_cost=upsell_var_cost,
+            fixed_opex_prob=fixed_opex.probable,
+        )
+        opex_shock_cash, _, _, _, _ = self._simulate_24m(
+            base_leads_m1=base_leads_m1,
+            growth_monthly=0.11,
+            eff_conv=conv.probable,
+            attach_rate=attach_rate,
+            ticket_prob=ticket_a.probable,
+            upsell_price=upsell_price,
+            eff_cpl=cpl.probable,
+            var_cost_prob=var_cost_a.probable,
+            upsell_var_cost=upsell_var_cost,
+            fixed_opex_prob=fixed_opex.probable * 1.20,
+        )
         sensitivity = [
             {
                 "shock_name": "conversión -30%",
                 "impact_factor": 0.70,
-                "estimated_24m_cash": round(base_24m_cash * 0.58 - 18_000_000.0, 2),
+                "estimated_24m_cash": round(conv_shock_cash, 2),
                 "severity": "alta",
             },
             {
                 "shock_name": "CPL +50%",
                 "impact_factor": 1.50,
-                "estimated_24m_cash": round(base_24m_cash - 22_500_000.0, 2),
+                "estimated_24m_cash": round(cpl_shock_cash, 2),
                 "severity": "media-alta",
             },
             {
-                "shock_name": "estrés de complejidad operativa y cumplimiento",
-                "impact_factor": 1.25,
-                "estimated_24m_cash": round(base_24m_cash - 15_000_000.0, 2),
+                "shock_name": "OPEX +20% (estrés operativo y cumplimiento)",
+                "impact_factor": 1.20,
+                "estimated_24m_cash": round(opex_shock_cash, 2),
                 "severity": "media",
             },
         ]
