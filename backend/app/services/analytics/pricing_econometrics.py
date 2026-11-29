@@ -101,10 +101,7 @@ def compute_van_westendorp(records: List[Dict[str, Any]], unit_var_cost: float =
     opp = _linear_crossing_x(grid, y_too_cheap, y_too_expensive)
     idp = _linear_crossing_x(grid, y_not_cheap, y_not_expensive)
     pme = _linear_crossing_x(grid, y_not_expensive, y_too_expensive)
-    opp_idp_reordered = False
-    if opp > idp:
-        opp, idp = min(opp, idp), max(opp, idp)
-        opp_idp_reordered = True
+    raw_order_valid = bool(pmc <= opp <= idp <= pme)
 
     # Extensión Newton-Miller-Smith (NMS): transformación estándar de intención 1..5 -> [0, 0.7]
     nms_map = {1: 0.0, 2: 0.1, 3: 0.3, 4: 0.5, 5: 0.7}
@@ -148,6 +145,7 @@ def compute_van_westendorp(records: List[Dict[str, Any]], unit_var_cost: float =
         "opp": float(opp),
         "idp": float(idp),
         "pme": float(pme),
+        "raw_order_valid": raw_order_valid,
         "rap": [float(pmc), float(pme)],
         "curves": {
             "prices": [float(x) for x in grid],
@@ -240,6 +238,9 @@ class PricingEconometricsEngine:
 
         vw_global = compute_van_westendorp(completed)
         gg_global = compute_gabor_granger(completed)
+        pts = gg_global.get("points") or []
+        max_p = max((float(pt.get("price", 0)) for pt in pts), default=0.0)
+        mechanism_evaluated = "comision_pct" if (0.0 < max_p <= 100.0) else "tarifa_fija"
 
         by_stratum: Dict[str, Any] = {}
         strata_seen = sorted({str(r.get("stratum_code") or "N/D") for r in completed})
@@ -253,6 +254,7 @@ class PricingEconometricsEngine:
                 }
 
         return {
+            "mechanism_evaluated": mechanism_evaluated,
             "van_westendorp": vw_global,
             "gabor_granger": gg_global,
             "by_stratum": by_stratum,

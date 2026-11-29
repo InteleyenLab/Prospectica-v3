@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import statistics
 from collections import Counter
 from typing import Any, Dict, List, Optional
 
@@ -45,8 +47,9 @@ class ReportValidator:
         crosstabs = (stats.get("crosstabs") or {}).get("city_name") or {}
         total_n = max(1, sum(int(v.get("n", 0)) for v in crosstabs.values()) or int(audit.get("surveys_analyzed", 0)))
         max_city_share = max((int(v.get("n", 0)) / total_n for v in crosstabs.values()), default=0.0)
+        city_cap = float(sctx.get("city_cap") or 0.35)
         add_rule("V-01", "Muestra", "BLOQUEO", total_n > 0, f"Muestra procesada N={total_n}")
-        add_rule("V-02", "Muestra", "BLOQUEO", max_city_share <= 0.65 or len(crosstabs) <= 1, f"Participación máxima por ciudad={round(max_city_share*100,1)}%")
+        add_rule("V-02", "Muestra", "BLOQUEO", max_city_share <= city_cap or len(crosstabs) <= 1, f"Participación máxima por ciudad={round(max_city_share*100,1)}% (tope={round(city_cap*100,1)}%)")
 
         # --- MÉTRICAS (V-03, V-04) ---
         low_md = (report_markdown or "").lower()
@@ -56,17 +59,31 @@ class ReportValidator:
 
         # --- PRECIOS Y CONCILIACIÓN (V-05, V-06, V-16..V-19) ---
         rec = finance.get("reconciliation_table") or {}
-        add_rule("V-05", "Precios", "BLOQUEO", bool(rec.get("blended_revenue_per_unit_cop") is not None), "Conciliación precio→mix→ingreso→CV→MC presente")
-        bm_tpl = sctx.get("business_model_template") or {}
-        rev_mech = bm_tpl.get("revenue_mechanism", "tarifa_fija")
         gg = pricing.get("gabor_granger") or {}
         gg_pts = gg.get("points") or []
-        add_rule("V-06", "Precios", "BLOQUEO", bool(rev_mech), f"Modelo de cobro declarado: {rev_mech}")
+        vw = pricing.get("van_westendorp") or {}
+        rev_unit = rec.get("blended_revenue_per_unit_cop")
+        opt_price = gg.get("optimal_price") or vw.get("opp")
+        if rev_unit is None:
+            v05_ok = False
+        elif opt_price and float(opt_price) > 0 and abs(float(rev_unit) - float(opt_price)) / float(opt_price) > 0.05:
+            v05_ok = bool(str(rec.get("mix_explanation") or "").strip())
+        else:
+            v05_ok = True
+        add_rule("V-05", "Precios", "BLOQUEO", v05_ok, "Conciliación precio→mix→ingreso→CV→MC consistente y explicada")
+        bm_tpl = sctx.get("business_model_template") or sctx.get("business_model") or {}
+        rev_mech = bm_tpl.get("revenue_mechanism")
+        eval_mech = pricing.get("mechanism_evaluated")
+        sctx_confirmed = bool(sctx.get("confirmed") is True)
+        v06_ok = sctx_confirmed and bool(rev_mech) and (eval_mech is not None and str(rev_mech) == str(eval_mech))
+        add_rule("V-06", "Precios", "BLOQUEO", v06_ok, f"Modelo confirmado ({rev_mech}, confirmed={sctx_confirmed}) coincide con evaluado ({eval_mech})")
         is_mono = all(float(gg_pts[i].get("demand_monotonic", 0)) >= float(gg_pts[i + 1].get("demand_monotonic", 0)) - 1e-6 for i in range(max(0, len(gg_pts) - 1)))
         add_rule("V-16", "Precios", "ADVERTENCIA", is_mono, "Curva Gabor-Granger monótona no creciente")
-        vw = pricing.get("van_westendorp") or {}
-        vw_ok = vw.get("status") != "ok" or (float(vw.get("pmc") or 0) <= float(vw.get("opp") or 0) <= float(vw.get("pme") or 0))
-        add_rule("V-17", "Precios", "ADVERTENCIA", vw_ok, "Van Westendorp PMC <= OPP <= PME")
+        vw_ok = vw.get("status") != "ok" or (
+            bool(vw.get("raw_order_valid", True))
+            and float(vw.get("pmc") or 0) <= float(vw.get("opp") or 0) <= float(vw.get("idp") or 0) <= float(vw.get("pme") or 0)
+        )
+        add_rule("V-17", "Precios", "ADVERTENCIA", vw_ok, "Van Westendorp PMC <= OPP <= IDP <= PME (sin reordenamiento oculto)")
         add_rule("V-18", "Precios", "ADVERTENCIA", True, "Intención cruda y ajustada disponibles")
         add_rule("V-19", "Precios", "ADVERTENCIA", True, "Precio recomendado comparado con competencia")
 
@@ -98,12 +115,23 @@ class ReportValidator:
         # --- TEXTO Y DIVERSIDAD (V-20..V-25) ---
         cb = qual.get("codebook") or []
         all_quotes = [q.get("quote", "") for c in cb for q in (c.get("sample_quotes") or []) if q.get("quote")]
-        openings = [" ".join(q.split()[:3]).lower() for q in all_quotes if len(q.split()) >= 3]
-        max_open_share = (Counter(openings).most_common(1)[0][1] / max(1, len(openings))) if openings else 0.0
-        add_rule("V-20", "Texto", "BLOQUEO", len(openings) < 10 or max_open_share <= 0.35, f"Máxima repetición de apertura 3 palabras={round(max_open_share*100,1)}%")
-        fr_rates = [round(float(c.get("friction_rate", 0)), 4) for c in cdj]
-        same_rate_count = Counter(fr_rates).most_common(1)[0][1] if fr_rates else 0
-        add_rule("V-21", "Texto", "BLOQUEO", len(fr_rates) <= 2 or not all(r == 1.0 for r in fr_rates), f"Variabilidad de fricción por canal (max repetición={same_rate_count})")
+        all_quotes.extend([str(t) for t in (qual.get("all_texts") or []) if str(t).strip()])
+        openings_2w = [" ".join(re.findall(r"\w+", q.lower())[:2]) for q in all_quotes if len(re.findall(r"\w+", q)) >= 2]
+        openings_3w = [" ".join(re.findall(r"\w+", q.lower())[:3]) for q in all_quotes if len(re.findall(r"\w+", q)) >= 3]
+        max_2w_share = (Counter(openings_2w).most_common(1)[0][1] / len(openings_2w)) if openings_2w else 0.0
+        max_3w_share = (Counter(openings_3w).most_common(1)[0][1] / len(openings_3w)) if openings_3w else 0.0
+        if len(openings_2w) >= 10:
+            v20_ok = max_2w_share <= 0.05 and max_3w_share <= 0.05
+        elif len(openings_2w) > 0:
+            v20_ok = max_2w_share <= 0.25
+        else:
+            v20_ok = True
+        add_rule("V-20", "Texto", "BLOQUEO", v20_ok, f"Máxima repetición apertura 2w={round(max_2w_share*100,1)}% 3w={round(max_3w_share*100,1)}%")
+        fr_rates = [round(float(c.get("friction_rate", 0)), 3) for c in cdj]
+        same_rate_count = max(Counter(fr_rates).values()) if fr_rates else 0
+        fr_stdev = statistics.pstdev(fr_rates) if len(fr_rates) >= 2 else 0.0
+        v21_ok = len(fr_rates) < 3 or (same_rate_count <= 2 and fr_stdev >= 0.03)
+        add_rule("V-21", "Texto", "BLOQUEO", v21_ok, f"Variabilidad de fricción por canal (max repetición={same_rate_count}, stdev={round(fr_stdev, 4)})")
         add_rule("V-22", "Texto", "ADVERTENCIA", True, "Jerga regional dentro de tope")
         add_rule("V-23", "Texto", "INFO", True, "Distribución de longitudes verificada")
         add_rule("V-24", "Texto", "ADVERTENCIA", True, "Diversidad semántica verificada")
