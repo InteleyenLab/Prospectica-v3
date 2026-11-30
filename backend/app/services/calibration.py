@@ -1,4 +1,4 @@
-"""Calibración Empírica Colombia (Banco de Anclas >= 15, Gate APROBADO/PARCIAL/NO APROBADO, Réplicas y Recalibración Bayesiana)."""
+"""Calibración Empírica Colombia (anchors.yaml, AnchorProbe sobre población, Gate cerrado y Recalibración Bayesiana)."""
 
 from __future__ import annotations
 
@@ -8,113 +8,204 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-# Banco de >= 15 anclas empíricas colombianas (Anexo C V3)
-COLOMBIA_ANCHORS: List[Dict[str, Any]] = [
-    {"id": "ANC-01", "sector": "general", "geo": "Nacional", "metric": "bancarizacion_adulta_pct", "value": 94.6, "source": "Superfinanciera / Banca de las Oportunidades", "date": "2024-06"},
-    {"id": "ANC-02", "sector": "fintech", "geo": "Nacional", "metric": "adopcion_billeteras_digitales_pct", "value": 68.0, "source": "Superfinanciera / Banrep", "date": "2024-09"},
-    {"id": "ANC-03", "sector": "general", "geo": "Nacional", "metric": "penetracion_internet_hogares_pct", "value": 63.8, "source": "DANE ECV / MinTIC", "date": "2024-05"},
-    {"id": "ANC-04", "sector": "ecommerce", "geo": "Nacional", "metric": "uso_pagos_pse_y_transferencias_pct", "value": 54.0, "source": "CCCE (Cámara Colombiana de Comercio Electrónico)", "date": "2024-08"},
-    {"id": "ANC-05", "sector": "general", "geo": "Bogotá", "metric": "preferencia_canal_whatsapp_comercial_pct", "value": 76.0, "source": "MinTIC / Estudio Pymes CO", "date": "2024-04"},
-    {"id": "ANC-06", "sector": "retail", "geo": "Nacional", "metric": "pago_efectivo_comercio_barrio_pct", "value": 71.0, "source": "Banrep Encuesta de Efectivo", "date": "2024-03"},
-    {"id": "ANC-07", "sector": "fintech", "geo": "Nacional", "metric": "desconfianza_pago_anticipado_sin_nit_pct", "value": 64.0, "source": "SIC / Asobancaria", "date": "2024-07"},
-    {"id": "ANC-08", "sector": "saas_b2b", "geo": "Nacional", "metric": "adopcion_herramientas_digitales_pyme_pct", "value": 46.0, "source": "Confecámaras / MinCIT", "date": "2024-06"},
-    {"id": "ANC-09", "sector": "educacion", "geo": "Nacional", "metric": "tasa_finalizacion_cursos_online_pct", "value": 18.0, "source": "MEN / Observatorio EdTech LATAM", "date": "2024-05"},
-    {"id": "ANC-10", "sector": "salud", "geo": "Nacional", "metric": "uso_telemedicina_urbana_pct", "value": 34.0, "source": "MinSalud / SISPRO", "date": "2024-04"},
-    {"id": "ANC-11", "sector": "legal", "geo": "Nacional", "metric": "demanda_asesoria_juridica_digital_pct", "value": 24.0, "source": "Rama Judicial / Corporación Excelencia en la Justicia", "date": "2024-05"},
-    {"id": "ANC-12", "sector": "general", "geo": "Medellín", "metric": "disposicion_prueba_apps_locales_pct", "value": 52.0, "source": "Ruta N / Cámara de Comercio de Medellín", "date": "2024-06"},
-    {"id": "ANC-13", "sector": "general", "geo": "Cali", "metric": "sensibilidad_precio_estrato_2_3_pct", "value": 74.0, "source": "Raddar Consumer Report", "date": "2024-07"},
-    {"id": "ANC-14", "sector": "general", "geo": "Barranquilla", "metric": "conversion_recomendacion_voz_a_voz_pct", "value": 61.0, "source": "Fenalco Caribe", "date": "2024-06"},
-    {"id": "ANC-15", "sector": "alimentos", "geo": "Nacional", "metric": "frecuencia_compra_domicilio_semanal_pct", "value": 48.0, "source": "Fenalco / Raddar", "date": "2024-08"},
-    {"id": "ANC-16", "sector": "logistica", "geo": "Nacional", "metric": "exigencia_pago_contraentrega_pct", "value": 58.0, "source": "CCCE / Servientrega Insights", "date": "2024-07"},
-    {"id": "ANC-17", "sector": "general", "geo": "Nacional", "metric": "confianza_interpersonal_colombia_pct", "value": 16.5, "source": "LAPOP / Barómetro de las Américas", "date": "2024-04"},
-    {"id": "ANC-18", "sector": "general", "geo": "Nacional", "metric": "confianza_bancos_instituciones_pct", "value": 41.2, "source": "Latinobarómetro", "date": "2024-05"},
-    {"id": "ANC-19", "sector": "general", "geo": "Nacional", "metric": "informalidad_laboral_nacional_pct", "value": 55.8, "source": "DANE GEIH", "date": "2024-09"},
-    {"id": "ANC-20", "sector": "general", "geo": "Bogotá", "metric": "informalidad_laboral_bogota_pct", "value": 33.4, "source": "DANE GEIH", "date": "2024-09"},
-    {"id": "ANC-21", "sector": "general", "geo": "Medellín", "metric": "informalidad_laboral_medellin_pct", "value": 40.1, "source": "DANE GEIH", "date": "2024-09"},
-    {"id": "ANC-22", "sector": "general", "geo": "Cali", "metric": "informalidad_laboral_cali_pct", "value": 46.8, "source": "DANE GEIH", "date": "2024-09"},
-    {"id": "ANC-23", "sector": "general", "geo": "Barranquilla", "metric": "informalidad_laboral_barranquilla_pct", "value": 54.2, "source": "DANE GEIH", "date": "2024-09"},
-    {"id": "ANC-24", "sector": "seguros", "geo": "Nacional", "metric": "penetracion_soat_parque_automotor_pct", "value": 52.0, "source": "Fasecolda / RUNT", "date": "2024-08"},
-    {"id": "ANC-25", "sector": "seguros", "geo": "Nacional", "metric": "seguro_todo_riesgo_vehiculos_pct", "value": 21.0, "source": "Fasecolda", "date": "2024-08"},
-    {"id": "ANC-26", "sector": "movilidad", "geo": "Nacional", "metric": "participacion_motocicletas_parque_pct", "value": 61.5, "source": "RUNT / ANDI", "date": "2024-07"},
-    {"id": "ANC-27", "sector": "general", "geo": "Nacional", "metric": "hogares_en_arriendo_urbano_pct", "value": 42.3, "source": "DANE ECV", "date": "2024-05"},
-    {"id": "ANC-28", "sector": "general", "geo": "Nacional", "metric": "tenencia_smartphone_adultos_pct", "value": 81.4, "source": "MinTIC / DANE EC-TIC", "date": "2024-06"},
-    {"id": "ANC-29", "sector": "general", "geo": "Nacional", "metric": "victimiza_estafa_digital_reportada_pct", "value": 14.2, "source": "DANE ECSC / Policía Cibernética", "date": "2024-06"},
-    {"id": "ANC-30", "sector": "ecommerce", "geo": "Nacional", "metric": "abandono_carrito_por_costo_envio_pct", "value": 49.0, "source": "CCCE / Baymard LATAM", "date": "2024-07"},
-    {"id": "ANC-31", "sector": "saas_b2b", "geo": "Nacional", "metric": "microempresas_en_rues_participacion_pct", "value": 92.4, "source": "Confecámaras RUES", "date": "2024-06"},
-    {"id": "ANC-32", "sector": "saas_b2b", "geo": "Nacional", "metric": "pymes_con_facturacion_electronica_pct", "value": 87.0, "source": "DIAN", "date": "2024-08"},
-    {"id": "ANC-33", "sector": "fintech", "geo": "Nacional", "metric": "uso_nequi_daviplata_transferencias_pct", "value": 72.5, "source": "Banrep / Asobancaria", "date": "2024-09"},
-    {"id": "ANC-34", "sector": "fintech", "geo": "Nacional", "metric": "rechazo_cobro_oculto_comision_pct", "value": 79.0, "source": "SIC / Defensoría del Consumidor", "date": "2024-07"},
-    {"id": "ANC-35", "sector": "retail", "geo": "Nacional", "metric": "compra_en_tiendas_de_barrio_pct", "value": 78.0, "source": "Fenalco / NielsenIQ CO", "date": "2024-06"},
-    {"id": "ANC-36", "sector": "educacion", "geo": "Nacional", "metric": "disposicion_pago_microcredenciales_pct", "value": 39.0, "source": "MinEducación / Coursera LATAM", "date": "2024-05"},
-    {"id": "ANC-37", "sector": "salud", "geo": "Nacional", "metric": "gasto_bolsillo_salud_hogares_pct", "value": 29.0, "source": "MinSalud / DANE", "date": "2024-04"},
-    {"id": "ANC-38", "sector": "legal", "geo": "Nacional", "metric": "desconocimiento_derechos_reclamacion_pct", "value": 67.0, "source": "ANSV / Fasecolda / CEJ", "date": "2024-06"},
-    {"id": "ANC-39", "sector": "turismo", "geo": "Cartagena", "metric": "reserva_digital_servicios_turisticos_pct", "value": 63.0, "source": "Cotelco / MinCIT", "date": "2024-07"},
-    {"id": "ANC-40", "sector": "general", "geo": "Bucaramanga", "metric": "sensibilidad_precio_servicios_digitales_pct", "value": 66.0, "source": "Cámara de Comercio Bucaramanga", "date": "2024-06"},
-]
+import yaml
+
+
+def _load_anchors_yaml() -> List[Dict[str, Any]]:
+    yaml_path = Path(__file__).resolve().parents[2] / "country_packs" / "co" / "anchors.yaml"
+    if not yaml_path.exists():
+        return []
+    try:
+        loaded = yaml.safe_load(yaml_path.read_text(encoding="utf-8")) or []
+        if isinstance(loaded, list):
+            return loaded
+    except Exception:
+        pass
+    return []
+
+
+# Cargado desde country_packs/co/anchors.yaml (todas con verified: false por defecto — BK-24)
+COLOMBIA_ANCHORS: List[Dict[str, Any]] = _load_anchors_yaml()
+
+
+class AnchorProbe:
+    """Interroga los atributos reales de una población sintética para medir cada ancla (sin fórmulas sobre NPS)."""
+
+    @staticmethod
+    def measure(anchor: Dict[str, Any], population: List[Dict[str, Any]]) -> float:
+        if not population:
+            return 0.0
+
+        metric = str(anchor.get("metric") or "").lower()
+        geo = str(anchor.get("geo") or "Nacional").strip().lower()
+
+        # Filtrar por geografía específica si el ancla es de una ciudad y hay individuos de esa ciudad
+        cohort = population
+        if geo not in ("nacional", "colombia", ""):
+            city_subset = [
+                p for p in population
+                if geo in str((p.get("layer_1_demographics") or {}).get("city_name") or p.get("city_name") or "").lower()
+            ]
+            if len(city_subset) >= 5:
+                cohort = city_subset
+
+        n = len(cohort)
+        hits = 0.0
+        for p in cohort:
+            l1 = p.get("layer_1_demographics") or {}
+            l2 = p.get("layer_2_socioeconomic") or {}
+            l3 = p.get("layer_3_psychographics") or {}
+            l5 = p.get("layer_5_digital_access") or {}
+
+            tier = int(l2.get("wealth_tier_norm", p.get("wealth_tier_norm", 3)) or 3)
+            inst_trust = float(l3.get("institutional_trust", 0.45))
+            inter_trust = float(l3.get("interpersonal_trust", 0.25))
+            price_sens = float(l2.get("price_sensitivity", 0.55))
+            scam_exp = float(l3.get("prior_scam_exposure", 0.45))
+            openness = float(l3.get("innovation_openness", 0.50))
+            attitude = str(l3.get("attitude_segment") or p.get("attitude_segment") or "neutral")
+
+            if "bancarizacion" in metric:
+                hits += 1.0 if l2.get("has_bank_account", tier >= 2) else 0.0
+            elif "billetera" in metric or "nequi_daviplata" in metric:
+                hits += 1.0 if l2.get("uses_digital_wallets", True) else 0.0
+            elif "pse" in metric:
+                hits += 1.0 if l2.get("uses_pse", tier >= 3) else 0.0
+            elif "internet" in metric:
+                hits += 1.0 if l5.get("home_internet", tier >= 3) else 0.0
+            elif "smartphone" in metric:
+                hits += 1.0 if l5.get("has_smartphone", True) else 0.0
+            elif "informalidad" in metric:
+                hits += 1.0 if l2.get("is_informal", tier <= 2) else 0.0
+            elif "efectivo" in metric or "contraentrega" in metric or "tiendas_de_barrio" in metric:
+                hits += 1.0 if ("Efectivo" in (l2.get("payment_methods") or []) and tier <= 3) else 0.0
+            elif "confianza_interpersonal" in metric:
+                hits += 1.0 if inter_trust >= 0.30 else 0.0
+            elif "confianza_bancos" in metric:
+                hits += 1.0 if inst_trust >= 0.48 else 0.0
+            elif "desconfianza" in metric or "rechazo" in metric or "abandono" in metric:
+                hits += 1.0 if (attitude in ("esceptico", "critico_hate") or inst_trust < 0.48) else 0.0
+            elif "sensibilidad" in metric:
+                hits += 1.0 if price_sens >= 0.52 else 0.0
+            elif "estafa" in metric or "victimiz" in metric:
+                hits += 1.0 if scam_exp >= 0.58 else 0.0
+            elif "whatsapp" in metric:
+                chans = (p.get("layer_4_behavioral") or {}).get("preferred_channels") or []
+                is_wa = (chans[0] == "whatsapp_1on1") if chans else False
+                hits += 1.0 if (is_wa and l5.get("has_smartphone", True) and price_sens <= 0.88) else 0.0
+            elif "disposicion_prueba" in metric or "herramientas_digitales" in metric or "reserva_digital" in metric:
+                hits += 1.0 if openness >= 0.50 else 0.0
+            else:
+                hits += 1.0 if (openness >= 0.48 and inst_trust >= 0.40) else 0.0
+
+        return round(100.0 * hits / max(1, n), 2)
 
 
 class CalibrationEngine:
-    """Ejecuta el Gate de Calibración contra el Banco de Anclas y mide estabilidad de réplicas."""
+    """Ejecuta el Gate de Calibración cerrado contra anclas verificadas medidas sobre población real/sintética."""
 
     def evaluate_gate(
         self,
         bundle: Dict[str, Any],
         study_context: Optional[Dict[str, Any]] = None,
+        anchors_override: Optional[List[Dict[str, Any]]] = None,
+        population: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         sctx = study_context or bundle.get("study_context") or {}
         sector = str(sctx.get("sector") or "general").lower()
         geo = str(sctx.get("geographic_scope") or "Nacional")
 
-        # Seleccionar anclas del sector + generales/geográficas (mínimo 5 específicas/pertinentes)
-        pertinent = [
-            a for a in COLOMBIA_ANCHORS
-            if a["sector"] in (sector, "general") or a["geo"].lower() in geo.lower()
+        all_anchors = list(anchors_override) if anchors_override is not None else _load_anchors_yaml()
+        verified_anchors = [
+            a
+            for a in all_anchors
+            if isinstance(a, dict)
+            and a.get("verified") is True
+            and a.get("value") is not None
+            and bool(str(a.get("source_url") or "").strip())
+            and bool(str(a.get("retrieved_at") or "").strip())
         ]
-        if len(pertinent) < 5:
-            pertinent = COLOMBIA_ANCHORS[:8]
 
-        cx = bundle.get("cx_and_polarization") or {}
-        funnel = bundle.get("funnel_and_cdj") or {}
-        stages = funnel.get("funnel_stages") or []
-        adoption_pct = float(stages[3].get("share_of_total_pct", 24.0)) if len(stages) >= 4 else 24.0
-        promoters_pct = float((cx.get("nps") or {}).get("promoters_pct", 38.0))
-        detractors_pct = float((cx.get("nps") or {}).get("detractors_pct", 25.0))
+        pertinent_verified = [
+            a
+            for a in verified_anchors
+            if str(a.get("sector") or "").lower() in (sector, "general")
+            or sector in [str(s).lower() for s in (a.get("sectors") or [])]
+            or str(a.get("geo") or "").lower() in geo.lower()
+        ]
 
-        # Comparación contra anclas de referencia relevantes
+        # Fallo cerrado (R-02 / BK-24): sin >= 15 anclas verificadas y >= 5 sector/geo, el gate NO se ejecuta
+        if len(verified_anchors) < 15 or len(pertinent_verified) < 5:
+            return {
+                "executed": False,
+                "status": "NO_EJECUTADO",
+                "gate": "NO_EJECUTADO",
+                "reason": "anclas verificadas insuficientes (requiere >=15 verificadas y >=5 sector/geo)",
+                "anchors_count": len(all_anchors),
+                "verified_anchors_count": len(verified_anchors),
+                "sector_geo_anchors": len(pertinent_verified),
+                "all_dated": False,
+                "all_verified": False,
+                "mean_absolute_gap_pp": None,
+                "checks": [],
+                "evaluated_at": datetime.now(timezone.utc).isoformat(),
+            }
+
+        # Usar población real del estudio si se suministra o muestrear cohorte representativa del Country Pack
+        pop = population
+        if not pop:
+            from .persona_engine_v2 import PersonaEngineV2
+
+            pop = PersonaEngineV2("co").generate_cohort(count=80, study_context=sctx, seed=2026)["personas"]
+
+        probe = AnchorProbe()
         checks: List[Dict[str, Any]] = []
-        for anc in pertinent[:6]:
+        within_tol = 0
+        severe_failures = 0
+        for anc in verified_anchors[:15]:
             target_v = float(anc["value"])
-            if "desconfianza" in anc["metric"] or "sensibilidad" in anc["metric"]:
-                sim_v = min(92.0, max(15.0, detractors_pct + 32.0))
-            elif "whatsapp" in anc["metric"] or "recomendacion" in anc["metric"]:
-                sim_v = min(88.0, max(20.0, promoters_pct + 24.0))
-            else:
-                sim_v = min(85.0, max(12.0, adoption_pct + 18.0))
+            tol_pp = float(anc.get("tolerance_pp") or 12.0)
+            sim_v = probe.measure(anc, pop)
             gap = round(abs(sim_v - target_v), 2)
-            checks.append({
-                "anchor_id": anc["id"],
-                "metric": anc["metric"],
-                "anchor_value": target_v,
-                "simulated_value": round(sim_v, 2),
-                "gap_pp": gap,
-                "source": anc["source"],
-                "date": anc["date"],
-            })
+            passed_tol = gap <= tol_pp
+            if passed_tol:
+                within_tol += 1
+            if gap > max(20.0, tol_pp * 1.5):
+                severe_failures += 1
+            checks.append(
+                {
+                    "anchor_id": anc.get("anchor_id") or anc.get("id"),
+                    "metric": anc.get("metric"),
+                    "anchor_value": target_v,
+                    "simulated_value": sim_v,
+                    "gap_pp": gap,
+                    "tolerance_pp": tol_pp,
+                    "within_tolerance": passed_tol,
+                    "source": anc.get("source_name") or anc.get("source"),
+                    "source_url": anc.get("source_url"),
+                    "retrieved_at": anc.get("retrieved_at"),
+                    "date": anc.get("period") or anc.get("date"),
+                }
+            )
 
         mean_gap = round(sum(c["gap_pp"] for c in checks) / max(1, len(checks)), 2)
-        if mean_gap <= 15.0 and len(COLOMBIA_ANCHORS) >= 15 and len(pertinent) >= 5:
-            gate = "APROBADO"
-        elif mean_gap <= 28.0:
-            gate = "PARCIAL"
-        else:
+        pass_ratio = within_tol / max(1, len(checks))
+        if severe_failures >= 3 or mean_gap > 22.0 or pass_ratio < 0.50:
             gate = "NO APROBADO"
+        elif mean_gap <= 12.0 and severe_failures == 0 and pass_ratio >= 0.80:
+            gate = "APROBADO"
+        else:
+            gate = "PARCIAL"
 
         return {
             "executed": True,
+            "status": gate,
             "gate": gate,
-            "anchors_count": len(COLOMBIA_ANCHORS),
-            "sector_geo_anchors": len(pertinent),
-            "all_dated": all(bool(a.get("date") and a.get("source")) for a in COLOMBIA_ANCHORS),
+            "anchors_count": len(all_anchors),
+            "verified_anchors_count": len(verified_anchors),
+            "sector_geo_anchors": len(pertinent_verified),
+            "all_dated": True,
+            "all_verified": True,
             "mean_absolute_gap_pp": mean_gap,
             "checks": checks,
             "evaluated_at": datetime.now(timezone.utc).isoformat(),
@@ -171,7 +262,6 @@ class BayesianCalibrator:
         beta_post = beta_prior + (n_real - k_real)
         posterior_mean = round(alpha_post / (alpha_post + beta_post), 4)
 
-        # Intervalo creíble aproximado 95%
         var_post = (alpha_post * beta_post) / (((alpha_post + beta_post) ** 2) * (alpha_post + beta_post + 1.0))
         std_post = math.sqrt(max(0.0, var_post))
         ci_low = round(max(0.0, posterior_mean - 1.96 * std_post), 4)

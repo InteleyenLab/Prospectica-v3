@@ -1,0 +1,762 @@
+# Banco de anclas empíricas de Colombia (BK-24 / R-02)
+# REGLA DE INTEGRIDAD: toda ancla inicia con verified: false y value: null (o referencia sin verificar)
+# hasta que un humano verifique la fuente primaria con URL, captura en disco y content_hash.
+- anchor_id: ANC-001
+  id: ANC-01
+  sector: general
+  geo: Nacional
+  metric: bancarizacion_adulta_pct
+  indicator: "Adultos con al menos un producto financiero formal o billetera digital (%)"
+  definition: "Porcentaje de población adulta (>=18 años) en Colombia con tenencia de al menos un producto financiero activo."
+  value: null
+  period: "2024"
+  source_name: "Superfinanciera / Banca de las Oportunidades"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 10.0
+  segments: [ciudad, estrato, edad]
+  sectors: [fintech, general]
+
+- anchor_id: ANC-002
+  id: ANC-02
+  sector: fintech
+  geo: Nacional
+  metric: adopcion_billeteras_digitales_pct
+  indicator: "Uso de billeteras digitales de bajo monto entre adultos (%)"
+  definition: "Porcentaje de adultos que reportan uso activo de depósitos electrónicos de trámite simplificado."
+  value: null
+  period: "2024"
+  source_name: "Superfinanciera / Banrep"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, estrato, edad]
+  sectors: [fintech, ecommerce]
+
+- anchor_id: ANC-003
+  id: ANC-03
+  sector: general
+  geo: Nacional
+  metric: penetracion_internet_hogares_pct
+  indicator: "Hogares con acceso a internet fijo o móvil (%)"
+  definition: "Porcentaje de hogares urbanos colombianos con conexión a internet."
+  value: null
+  period: "2024"
+  source_name: "DANE ECV / MinTIC"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 10.0
+  segments: [ciudad, estrato]
+  sectors: [general]
+
+- anchor_id: ANC-004
+  id: ANC-04
+  sector: ecommerce
+  geo: Nacional
+  metric: uso_pagos_pse_y_transferencias_pct
+  indicator: "Compradores digitales que usan transferencia bancaria / PSE (%)"
+  definition: "Participación de pagos electrónicos por cuenta bancaria (PSE/transferencia) en comercio electrónico."
+  value: null
+  period: "2024"
+  source_name: "CCCE"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, estrato]
+  sectors: [ecommerce, fintech]
+
+- anchor_id: ANC-005
+  id: ANC-05
+  sector: general
+  geo: Bogotá
+  metric: preferencia_canal_whatsapp_comercial_pct
+  indicator: "Preferencia por mensajería directa comercial en Bogotá (%)"
+  definition: "Porcentaje de usuarios urbanos en Bogotá que prefieren WhatsApp para consultas comerciales."
+  value: null
+  period: "2024"
+  source_name: "MinTIC / Estudio Pymes CO"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, edad]
+  sectors: [general]
+
+- anchor_id: ANC-006
+  id: ANC-06
+  sector: retail
+  geo: Nacional
+  metric: pago_efectivo_comercio_barrio_pct
+  indicator: "Pagos realizados en efectivo en comercio minorista cotidiano (%)"
+  definition: "Porcentaje de transacciones de consumo cotidiano liquidadas en efectivo."
+  value: null
+  period: "2024"
+  source_name: "Banrep Encuesta de Efectivo"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato, ciudad]
+  sectors: [retail, general]
+
+- anchor_id: ANC-007
+  id: ANC-07
+  sector: fintech
+  geo: Nacional
+  metric: desconfianza_pago_anticipado_sin_nit_pct
+  indicator: "Desconfianza para transferir dinero por adelantado sin verificación comercial (%)"
+  definition: "Porcentaje de compradores que desconfían de pagar por anticipado a plataformas sin respaldo verificable."
+  value: null
+  period: "2024"
+  source_name: "SIC / Asobancaria"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato, edad]
+  sectors: [fintech, ecommerce]
+
+- anchor_id: ANC-008
+  id: ANC-08
+  sector: saas_b2b
+  geo: Nacional
+  metric: adopcion_herramientas_digitales_pyme_pct
+  indicator: "MiPymes con adopción de software de gestión o facturación (%)"
+  definition: "Porcentaje de empresas formales que utilizan herramientas digitales de gestión."
+  value: null
+  period: "2024"
+  source_name: "Confecámaras / MinCIT"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ocupacion, ciudad]
+  sectors: [saas_b2b]
+
+- anchor_id: ANC-009
+  id: ANC-09
+  sector: educacion
+  geo: Nacional
+  metric: tasa_finalizacion_cursos_online_pct
+  indicator: "Finalización de formación digital autogestionada (%)"
+  definition: "Tasa de culminación reportada en programas educativos virtuales."
+  value: null
+  period: "2024"
+  source_name: "MEN"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [edad, educacion]
+  sectors: [educacion]
+
+- anchor_id: ANC-010
+  id: ANC-10
+  sector: salud
+  geo: Nacional
+  metric: uso_telemedicina_urbana_pct
+  indicator: "Uso de consultas remotas o telemedicina en áreas urbanas (%)"
+  definition: "Porcentaje de usuarios urbanos que han utilizado servicios de teleorientación médica."
+  value: null
+  period: "2024"
+  source_name: "MinSalud / SISPRO"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, edad]
+  sectors: [salud]
+
+- anchor_id: ANC-011
+  id: ANC-11
+  sector: legal
+  geo: Nacional
+  metric: demanda_asesoria_juridica_digital_pct
+  indicator: "Búsqueda de orientación jurídica por medios digitales (%)"
+  definition: "Adultos con necesidades jurídicas que consultan canales digitales."
+  value: null
+  period: "2024"
+  source_name: "Corporación Excelencia en la Justicia"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, estrato]
+  sectors: [legal]
+
+- anchor_id: ANC-012
+  id: ANC-12
+  sector: general
+  geo: Medellín
+  metric: disposicion_prueba_apps_locales_pct
+  indicator: "Disposición a probar aplicaciones digitales en Medellín (%)"
+  definition: "Porcentaje de ciudadanos en Medellín abiertos a adoptar aplicaciones nuevas."
+  value: null
+  period: "2024"
+  source_name: "Ruta N / Cámara de Comercio de Medellín"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, edad]
+  sectors: [general]
+
+- anchor_id: ANC-013
+  id: ANC-13
+  sector: general
+  geo: Cali
+  metric: sensibilidad_precio_estrato_2_3_pct
+  indicator: "Sensibilidad alta al precio en estratos 2 y 3 en Cali (%)"
+  definition: "Proporción de hogares estratos 2-3 cuyo criterio dominante de decisión es el precio."
+  value: null
+  period: "2024"
+  source_name: "Raddar Consumer Report"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, estrato]
+  sectors: [general]
+
+- anchor_id: ANC-014
+  id: ANC-14
+  sector: general
+  geo: Barranquilla
+  metric: conversion_recomendacion_voz_a_voz_pct
+  indicator: "Influencia de recomendación directa/voz a voz en Barranquilla (%)"
+  definition: "Compradores que adoptan servicios nuevos principalmente por referido de conocidos."
+  value: null
+  period: "2024"
+  source_name: "Fenalco Caribe"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad]
+  sectors: [general]
+
+- anchor_id: ANC-015
+  id: ANC-15
+  sector: alimentos
+  geo: Nacional
+  metric: frecuencia_compra_domicilio_semanal_pct
+  indicator: "Uso semanal de domicilios de alimentos en ciudades principales (%)"
+  definition: "Hogares urbanos que piden comida o mercado a domicilio semanalmente."
+  value: null
+  period: "2024"
+  source_name: "Fenalco / Raddar"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato, edad]
+  sectors: [alimentos]
+
+- anchor_id: ANC-016
+  id: ANC-16
+  sector: logistica
+  geo: Nacional
+  metric: exigencia_pago_contraentrega_pct
+  indicator: "Preferencia por pago contraentrega en comercio social (%)"
+  definition: "Compradores en redes que prefieren pagar únicamente al recibir el pedido."
+  value: null
+  period: "2024"
+  source_name: "CCCE"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, estrato]
+  sectors: [logistica, ecommerce]
+
+- anchor_id: ANC-017
+  id: ANC-17
+  sector: general
+  geo: Nacional
+  metric: confianza_interpersonal_colombia_pct
+  indicator: "Confianza interpersonal en Colombia (LAPOP)"
+  definition: "Nota R-02: valor pendiente de confirmación directa en informe primario LAPOP para evitar discrepancias previas."
+  value: null
+  period: "2024"
+  source_name: "LAPOP / Barómetro de las Américas"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 10.0
+  segments: [ciudad, estrato]
+  sectors: [general]
+
+- anchor_id: ANC-018
+  id: ANC-18
+  sector: general
+  geo: Nacional
+  metric: confianza_bancos_instituciones_pct
+  indicator: "Confianza en instituciones financieras y formales (%)"
+  definition: "Adultos que reportan confianza media o alta en instituciones."
+  value: null
+  period: "2024"
+  source_name: "Latinobarómetro / LAPOP"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato, edad]
+  sectors: [general, fintech]
+
+- anchor_id: ANC-019
+  id: ANC-19
+  sector: general
+  geo: Nacional
+  metric: informalidad_laboral_nacional_pct
+  indicator: "Proporción de ocupación informal nacional (%)"
+  definition: "Ocupados informales sobre total de ocupados según criterios DANE GEIH."
+  value: null
+  period: "2024"
+  source_name: "DANE GEIH"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 10.0
+  segments: [ocupacion, ciudad]
+  sectors: [general]
+
+- anchor_id: ANC-020
+  id: ANC-20
+  sector: general
+  geo: Bogotá
+  metric: informalidad_laboral_bogota_pct
+  indicator: "Proporción de ocupación informal en Bogotá D.C. (%)"
+  definition: "Ocupados informales en Bogotá D.C. según DANE GEIH."
+  value: null
+  period: "2024"
+  source_name: "DANE GEIH"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 10.0
+  segments: [ciudad, ocupacion]
+  sectors: [general]
+
+- anchor_id: ANC-021
+  id: ANC-21
+  sector: general
+  geo: Medellín
+  metric: informalidad_laboral_medellin_pct
+  indicator: "Proporción de ocupación informal en Medellín AM (%)"
+  definition: "Ocupados informales en Medellín y Valle de Aburrá según DANE GEIH."
+  value: null
+  period: "2024"
+  source_name: "DANE GEIH"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 10.0
+  segments: [ciudad, ocupacion]
+  sectors: [general]
+
+- anchor_id: ANC-022
+  id: ANC-22
+  sector: general
+  geo: Cali
+  metric: informalidad_laboral_cali_pct
+  indicator: "Proporción de ocupación informal en Cali AM (%)"
+  definition: "Ocupados informales en Cali según DANE GEIH."
+  value: null
+  period: "2024"
+  source_name: "DANE GEIH"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 10.0
+  segments: [ciudad, ocupacion]
+  sectors: [general]
+
+- anchor_id: ANC-023
+  id: ANC-23
+  sector: general
+  geo: Barranquilla
+  metric: informalidad_laboral_barranquilla_pct
+  indicator: "Proporción de ocupación informal en Barranquilla AM (%)"
+  definition: "Ocupados informales en Barranquilla según DANE GEIH."
+  value: null
+  period: "2024"
+  source_name: "DANE GEIH"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 10.0
+  segments: [ciudad, ocupacion]
+  sectors: [general]
+
+- anchor_id: ANC-024
+  id: ANC-24
+  sector: seguros
+  geo: Nacional
+  metric: penetracion_soat_parque_automotor_pct
+  indicator: "Parque automotor con SOAT vigente (%)"
+  definition: "Participación de vehículos con póliza SOAT vigente sobre total RUNT."
+  value: null
+  period: "2024"
+  source_name: "Fasecolda / RUNT"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad]
+  sectors: [seguros]
+
+- anchor_id: ANC-025
+  id: ANC-25
+  sector: seguros
+  geo: Nacional
+  metric: seguro_todo_riesgo_vehiculos_pct
+  indicator: "Vehículos asegurados con póliza voluntaria todo riesgo (%)"
+  definition: "Cobertura voluntaria de automóviles sobre parque automotor."
+  value: null
+  period: "2024"
+  source_name: "Fasecolda"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato]
+  sectors: [seguros]
+
+- anchor_id: ANC-026
+  id: ANC-26
+  sector: movilidad
+  geo: Nacional
+  metric: participacion_motocicletas_parque_pct
+  indicator: "Motocicletas sobre parque automotor total (%)"
+  definition: "Participación de motocicletas en el registro nacional automotor."
+  value: null
+  period: "2024"
+  source_name: "RUNT / ANDI"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad]
+  sectors: [movilidad]
+
+- anchor_id: ANC-027
+  id: ANC-27
+  sector: general
+  geo: Nacional
+  metric: hogares_en_arriendo_urbano_pct
+  indicator: "Hogares urbanos que residen en vivienda en arriendo (%)"
+  definition: "Tenencia de vivienda en arriendo/subarriendo según DANE ECV."
+  value: null
+  period: "2024"
+  source_name: "DANE ECV"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, estrato]
+  sectors: [general]
+
+- anchor_id: ANC-028
+  id: ANC-28
+  sector: general
+  geo: Nacional
+  metric: tenencia_smartphone_adultos_pct
+  indicator: "Adultos con tenencia de teléfono inteligente (%)"
+  definition: "Penetración de smartphone en población urbana adulta."
+  value: null
+  period: "2024"
+  source_name: "MinTIC / DANE EC-TIC"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 10.0
+  segments: [edad, estrato]
+  sectors: [general]
+
+- anchor_id: ANC-029
+  id: ANC-29
+  sector: general
+  geo: Nacional
+  metric: victimiza_estafa_digital_reportada_pct
+  indicator: "Exposición o victimización percibida por estafa digital (%)"
+  definition: "Ciudadanos que reportan haber sufrido o enfrentado intento directo de fraude digital."
+  value: null
+  period: "2024"
+  source_name: "DANE ECSC / Policía Cibernética"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [edad, ciudad]
+  sectors: [general, fintech]
+
+- anchor_id: ANC-030
+  id: ANC-30
+  sector: ecommerce
+  geo: Nacional
+  metric: abandono_carrito_por_costo_envio_pct
+  indicator: "Abandono de compra digital por costos ocultos o envío (%)"
+  definition: "Compradores digitales que desisten al ver recargos finales."
+  value: null
+  period: "2024"
+  source_name: "CCCE"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato]
+  sectors: [ecommerce]
+
+- anchor_id: ANC-031
+  id: ANC-31
+  sector: saas_b2b
+  geo: Nacional
+  metric: microempresas_en_rues_participacion_pct
+  indicator: "Participación de microempresas sobre tejido empresarial RUES (%)"
+  definition: "Porcentaje de empresas registradas en cámaras clasificadas como microempresas."
+  value: null
+  period: "2024"
+  source_name: "Confecámaras RUES"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ocupacion]
+  sectors: [saas_b2b]
+
+- anchor_id: ANC-032
+  id: ANC-32
+  sector: saas_b2b
+  geo: Nacional
+  metric: pymes_con_facturacion_electronica_pct
+  indicator: "Pymes habilitadas con facturación electrónica DIAN (%)"
+  definition: "Proporción de pymes formalizadas que emiten documento electrónico."
+  value: null
+  period: "2024"
+  source_name: "DIAN"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ocupacion]
+  sectors: [saas_b2b]
+
+- anchor_id: ANC-033
+  id: ANC-33
+  sector: fintech
+  geo: Nacional
+  metric: uso_nequi_daviplata_transferencias_pct
+  indicator: "Uso de transferencias entre billeteras de bajo monto (%)"
+  definition: "Usuarios bancarizados que utilizan transferencias instantáneas entre billeteras."
+  value: null
+  period: "2024"
+  source_name: "Banrep / Asobancaria"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [edad, estrato]
+  sectors: [fintech]
+
+- anchor_id: ANC-034
+  id: ANC-34
+  sector: fintech
+  geo: Nacional
+  metric: rechazo_cobro_oculto_comision_pct
+  indicator: "Rechazo del consumidor a comisiones o cargos ocultos (%)"
+  definition: "Compradores que abandonan ante comisiones no informadas desde el inicio."
+  value: null
+  period: "2024"
+  source_name: "SIC"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato]
+  sectors: [fintech, ecommerce]
+
+- anchor_id: ANC-035
+  id: ANC-35
+  sector: retail
+  geo: Nacional
+  metric: compra_en_tiendas_de_barrio_pct
+  indicator: "Hogares que compran semanalmente en comercio tradicional/barrio (%)"
+  definition: "Participación de consumidores que mantienen compra presencial de cercanía."
+  value: null
+  period: "2024"
+  source_name: "Fenalco"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato, ciudad]
+  sectors: [retail]
+
+- anchor_id: ANC-036
+  id: ANC-36
+  sector: educacion
+  geo: Nacional
+  metric: disposicion_pago_microcredenciales_pct
+  indicator: "Disposición a pagar por formación práctica corta (%)"
+  definition: "Adultos dispuestos a invertir en capacitación aplicada."
+  value: null
+  period: "2024"
+  source_name: "MinEducación"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [edad, educacion]
+  sectors: [educacion]
+
+- anchor_id: ANC-037
+  id: ANC-37
+  sector: salud
+  geo: Nacional
+  metric: gasto_bolsillo_salud_hogares_pct
+  indicator: "Hogares con gasto directo de bolsillo en salud y bienestar (%)"
+  definition: "Hogares que cubren servicios complementarios fuera del plan básico."
+  value: null
+  period: "2024"
+  source_name: "MinSalud / DANE"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato]
+  sectors: [salud]
+
+- anchor_id: ANC-038
+  id: ANC-38
+  sector: legal
+  geo: Nacional
+  metric: desconocimiento_derechos_reclamacion_pct
+  indicator: "Desconocimiento ciudadano de mecanismos formales de reclamación (%)"
+  definition: "Consumidores que no utilizan canales institucionales formales ante conflictos."
+  value: null
+  period: "2024"
+  source_name: "CEJ / SIC"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [educacion, estrato]
+  sectors: [legal]
+
+- anchor_id: ANC-039
+  id: ANC-39
+  sector: turismo
+  geo: Cartagena
+  metric: reserva_digital_servicios_turisticos_pct
+  indicator: "Reservas turísticas gestionadas por canales digitales (%)"
+  definition: "Viajeros que reservan alojamiento o experiencias en línea."
+  value: null
+  period: "2024"
+  source_name: "Cotelco / MinCIT"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [estrato]
+  sectors: [turismo]
+
+- anchor_id: ANC-040
+  id: ANC-40
+  sector: general
+  geo: Bucaramanga
+  metric: sensibilidad_precio_servicios_digitales_pct
+  indicator: "Sensibilidad al precio en servicios digitales en Bucaramanga (%)"
+  definition: "Usuarios urbanos en Santander que priorizan relación costo-valor antes de suscribirse."
+  value: null
+  period: "2024"
+  source_name: "Cámara de Comercio de Bucaramanga"
+  source_url: null
+  retrieved_at: ""
+  snapshot_path: ""
+  content_hash: ""
+  verified: false
+  tolerance_pp: 12.0
+  segments: [ciudad, estrato]
+  sectors: [general]
