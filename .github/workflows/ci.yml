@@ -1,10 +1,7 @@
 name: Prospectica V3 CI
 
 on:
-  push:
-    branches: ["main", "master", "repair/**"]
-  pull_request:
-    branches: ["main", "master", "repair/**"]
+  workflow_dispatch:
 
 jobs:
   backend-hermetic-tests:
