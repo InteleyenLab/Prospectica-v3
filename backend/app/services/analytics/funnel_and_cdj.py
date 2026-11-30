@@ -56,8 +56,12 @@ class FunnelAndCDJEngine:
         total_universe = max(1, len(surveys) if surveys else len(events))
 
         if surveys:
+            has_channel_friction = any(
+                bool(e.get("is_friction")) or bool(e.get("objection_tag")) for e in events
+            )
             aware_n = sum(1 for r in surveys if int(r.get("awareness", 1) or 0) >= 1) or total_universe
             consider_n = 0
+            consider_prob_sum = 0.0
             intent_n = 0
             raw_adopt_prob_sum = 0.0
             advocacy_raw = 0
@@ -68,30 +72,41 @@ class FunnelAndCDJEngine:
                 has_obj = bool(obj and obj not in ("ninguna", "ninguna_mayor", "none", "null"))
 
                 cons_flag = r.get("consideration")
-                in_consider = (
-                    bool(int(cons_flag))
-                    if cons_flag is not None
-                    else (pain >= 5 and (trust >= 4 or not has_obj))
-                )
+                if cons_flag is not None:
+                    in_consider = bool(int(cons_flag))
+                    cons_weight = 1.0 if in_consider else 0.0
+                else:
+                    # Sin bandera explícita: la confianza y la fricción en canales filtran la consideración
+                    in_consider = pain >= 5 and (trust >= 4 or not has_obj)
+                    if in_consider:
+                        cons_weight = 1.0 if (trust >= 6 and not has_obj) else (0.72 if trust >= 5 else 0.65)
+                        if has_channel_friction and trust <= 5:
+                            cons_weight *= 0.88
+                    else:
+                        cons_weight = 0.0
+
                 if in_consider:
-                    consider_n += 1
+                    consider_prob_sum += cons_weight
                     intent_0_10 = r.get("purchase_intent_0_10")
                     if intent_0_10 is not None:
                         in_intent = float(intent_0_10) >= 5.5 and (not has_obj or trust >= 5.0)
                         intent_prob = max(0.0, min(1.0, float(intent_0_10) / 10.0))
                     else:
                         nms_c = float(r.get("nms_intent_cheap") or 0)
-                        in_intent = nms_c >= 4.0 and trust >= 5.0 and (not has_obj or trust >= 6.5)
+                        in_intent = nms_c >= 4.0 and trust >= 4.0 and (not has_obj or trust >= 6.0)
                         intent_prob = max(0.0, min(1.0, (nms_c - 1.0) / 4.0))
 
                     if in_intent:
-                        intent_n += 1
+                        intent_weight = 1.0 if (trust >= 6 and not has_obj) else 0.72
+                        intent_n += intent_weight
                         trust_factor = max(0.35, min(1.0, trust / 8.0))
                         raw_adopt_prob_sum += intent_prob * discount * trust_factor
 
                 if (r.get("nps_score") or 0) >= 9 and trust >= 6:
                     advocacy_raw += 1
 
+            consider_n = min(aware_n, int(round(consider_prob_sum)))
+            intent_n = min(consider_n, int(round(intent_n)))
             adopt_n = min(intent_n, int(round(raw_adopt_prob_sum)))
             advocacy_n = min(adopt_n, int(round(advocacy_raw * discount)))
         else:
