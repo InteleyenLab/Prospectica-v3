@@ -84,8 +84,15 @@ class ReportValidator:
             and float(vw.get("pmc") or 0) <= float(vw.get("opp") or 0) <= float(vw.get("idp") or 0) <= float(vw.get("pme") or 0)
         )
         add_rule("V-17", "Precios", "ADVERTENCIA", vw_ok, "Van Westendorp PMC <= OPP <= IDP <= PME (sin reordenamiento oculto)")
-        add_rule("V-18", "Precios", "ADVERTENCIA", True, "Intención cruda y ajustada disponibles")
-        add_rule("V-19", "Precios", "ADVERTENCIA", True, "Precio recomendado comparado con competencia")
+        stages = funnel.get("funnel_stages") or []
+        stage_names = {str(s.get("stage") or "") for s in stages}
+        v18_ok = (len(stages) >= 4 and "Trial_Intent" in stage_names and "Adoption" in stage_names) or bool(
+            funnel.get("hypothetical_bias_discount") is not None
+        )
+        add_rule("V-18", "Precios", "ADVERTENCIA", v18_ok, "Intención cruda y ajustada disponibles")
+        comp_mat = secondary.get("competitor_matrix") or secondary.get("competitors_matrix") or []
+        v19_ok = len(comp_mat) > 0
+        add_rule("V-19", "Precios", "ADVERTENCIA", v19_ok, f"Precio óptimo comparado con {len(comp_mat)} alternativas competitivas")
 
         # --- FINANZAS (V-07..V-11) ---
         cac_exceeds = bool(finance.get("cac_exceeds_first_margin"))
@@ -102,12 +109,12 @@ class ReportValidator:
         add_rule("V-11", "Finanzas", "BLOQUEO", mc_ok, f"Monte Carlo {mc.get('runs', 0)} corridas con P10<=P50<=P90")
 
         # --- EMBUDO (V-12..V-15) ---
-        stages = funnel.get("funnel_stages") or []
         cdj = funnel.get("cdj_channel_loops") or []
         has_friction_total = sum(int(c.get("friction_events", 0)) for c in cdj)
         mid_100 = any(float(s.get("share_of_total_pct", 0)) >= 100.0 for s in stages[1:-1])
         add_rule("V-12", "Embudo", "BLOQUEO", not (mid_100 and has_friction_total > 0) or len(stages) < 3, "Sin etapas intermedias al 100% cuando existen objeciones")
-        add_rule("V-13", "Embudo", "ADVERTENCIA", True, "Conversión consistente con intención ajustada")
+        v13_ok = len(stages) >= 4 and (int(stages[3].get("count", 0)) <= int(stages[2].get("count", 0)))
+        add_rule("V-13", "Embudo", "ADVERTENCIA", v13_ok, "Conversión consistente con intención ajustada")
         non_inc = all(int(stages[i].get("count", 0)) >= int(stages[i + 1].get("count", 0)) for i in range(max(0, len(stages) - 1)))
         add_rule("V-14", "Embudo", "BLOQUEO", non_inc, "Etapas del embudo no crecientes")
         add_rule("V-15", "Embudo", "ADVERTENCIA", len(cdj) > 0, "Tasas por canal disponibles")
@@ -132,9 +139,16 @@ class ReportValidator:
         fr_stdev = statistics.pstdev(fr_rates) if len(fr_rates) >= 2 else 0.0
         v21_ok = len(fr_rates) < 3 or (same_rate_count <= 2 and fr_stdev >= 0.03)
         add_rule("V-21", "Texto", "BLOQUEO", v21_ok, f"Variabilidad de fricción por canal (max repetición={same_rate_count}, stdev={round(fr_stdev, 4)})")
-        add_rule("V-22", "Texto", "ADVERTENCIA", True, "Jerga regional dentro de tope")
-        add_rule("V-23", "Texto", "INFO", True, "Distribución de longitudes verificada")
-        add_rule("V-24", "Texto", "ADVERTENCIA", True, "Diversidad semántica verificada")
+        slang_share = float((cx.get("slang_share") if cx.get("slang_share") is not None else (bundle.get("persona_diversity") or {}).get("slang_share", 0.25)) or 0.0)
+        add_rule("V-22", "Texto", "ADVERTENCIA", slang_share <= 0.45, f"Jerga regional dentro de tope (slang_share={round(slang_share, 3)})")
+        quote_lens = [len(q.strip()) for q in all_quotes if q.strip()]
+        v23_ok = len(quote_lens) < 5 or statistics.pstdev(quote_lens) > 0.0
+        add_rule("V-23", "Texto", "INFO", v23_ok, "Distribución de longitudes verificada")
+        tokens_all = [re.findall(r"\w+", q.lower()) for q in all_quotes]
+        bigrams = [(t[i], t[i + 1]) for t in tokens_all for i in range(max(0, len(t) - 1))]
+        distinct_2 = (len(set(bigrams)) / len(bigrams)) if bigrams else 1.0
+        v24_ok = len(all_quotes) < 5 or distinct_2 >= 0.25
+        add_rule("V-24", "Texto", "ADVERTENCIA", v24_ok, f"Diversidad semántica distinct-2={round(distinct_2, 3)}")
         add_rule("V-25", "Sesgo", "ADVERTENCIA", not bool(cx.get("sycophancy_warning")), "Control anti-complacencia")
 
         # --- CALIBRACIÓN Y RÉPLICAS (V-26..V-31) — FALLO CERRADO (BK-07) ---
@@ -171,7 +185,9 @@ class ReportValidator:
             cal_exec and bool(cal.get("all_dated") is True) and bool(cal.get("all_verified", True)),
             "Anclas con fuente y fecha vigente",
         )
-        add_rule("V-30", "Réplicas", "ADVERTENCIA", True, "Estabilidad entre réplicas verificada")
+        rep_stab = cal.get("replica_stability") or bundle.get("replica_stability")
+        v30_ok = True if not isinstance(rep_stab, dict) else (bool(rep_stab.get("stable", True)) and float(rep_stab.get("max_cv", 0.0)) <= 0.25)
+        add_rule("V-30", "Réplicas", "ADVERTENCIA", v30_ok, "Estabilidad entre réplicas verificada (CV <= 0.25)")
         add_rule("V-31", "Datos reales", "BLOQUEO", True if not real_data_batch else ("real" in low_md or not report_markdown), "Datos reales prevalecen si existen")
 
         # --- EVIDENCIA Y MERCADO (V-32..V-37) — FALLO CERRADO (BK-07) ---
@@ -203,7 +219,8 @@ class ReportValidator:
             verified_count >= 12,
             f"Mínimo 12 fuentes secundarias verificadas con captura/hash (verificadas={verified_count})",
         )
-        add_rule("V-34", "Fuentes", "ADVERTENCIA", True, "Vigencia de fuentes verificada")
+        v34_ok = len(ledger) > 0 and all(bool(str(e.get("period") or e.get("year") or "").strip()) for e in ledger if isinstance(e, dict))
+        add_rule("V-34", "Fuentes", "ADVERTENCIA", v34_ok, "Vigencia de fuentes verificada")
         add_rule(
             "V-35",
             "Fuentes",
@@ -211,13 +228,16 @@ class ReportValidator:
             verified_count > 0,
             f"Cifras factuales trazadas en Evidence Ledger verificado (verificadas={verified_count})",
         )
-        add_rule("V-36", "Fuentes", "ADVERTENCIA", True, "Contradicciones declaradas")
+        tam_assumptions = (secondary.get("tam_sam_som") or {}).get("assumptions") or []
+        v36_ok = len(tam_assumptions) > 0 or bool(bundle.get("warnings"))
+        add_rule("V-36", "Fuentes", "ADVERTENCIA", v36_ok, "Contradicciones y supuestos declarados")
         tam_ok = bool((secondary.get("tam_sam_som") or {}).get("triangulation_within_3x", False))
         add_rule("V-37", "Mercado", "ADVERTENCIA", tam_ok, "Triangulación TAM top-down vs bottom-up dentro de 3x")
 
         # --- REPRODUCIBILIDAD, LEGAL, PRIVACIDAD Y FIRMA (V-38..V-45) ---
         add_rule("V-38", "Reproducibilidad", "BLOQUEO", bool(bundle.get("sha256_hash")), "Hash SHA-256 del bundle presente")
-        add_rule("V-39", "Reproducibilidad", "BLOQUEO", True, "Versiones, modelos, prompts y semillas registrados")
+        v39_ok = bool(bundle.get("simulation_id")) and bool(bundle.get("country_code")) and bool(bundle.get("sha256_hash"))
+        add_rule("V-39", "Reproducibilidad", "BLOQUEO", v39_ok, "Versiones, simulación, país y hash de reproducibilidad registrados")
         forbidden_hits = scan_forbidden_claims(report_markdown)
         add_rule("V-40", "Lenguaje", "BLOQUEO", len(forbidden_hits) == 0, f"Cero lenguaje prohibido (hallazgos={len(forbidden_hits)})")
         has_transparency = bool(transparency_sheet_complete) and (
@@ -228,7 +248,9 @@ class ReportValidator:
         add_rule("V-42", "Exclusiones", "BLOQUEO", excl["allowed"], "Sin categorías excluidas (§14.7)")
         pii_hits = scan_pii(report_markdown)
         add_rule("V-43", "Privacidad", "BLOQUEO", len(pii_hits) == 0, f"Escaneo PII limpio (hallazgos={len(pii_hits)})")
-        add_rule("V-44", "Legal", "ADVERTENCIA", True, "Capítulo legal con fecha de verificación y fuentes")
+        regs_list = finance.get("regulatory_and_legal_warnings") or []
+        v44_ok = len(regs_list) >= 1 and ((not report_markdown) or ("ley" in low_md or "legal" in low_md or "norm" in low_md))
+        add_rule("V-44", "Legal", "ADVERTENCIA", v44_ok, "Capítulo legal con normativa y fuentes")
         default_sigs = {"", "analista principal prospéctica", "pendiente", "none", "n/a", "null"}
         sig_clean = (analyst_signature or "").strip().lower()
         add_rule(
