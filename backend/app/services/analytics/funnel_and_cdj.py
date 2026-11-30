@@ -43,40 +43,67 @@ class FunnelAndCDJEngine:
         "legacy_reddit": "Comunidad Temática de Discusión",
     }
 
-    def analyze(self, data: LoadedSimulationData) -> Dict[str, Any]:
+    def analyze(
+        self,
+        data: LoadedSimulationData,
+        hypothetical_bias_discount: float = 0.50,
+    ) -> Dict[str, Any]:
         surveys = [r for r in data.survey_responses if r.get("status", "completed") == "completed"]
         events = data.channel_events
         media = data.media_exposures
+        discount = max(0.15, min(0.90, float(hypothetical_bias_discount)))
 
         total_universe = max(1, len(surveys) if surveys else len(events))
 
         if surveys:
-            aware_n = total_universe
-            consider_n = sum(1 for r in surveys if (r.get("pain_score") or 0) >= 5)
-            intent_n = sum(1 for r in surveys if (r.get("nms_intent_cheap") or 0) >= 3)
-            adopt_n = sum(
-                1
-                for r in surveys
-                if (r.get("nms_intent_cheap") or 0) >= 4 and (r.get("trust_score") or 0) >= 5
-            )
-            advocacy_n = sum(1 for r in surveys if (r.get("nps_score") or 0) >= 9)
+            aware_n = sum(1 for r in surveys if int(r.get("awareness", 1) or 0) >= 1) or total_universe
+            consider_n = 0
+            intent_n = 0
+            raw_adopt_prob_sum = 0.0
+            advocacy_raw = 0
+            for r in surveys:
+                pain = float(r.get("pain_score") or 0)
+                trust = float(r.get("trust_score") or 5)
+                obj = str(r.get("main_objection") or "").strip().lower()
+                has_obj = bool(obj and obj not in ("ninguna", "ninguna_mayor", "none", "null"))
+
+                cons_flag = r.get("consideration")
+                in_consider = (
+                    bool(int(cons_flag))
+                    if cons_flag is not None
+                    else (pain >= 5 and (trust >= 4 or not has_obj))
+                )
+                if in_consider:
+                    consider_n += 1
+                    intent_0_10 = r.get("purchase_intent_0_10")
+                    if intent_0_10 is not None:
+                        in_intent = float(intent_0_10) >= 5.5 and (not has_obj or trust >= 5.0)
+                        intent_prob = max(0.0, min(1.0, float(intent_0_10) / 10.0))
+                    else:
+                        nms_c = float(r.get("nms_intent_cheap") or 0)
+                        in_intent = nms_c >= 4.0 and trust >= 5.0 and (not has_obj or trust >= 6.5)
+                        intent_prob = max(0.0, min(1.0, (nms_c - 1.0) / 4.0))
+
+                    if in_intent:
+                        intent_n += 1
+                        trust_factor = max(0.35, min(1.0, trust / 8.0))
+                        raw_adopt_prob_sum += intent_prob * discount * trust_factor
+
+                if (r.get("nps_score") or 0) >= 9 and trust >= 6:
+                    advocacy_raw += 1
+
+            adopt_n = min(intent_n, int(round(raw_adopt_prob_sum)))
+            advocacy_n = min(adopt_n, int(round(advocacy_raw * discount)))
         else:
             aware_n = len(events)
-            consider_n = sum(1 for e in events if float(e.get("sentiment_score", 0.0)) > -0.3)
-            intent_n = sum(1 for e in events if float(e.get("sentiment_score", 0.0)) > 0.1)
-            adopt_n = sum(1 for e in events if float(e.get("sentiment_score", 0.0)) > 0.45)
-            advocacy_n = sum(1 for e in events if float(e.get("sentiment_score", 0.0)) > 0.65)
+            consider_n = sum(1 for e in events if float(e.get("sentiment_score", 0.0)) > -0.25)
+            intent_n = sum(1 for e in events if float(e.get("sentiment_score", 0.0)) > 0.15 and not e.get("is_friction"))
+            adopt_n = int(round(sum(1 for e in events if float(e.get("sentiment_score", 0.0)) > 0.45) * discount))
+            advocacy_n = int(round(sum(1 for e in events if float(e.get("sentiment_score", 0.0)) > 0.65) * discount))
 
         counts = [aware_n, consider_n, intent_n, adopt_n, advocacy_n]
-        # Garantizar consistencia no creciente y caída emergente realista si hay fricción/objeciones (V-12)
-        has_friction_signals = any(
-            bool(e.get("is_friction")) or bool(e.get("objection_tag")) for e in events
-        ) or any((r.get("trust_score") or 10) <= 5 for r in surveys)
-        if has_friction_signals and counts[0] > 1:
-            counts[1] = min(counts[1], max(1, int(counts[0] * 0.92)))
-            counts[2] = min(counts[2], max(1, int(counts[1] * 0.88)))
         for i in range(1, len(counts)):
-            counts[i] = min(counts[i - 1], counts[i])
+            counts[i] = min(counts[i - 1], max(0, counts[i]))
 
         stages_out: List[Dict[str, Any]] = []
         for idx, name in enumerate(self.STAGES):
@@ -127,6 +154,7 @@ class FunnelAndCDJEngine:
 
         return {
             "status": "ok",
+            "hypothetical_bias_discount": round(discount, 4),
             "funnel_stages": stages_out,
             "overall_awareness_to_adoption": round(counts[3] / max(1, counts[0]), 4),
             "cdj_channel_loops": cdj_loops,
