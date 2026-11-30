@@ -1,0 +1,58 @@
+name: Prospectica V3 CI
+
+on:
+  push:
+    branches: ["main", "master", "repair/**"]
+  pull_request:
+    branches: ["main", "master", "repair/**"]
+
+jobs:
+  backend-hermetic-tests:
+    name: Backend Hermetic Tests (Python 3.11)
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: ci-hermetic-secret-key
+      API_KEY: ci-hermetic-api-key
+      LLM_API_KEY: ci-hermetic-llm-key
+      FLASK_DEBUG: "False"
+      ZEP_REQUIRED: "False"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --frozen --dev
+
+      - name: Run hermetic V3 + M1 test suite
+        working-directory: backend
+        run: |
+          uv run pytest tests/test_m1_study_context_and_isolation.py tests/test_v3_*.py -m "not local_data" -v --tb=short
+
+  frontend-build:
+    name: Frontend Build (Node 20)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Build production bundle
+        run: npm --prefix frontend run build
