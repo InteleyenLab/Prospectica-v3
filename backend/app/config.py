@@ -43,8 +43,9 @@ class Config:
     NVIDIA_MODEL_FAST = os.environ.get('NVIDIA_MODEL_FAST', 'nvidia/nemotron-3.5-lightning-30b-a3b')
     NVIDIA_MODEL_SECONDARY = os.environ.get('NVIDIA_MODEL_SECONDARY', 'minimaxai/minimax-m3.1-flash')
     
-    # Zep配置
+    # Zep配置 (opcional para flujo V3; obligatorio solo si ZEP_REQUIRED=True)
     ZEP_API_KEY = os.environ.get('ZEP_API_KEY')
+    ZEP_REQUIRED = os.environ.get('ZEP_REQUIRED', 'False').lower() == 'true'
     
     # 文件上传配置
     MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # 50MB
@@ -83,11 +84,11 @@ class Config:
         if not cls.API_KEY:
             errors.append("API_KEY es obligatoria")
         if not cls.LLM_API_KEY:
-            errors.append("LLM_API_KEY 未配置")
-        if not cls.ZEP_API_KEY:
-            errors.append("ZEP_API_KEY 未配置")
+            errors.append("LLM_API_KEY no configurada")
+        if cls.ZEP_REQUIRED and not cls.ZEP_API_KEY:
+            errors.append("ZEP_API_KEY no configurada")
         if os.environ.get("ZEP_API_URL"):
-            errors.append("ZEP_API_URL 不受支持；MiroFish 仅连接 Zep Cloud")
+            errors.append("ZEP_API_URL no soportada; solo se admite Zep Cloud")
         if cls.DEBUG:
             import warnings
             warnings.warn("Flask DEBUG mode is enabled. Do not use in production.", RuntimeWarning)

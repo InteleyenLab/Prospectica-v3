@@ -7,7 +7,7 @@ from .base_contracts import (
     OfficialSourceSpec,
     StratumItem,
 )
-from .registry import get_country_pack, list_country_packs
+from .registry import get_country_pack, list_country_packs, validate_country_pack_readiness
 
 __all__ = [
     "ArchetypeSpec",
@@ -17,4 +17,5 @@ __all__ = [
     "StratumItem",
     "get_country_pack",
     "list_country_packs",
+    "validate_country_pack_readiness",
 ]

@@ -64,8 +64,8 @@ def get_country_pack(iso2: str = "co") -> CountryPack:
     )
 
 
-def list_country_packs() -> List[Dict[str, Any]]:
-    """Lista todos los paquetes de país disponibles en `backend/country_packs/`."""
+def list_country_packs(only_active: bool = False) -> List[Dict[str, Any]]:
+    """Lista los paquetes de país disponibles en `backend/country_packs/` (filtrable a activos)."""
     packs: List[Dict[str, Any]] = []
     for sub in sorted(PACKS_ROOT.iterdir()):
         if not sub.is_dir():
@@ -74,6 +74,9 @@ def list_country_packs() -> List[Dict[str, Any]]:
         if not pack_yaml.exists():
             continue
         meta = _load_yaml(pack_yaml)
+        status = str(meta.get("status", "active")).lower()
+        if only_active and status != "active":
+            continue
         cities_count = 0
         cities_path = sub / "cities.json"
         if cities_path.exists():
@@ -82,7 +85,7 @@ def list_country_packs() -> List[Dict[str, Any]]:
             {
                 "country_code": meta.get("country_code", sub.name),
                 "country_name": meta.get("country_name", sub.name.upper()),
-                "status": meta.get("status", "active"),
+                "status": status,
                 "currency": meta.get("currency", ""),
                 "locale": meta.get("locale", ""),
                 "timezone": meta.get("timezone", ""),
@@ -91,3 +94,39 @@ def list_country_packs() -> List[Dict[str, Any]]:
             }
         )
     return packs
+
+
+def validate_country_pack_readiness(iso2: str) -> Dict[str, Any]:
+    """Evalúa criterios de publicación del CountryPack (Anexo I): no publicar MX/PE/CL sin anclas ni datos."""
+    code = (iso2 or "").strip().lower()
+    pack_dir = PACKS_ROOT / code
+    pack_yaml = pack_dir / "pack.yaml"
+    if not pack_yaml.exists():
+        return {"country_code": code, "status": "missing", "ready": False, "missing_requirements": ["pack.yaml"]}
+
+    meta = _load_yaml(pack_yaml)
+    status = str(meta.get("status", "planned")).lower()
+    missing: List[str] = []
+    if status != "active":
+        missing.append(f"status={status} (requiere active)")
+
+    cities_path = pack_dir / "cities.json"
+    if not cities_path.exists() or len(json.loads(cities_path.read_text(encoding="utf-8"))) == 0:
+        missing.append("cities.json")
+
+    for req_yaml in ("taxonomy_stratum.yaml", "archetypes.yaml", "sources.yaml"):
+        if not _load_yaml(pack_dir / req_yaml):
+            missing.append(req_yaml)
+
+    anchors_doc = _load_yaml(pack_dir / "anchors.yaml")
+    anchors_list = anchors_doc.get("anchors") or []
+    if len(anchors_list) < 40:
+        missing.append(f"anchors.yaml ({len(anchors_list)}/40 anclas mínimas)")
+
+    return {
+        "country_code": code,
+        "country_name": meta.get("country_name", code.upper()),
+        "status": status,
+        "ready": len(missing) == 0,
+        "missing_requirements": missing,
+    }

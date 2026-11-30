@@ -806,9 +806,9 @@ class ReportAgent:
         self.simulation_requirement = simulation_requirement
         
         self._llm: Optional[LLMClient] = llm_client
-        self.zep_tools = zep_tools or ZepToolsService()
+        self._zep_tools: Optional[ZepToolsService] = zep_tools
         
-        # 工具定义
+        # Herramientas (solo se habilitan bajo demanda cuando hay Zep configurado)
         self.enable_tools = enable_tools
         self.tools = self._define_tools() if enable_tools else {}
         
@@ -818,6 +818,13 @@ class ReportAgent:
         self.console_logger: Optional[ReportConsoleLogger] = None
         
         logger.info(t('report.agentInitDone', graphId=graph_id, simulationId=simulation_id))
+
+    @property
+    def zep_tools(self) -> ZepToolsService:
+        """Inicialización perezosa de ZepToolsService: V3 no requiere ZEP_API_KEY para reportes."""
+        if self._zep_tools is None:
+            self._zep_tools = ZepToolsService()
+        return self._zep_tools
 
     @property
     def llm(self) -> LLMClient:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -118,3 +119,76 @@ def record_consent(
         encoding="utf-8",
     )
     return record
+
+
+PROTECTED_GOVERNANCE_FILES = {"access_audit.jsonl", "compliance_consent.json"}
+
+
+def record_access_audit(
+    project_dir: Path,
+    tenant_id: str,
+    actor: str,
+    role: str,
+    action: str,
+    details: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Registra una entrada inmutable en la bitácora de auditoría multi-tenant (BK-30 / E-1)."""
+    pdir = Path(project_dir)
+    pdir.mkdir(parents=True, exist_ok=True)
+    event = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "tenant_id": str(tenant_id or "default"),
+        "actor": str(actor or "anonymous"),
+        "role": str(role or "viewer"),
+        "action": str(action or "UNKNOWN"),
+        "details": details or {},
+    }
+    audit_path = pdir / "access_audit.jsonl"
+    with audit_path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+    return event
+
+
+def enforce_retention_policy(
+    project_dir: Path,
+    retention_days: int = 90,
+    dry_run: bool = False,
+) -> Dict[str, Any]:
+    """Aplica política de retención eliminando artefactos vencidos sin borrar bitácoras ni consentimientos."""
+    pdir = Path(project_dir)
+    if not pdir.exists():
+        return {"project_dir": str(pdir), "retention_days": retention_days, "deleted_files": [], "preserved_files": []}
+
+    cutoff_ts = datetime.now(timezone.utc).timestamp() - max(1, int(retention_days)) * 86400.0
+    deleted: List[str] = []
+    preserved: List[str] = []
+
+    for item in sorted(pdir.iterdir()):
+        if not item.is_file():
+            continue
+        if item.name in PROTECTED_GOVERNANCE_FILES:
+            preserved.append(item.name)
+            continue
+        mtime = item.stat().st_mtime
+        if mtime < cutoff_ts:
+            if not dry_run:
+                os.remove(item)
+            deleted.append(item.name)
+        else:
+            preserved.append(item.name)
+
+    record_access_audit(
+        project_dir=pdir,
+        tenant_id="system",
+        actor="retention_enforcer",
+        role="system",
+        action="RETENTION_POLICY_DRY_RUN" if dry_run else "RETENTION_POLICY_ENFORCED",
+        details={"retention_days": retention_days, "deleted_count": len(deleted), "deleted_files": deleted},
+    )
+    return {
+        "project_dir": str(pdir),
+        "retention_days": retention_days,
+        "dry_run": dry_run,
+        "deleted_files": deleted,
+        "preserved_files": preserved,
+    }
