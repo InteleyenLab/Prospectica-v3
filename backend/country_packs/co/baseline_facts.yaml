@@ -1,0 +1,157 @@
+# Hechos base de Colombia para Investigación Secundaria (BK-26 / R-04)
+# Todos inician con verified: false ([SUPUESTO]) hasta tener captura en disco + hash de contenido.
+- fact_id: BF-001
+  claim: "Población nacional proyectada de Colombia"
+  value: 52695952
+  unit: "habitantes"
+  period: "2024-2026"
+  source_name: "DANE — Proyecciones de Población Nacional"
+  source_url: "https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion"
+  source_type: "oficial"
+  reliability: 5
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-002
+  claim: "Penetración de internet móvil y fijo en hogares urbanos colombianos"
+  value: 63.8
+  unit: "%"
+  period: "2025"
+  source_name: "MinTIC / DANE — Encuesta de Tecnologías de la Información (EC-TIC)"
+  source_url: "https://colombiatic.mintic.gov.co/"
+  source_type: "oficial"
+  reliability: 5
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-003
+  claim: "Adultos colombianos con al menos un producto financiero formal o billetera digital"
+  value: 94.6
+  unit: "%"
+  period: "2024-2025"
+  source_name: "Banca de las Oportunidades / Superfinanciera — Reporte de Inclusión Financiera"
+  source_url: "https://www.bancadelasoportunidades.gov.co/"
+  source_type: "oficial"
+  reliability: 5
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-004
+  claim: "Salario Mínimo Mensual Legal Vigente (SMMLV) referencia Colombia"
+  value: 1750905
+  unit: "COP"
+  period: "2026"
+  source_name: "Ministerio del Trabajo — Decretos SMMLV"
+  source_url: "https://www.mintrabajo.gov.co/"
+  source_type: "oficial"
+  reliability: 5
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-005
+  claim: "Marco de protección de datos personales en sistemas de IA en Colombia"
+  value: 2024
+  unit: "año_circular"
+  period: "2024"
+  source_name: "Superintendencia de Industria y Comercio (SIC) — Circular Externa 002 de 2024"
+  source_url: "https://www.sic.gov.co/"
+  source_type: "oficial"
+  reliability: 5
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-006
+  claim: "Estatuto del Consumidor en Colombia (garantías, información veraz y retracto)"
+  value: 1480
+  unit: "ley"
+  period: "2011-vigente"
+  source_name: "Congreso de la República — Ley 1480 de 2011"
+  source_url: "https://www.funcionpublica.gov.co/eva/gestornormativo/"
+  source_type: "oficial"
+  reliability: 5
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-007
+  claim: "Régimen General de Protección de Datos Personales (Habeas Data)"
+  value: 1581
+  unit: "ley"
+  period: "2012-vigente"
+  source_name: "Congreso de la República — Ley Estatutaria 1581 de 2012"
+  source_url: "https://www.funcionpublica.gov.co/eva/gestornormativo/"
+  source_type: "oficial"
+  reliability: 5
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-008
+  claim: "Tejido empresarial formal registrado en cámaras de comercio (MiPymes >99%)"
+  value: 1740000
+  unit: "empresas"
+  period: "2024-2025"
+  source_name: "Confecámaras — Registro Único Empresarial y Social (RUES)"
+  source_url: "https://www.confecamaras.org.co/"
+  source_type: "gremial"
+  reliability: 4
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-009
+  claim: "Crecimiento anual de transacciones digitales no presenciales (PSE / Nequi / Daviplata)"
+  value: 18.5
+  unit: "%"
+  period: "2024-2025"
+  source_name: "Cámara Colombiana de Comercio Electrónico (CCCE) / ACH Colombia"
+  source_url: "https://www.ccce.org.co/"
+  source_type: "gremial"
+  reliability: 4
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-010
+  claim: "Confianza interpersonal en Colombia (referencia barómetro regional, pendiente verificar serie exacta)"
+  value: null
+  unit: "%"
+  period: "2024"
+  source_name: "LAPOP / Barómetro de las Américas — Colombia"
+  source_url: "https://www.vanderbilt.edu/lapop/"
+  source_type: "academica"
+  reliability: 4
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-011
+  claim: "Tasa de informalidad laboral en áreas urbanas principales de Colombia"
+  value: 42.3
+  unit: "%"
+  period: "2025"
+  source_name: "DANE — Gran Encuesta Integrada de Hogares (GEIH)"
+  source_url: "https://www.dane.gov.co/"
+  source_type: "oficial"
+  reliability: 5
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""
+
+- fact_id: BF-012
+  claim: "Principales motivos de PQRS ante la SIC en comercio electrónico (incumplimiento y devoluciones)"
+  value: 1
+  unit: "ranking"
+  period: "2024-2025"
+  source_name: "Superintendencia de Industria y Comercio (SIC) — Informe PQRS"
+  source_url: "https://www.sic.gov.co/"
+  source_type: "oficial"
+  reliability: 5
+  verified: false
+  snapshot_path: ""
+  retrieved_at: ""

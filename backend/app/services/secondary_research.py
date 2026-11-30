@@ -6,135 +6,32 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
+
+import httpx
+import yaml
 
 from ..utils.logger import get_logger
+from .live_web_researcher import LiveWebResearcher
 
 logger = get_logger("prospectica.secondary_research")
 
-# Fuentes oficiales base verificadas para Colombia (V3 §7.2)
-COLOMBIA_BASELINE_SOURCES: List[Dict[str, Any]] = [
-    {
-        "claim": "Población nacional proyectada de Colombia",
-        "value": 52695952,
-        "unit": "habitantes",
-        "period": "2024-2026",
-        "source_name": "DANE — Proyecciones de Población Nacional",
-        "source_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion",
-        "source_type": "oficial",
-        "reliability": 5,
-    },
-    {
-        "claim": "Penetración de internet móvil y fijo en hogares urbanos colombianos",
-        "value": 63.8,
-        "unit": "%",
-        "period": "2025",
-        "source_name": "MinTIC / DANE — Encuesta de Tecnologías de la Información (EC-TIC)",
-        "source_url": "https://colombiatic.mintic.gov.co/",
-        "source_type": "oficial",
-        "reliability": 5,
-    },
-    {
-        "claim": "Adultos colombianos con al menos un producto financiero formal o billetera digital",
-        "value": 94.6,
-        "unit": "%",
-        "period": "2024-2025",
-        "source_name": "Banca de las Oportunidades / Superfinanciera — Reporte de Inclusión Financiera",
-        "source_url": "https://www.bancadelasoportunidades.gov.co/",
-        "source_type": "oficial",
-        "reliability": 5,
-    },
-    {
-        "claim": "Salario Mínimo Mensual Legal Vigente (SMMLV) referencia Colombia",
-        "value": 1750905,
-        "unit": "COP",
-        "period": "2026",
-        "source_name": "Ministerio del Trabajo — Decretos SMMLV",
-        "source_url": "https://www.mintrabajo.gov.co/",
-        "source_type": "oficial",
-        "reliability": 5,
-    },
-    {
-        "claim": "Marco de protección de datos personales en sistemas de IA en Colombia",
-        "value": 2024,
-        "unit": "año_circular",
-        "period": "2024",
-        "source_name": "Superintendencia de Industria y Comercio (SIC) — Circular Externa 002 de 2024",
-        "source_url": "https://www.sic.gov.co/",
-        "source_type": "oficial",
-        "reliability": 5,
-    },
-    {
-        "claim": "Estatuto del Consumidor en Colombia (garantías, información veraz y retracto)",
-        "value": 1480,
-        "unit": "ley",
-        "period": "2011-vigente",
-        "source_name": "Congreso de la República — Ley 1480 de 2011",
-        "source_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/",
-        "source_type": "oficial",
-        "reliability": 5,
-    },
-    {
-        "claim": "Régimen General de Protección de Datos Personales (Habeas Data)",
-        "value": 1581,
-        "unit": "ley",
-        "period": "2012-vigente",
-        "source_name": "Congreso de la República — Ley Estatutaria 1581 de 2012",
-        "source_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/",
-        "source_type": "oficial",
-        "reliability": 5,
-    },
-    {
-        "claim": "Tejido empresarial formal registrado en cámaras de comercio (MiPymes >99%)",
-        "value": 1740000,
-        "unit": "empresas",
-        "period": "2024-2025",
-        "source_name": "Confecámaras — Registro Único Empresarial y Social (RUES)",
-        "source_url": "https://www.confecamaras.org.co/",
-        "source_type": "gremial",
-        "reliability": 4,
-    },
-    {
-        "claim": "Crecimiento anual de transacciones digitales no presenciales (PSE / Nequi / Daviplata)",
-        "value": 18.5,
-        "unit": "%",
-        "period": "2024-2025",
-        "source_name": "Cámara Colombiana de Comercio Electrónico (CCCE) / ACH Colombia",
-        "source_url": "https://www.ccce.org.co/",
-        "source_type": "gremial",
-        "reliability": 4,
-    },
-    {
-        "claim": "Confianza interpersonal promedio en Colombia (referencia barómetro regional)",
-        "value": 24.0,
-        "unit": "%",
-        "period": "2024",
-        "source_name": "LAPOP / Barómetro de las Américas — Colombia",
-        "source_url": "https://www.vanderbilt.edu/lapop/",
-        "source_type": "academica",
-        "reliability": 4,
-    },
-    {
-        "claim": "Tasa de informalidad laboral en áreas urbanas principales de Colombia",
-        "value": 42.3,
-        "unit": "%",
-        "period": "2025",
-        "source_name": "DANE — Gran Encuesta Integrada de Hogares (GEIH)",
-        "source_url": "https://www.dane.gov.co/",
-        "source_type": "oficial",
-        "reliability": 5,
-    },
-    {
-        "claim": "Principales motivos de PQRS ante la SIC en comercio electrónico (incumplimiento y devoluciones)",
-        "value": 1,
-        "unit": "ranking",
-        "period": "2024-2025",
-        "source_name": "Superintendencia de Industria y Comercio (SIC) — Informe PQRS",
-        "source_url": "https://www.sic.gov.co/",
-        "source_type": "oficial",
-        "reliability": 5,
-    },
-]
+
+def _load_baseline_facts_yaml() -> List[Dict[str, Any]]:
+    yaml_path = Path(__file__).resolve().parents[2] / "country_packs" / "co" / "baseline_facts.yaml"
+    if not yaml_path.exists():
+        return []
+    try:
+        loaded = yaml.safe_load(yaml_path.read_text(encoding="utf-8")) or []
+        if isinstance(loaded, list):
+            return loaded
+    except Exception:
+        pass
+    return []
+
+
+# Cargado desde country_packs/co/baseline_facts.yaml (todos con verified: false por defecto — BK-26)
+COLOMBIA_BASELINE_SOURCES: List[Dict[str, Any]] = _load_baseline_facts_yaml()
 
 
 class EvidenceLedger:
@@ -213,24 +110,87 @@ class SecondaryResearchEngine:
         study_context: Dict[str, Any],
         quant_indicators: Optional[List[Dict[str, Any]]] = None,
         project_dir: Optional[Path] = None,
+        live_fetcher: Optional[Callable[[str], Dict[str, Any]]] = None,
+        enable_live_fetch: bool = False,
     ) -> Dict[str, Any]:
         ledger = EvidenceLedger(project_dir=project_dir)
         ledger.entries = []  # Reconstrucción limpia por estudio
 
-        for item in COLOMBIA_BASELINE_SOURCES:
+        fetcher = live_fetcher
+        if fetcher is None and enable_live_fetch:
+            fetcher = self._default_robots_fetcher
+
+        evidence_dir = (Path(project_dir) / "evidence") if project_dir else None
+        baseline_items = _load_baseline_facts_yaml() or COLOMBIA_BASELINE_SOURCES
+
+        for idx, item in enumerate(baseline_items, start=1):
+            snap_path = str(item.get("snapshot_path") or "")
+            raw_bytes: Optional[bytes] = None
+            verified_flag = bool(item.get("verified", False))
+            url = str(item.get("source_url") or "")
+
+            if fetcher is not None and url:
+                try:
+                    fetched = fetcher(url) or {}
+                    if fetched.get("ok") and fetched.get("content_bytes"):
+                        raw_bytes = bytes(fetched["content_bytes"])
+                        if evidence_dir is not None:
+                            evidence_dir.mkdir(parents=True, exist_ok=True)
+                            target_file = evidence_dir / f"{item.get('fact_id') or f'BF-{idx:03d}'}.html"
+                            target_file.write_bytes(raw_bytes)
+                            snap_path = str(target_file)
+                            verified_flag = True
+                except Exception as exc:  # noqa: BLE001
+                    logger.info(f"Descarga no disponible para {url}: {exc}")
+
             ledger.add_entry(
                 claim=item["claim"],
                 value=item["value"],
                 unit=item["unit"],
                 period=item["period"],
                 source_name=item["source_name"],
-                source_url=item["source_url"],
+                source_url=url,
                 source_type=item["source_type"],
                 reliability=item["reliability"],
                 used_in=["cap_04", "cap_05", "cap_08", "cap_14"],
-                verified=bool(item.get("verified", False)),
-                snapshot_path=str(item.get("snapshot_path") or ""),
+                verified=verified_flag,
+                snapshot_path=snap_path,
+                content_bytes=raw_bytes,
             )
+
+        if enable_live_fetch and live_fetcher is None and evidence_dir is not None:
+            try:
+                researcher = LiveWebResearcher(timeout_seconds=6.0)
+                q_res = researcher.research(
+                    simulation_requirement=str(study_context.get("topic_short") or study_context.get("project_name") or ""),
+                    country_name="Colombia",
+                )
+                for widx, hit in enumerate(q_res.get("findings") or [], start=1):
+                    h_url = str(hit.get("url") or "")
+                    if not h_url:
+                        continue
+                    fetched = self._default_robots_fetcher(h_url)
+                    if fetched.get("ok") and fetched.get("content_bytes"):
+                        raw_b = bytes(fetched["content_bytes"])
+                        evidence_dir.mkdir(parents=True, exist_ok=True)
+                        tfile = evidence_dir / f"WEB-{widx:03d}.html"
+                        tfile.write_bytes(raw_b)
+                        ledger.add_entry(
+                            claim=str(hit.get("snippet") or hit.get("title") or "Hallazgo web"),
+                            value=hit.get("title", "web"),
+                            unit="fuente_web",
+                            period=str(datetime.now(timezone.utc).year),
+                            source_name=str(hit.get("title") or "Fuente Web"),
+                            source_url=h_url,
+                            source_type="web",
+                            reliability=3,
+                            used_in=["cap_04", "cap_08"],
+                            snapshot_path=str(tfile),
+                            content_bytes=raw_b,
+                            verified=True,
+                        )
+            except Exception as exc:  # noqa: BLE001
+                logger.info(f"LiveWebResearcher omitido: {exc}")
 
         for q in (quant_indicators or [])[:12]:
             if isinstance(q, dict) and q.get("metric_key"):
@@ -261,6 +221,24 @@ class SecondaryResearchEngine:
         }
 
     @staticmethod
+    def _default_robots_fetcher(url: str) -> Dict[str, Any]:
+        """Descarga URL respetando robots.txt y sin lanzar excepciones ante fallos de red."""
+        if not LiveWebResearcher.check_robots_allowed(url):
+            return {"ok": False, "url": url, "error": "disallowed_by_robots"}
+        try:
+            with httpx.Client(timeout=8.0, follow_redirects=True) as client:
+                resp = client.get(url, headers={"User-Agent": "ProspecticaResearchBot/1.0"})
+                resp.raise_for_status()
+                return {
+                    "ok": True,
+                    "url": str(resp.url),
+                    "status_code": resp.status_code,
+                    "content_bytes": resp.content,
+                }
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "url": url, "error": str(exc)}
+
+    @staticmethod
     def _compute_tam_sam_som(study_context: Dict[str, Any]) -> Dict[str, Any]:
         geo = str(study_context.get("geographic_scope") or "Nacional")
         ref_price = float(study_context.get("reference_price_cop") or 50_000.0)
@@ -268,7 +246,7 @@ class SecondaryResearchEngine:
         bm = bm_raw if isinstance(bm_raw, dict) else {}
         rev_mech = str(bm.get("revenue_mechanism") or "tarifa_fija")
 
-        # Población objetivo según alcance geográfico
+        # Población objetivo top-down según alcance geográfico
         if "barrio" in geo.lower() or "local" in geo.lower():
             pop_target = 180_000
             sam_share = 0.25
@@ -295,9 +273,17 @@ class SecondaryResearchEngine:
         sam_prob = tam_prob * sam_share
         som_prob = sam_prob * som_share
 
-        # Bottom-up (24 meses: canales digitales + referidos/alianzas)
-        bu_prob = som_prob * 0.85
-        ratio = round(som_prob / max(1.0, bu_prob), 2)
+        # Bottom-up (24 meses) INDEPENDIENTE del SOM: desde capacidad de canales, leads y conversión del brief
+        monthly_leads = float(bm.get("monthly_leads") or (250.0 if "barrio" in geo.lower() else 550.0))
+        conv_rate = float(bm.get("conversion_rate") or 0.08)
+        active_channels = int(bm.get("active_channels") or 3)
+        monthly_growth = float(bm.get("monthly_growth") or 0.06)
+        avg_tx_24m = float(bm.get("avg_transactions_24m") or 12.0)
+
+        leads_24m = sum(monthly_leads * ((1.0 + monthly_growth) ** m) for m in range(24)) * (0.65 + 0.15 * active_channels)
+        bu_clients_24m = leads_24m * conv_rate
+        bu_prob = round(bu_clients_24m * avg_tx_24m * unit_rev, 0)
+        ratio = round(max(som_prob, bu_prob) / max(1.0, min(som_prob, bu_prob)), 2)
 
         return {
             "currency": "COP",
@@ -311,12 +297,19 @@ class SecondaryResearchEngine:
                 "probable": round(bu_prob, 0),
                 "max": round(bu_prob * 1.45, 0),
                 "tag": "[CALCULADO]",
+                "inputs": {
+                    "monthly_leads": monthly_leads,
+                    "conversion_rate": conv_rate,
+                    "active_channels": active_channels,
+                    "leads_24m_projected": round(leads_24m, 0),
+                },
             },
             "triangulation_ratio": ratio,
             "triangulation_within_3x": ratio <= 3.0,
             "assumptions": [
                 f"Población objetivo estimada ({geo}): {pop_target:,} personas/comercios [SUPUESTO]",
                 f"Frecuencia anual estimada: {annual_freq} usos/año [SUPUESTO]",
+                f"Capacidad bottom-up 24m independiente: {int(monthly_leads)} leads/mes x {active_channels} canales x {conv_rate*100:.1f}% conv [CALCULADO]",
                 f"Ingreso unitario base ({rev_mech}): COP {int(unit_rev):,} [CALCULADO]",
             ],
         }
