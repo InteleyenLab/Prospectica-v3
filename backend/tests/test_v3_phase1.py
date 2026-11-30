@@ -53,9 +53,30 @@ def test_p1_calibration_anchors_gate_and_replica_stability():
             ]
         },
     }
+    # El banco por defecto (sin verificación humana) falla cerrado -> NO_EJECUTADO
+    closed_res = CalibrationEngine().evaluate_gate(
+        bundle=bundle,
+        study_context={"sector": "fintech", "geographic_scope": "Nacional"},
+    )
+    assert closed_res["executed"] is False
+    assert closed_res["gate"] == "NO_EJECUTADO"
+
+    # Con un banco de >=15 anclas verificadas de prueba, el gate se ejecuta completo
+    verified_fixtures = [
+        {
+            **a,
+            "value": 55.0,
+            "verified": True,
+            "source_url": f"https://www.dane.gov.co/test-{i}",
+            "retrieved_at": "2026-11-30T10:00:00Z",
+            "sector": "fintech" if i < 6 else a.get("sector", "general"),
+        }
+        for i, a in enumerate(COLOMBIA_ANCHORS[:16])
+    ]
     gate_res = CalibrationEngine().evaluate_gate(
         bundle=bundle,
         study_context={"sector": "fintech", "geographic_scope": "Nacional"},
+        anchors_override=verified_fixtures,
     )
     assert gate_res["executed"] is True
     assert gate_res["anchors_count"] >= 15
