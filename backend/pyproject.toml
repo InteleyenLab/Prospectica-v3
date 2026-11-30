@@ -2,7 +2,7 @@
 name = "prospectica-backend"
 version = "0.1.0"
 description = "Prospéctica Inc. - Plataforma de Simulación Social, Econometría e Inteligencia de Mercados"
-requires-python = ">=3.11,<3.13"
+requires-python = ">=3.11,<3.12"
 license = { text = "AGPL-3.0" }
 authors = [
     { name = "Prospéctica Inc. Team" }
@@ -55,3 +55,8 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
+
+[tool.pytest.ini_options]
+markers = [
+    "local_data: pruebas e2e que requieren datos locales en uploads/ no incluidos en el repositorio",
+]
