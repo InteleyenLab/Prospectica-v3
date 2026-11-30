@@ -14,3 +14,11 @@ export const runCalibrationGate = (payload) => service.post('/api/calibration/ru
 export const uploadRealData = (payload) => service.post('/api/real-data/upload', payload)
 
 export const getBacktestingDashboard = () => service.get('/api/backtesting/dashboard')
+
+export const generateV3Report = (payload) => service.post('/api/v3/report/generate', payload)
+
+export const runValidators = (payload) => service.post('/api/validators/run', payload)
+
+export const getValidatorReport = (reportId) => service.get(`/api/report/${reportId}/validator-report`)
+
+export const analyzeGitHubRepo = (payload) => service.post('/api/connectors/github/analyze', payload)

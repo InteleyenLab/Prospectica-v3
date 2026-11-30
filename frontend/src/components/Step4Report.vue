@@ -16,6 +16,9 @@
               <span v-if="reportManifest?.validation_report?.status" class="report-id" style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:4px;">
                 Validación V-01..45: {{ reportManifest.validation_report.status }}
               </span>
+              <span class="report-id" style="background:#1e293b;color:#f8fafc;padding:2px 8px;border-radius:4px;">
+                Modo: {{ generationMode }}
+              </span>
               <div class="report-export-actions" v-if="reportOutline">
                 <button class="export-btn" @click="downloadReportPdf" title="Descargar informe en PDF">
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
@@ -41,6 +44,23 @@
             </div>
             <h1 class="main-title">{{ reportOutline.title }}</h1>
             <p class="sub-title">{{ reportOutline.summary }}</p>
+            <div class="v3-controls-bar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;">
+              <label for="analyst-signature-input" style="font-weight:600;color:#334155;">Firma del Analista:</label>
+              <input
+                id="analyst-signature-input"
+                v-model="analystSignature"
+                type="text"
+                placeholder="Nombre y credencial del analista"
+                style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:4px;min-width:210px;font-size:12px;"
+              />
+              <button class="export-btn export-btn-secondary" :disabled="v3ActionLoading" @click="triggerV3ReportGeneration">
+                Regenerar Informe V3
+              </button>
+              <button class="export-btn export-btn-secondary" :disabled="v3ActionLoading" @click="triggerValidators">
+                Validar V-01..V-45
+              </button>
+              <span v-if="v3ActionStatus" style="color:#0f172a;font-weight:500;">{{ v3ActionStatus }}</span>
+            </div>
             <div class="header-divider"></div>
           </div>
 
@@ -444,6 +464,7 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick, h, reactive } f
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getReport, getAgentLog, getConsoleLog, getReportManifest, downloadReportMarkdown, downloadReportFormat, exportReportToPdf } from '../api/report'
+import { generateV3Report, runValidators, uploadRealData } from '../api/v3'
 import { renderSafeMarkdown } from '../utils/markdown'
 import VanWestendorpChart from './charts/VanWestendorpChart.vue'
 import GaborGrangerChart from './charts/GaborGrangerChart.vue'
@@ -504,7 +525,53 @@ const rightPanel = ref(null)
 const logContent = ref(null)
 const showRawResult = reactive({})
 const reportManifest = ref(null)
+const analystSignature = ref('')
+const v3ActionLoading = ref(false)
+const v3ActionStatus = ref('')
+const generationMode = computed(() => reportManifest.value?.generation_mode || 'llm_agent')
 const chartsSpec = computed(() => reportManifest.value?.charts_spec || {})
+
+const triggerV3ReportGeneration = async () => {
+  if (!props.simulationId) return
+  v3ActionLoading.value = true
+  v3ActionStatus.value = ''
+  try {
+    const res = await generateV3Report({
+      simulation_id: props.simulationId,
+      report_id: props.reportId,
+      analyst_signature: analystSignature.value.trim(),
+    })
+    if (res?.success) {
+      v3ActionStatus.value = `Informe V3 actualizado (${res.data?.confidence_grade?.grade || 'OK'})`
+      await loadReportManifest()
+    }
+  } catch (e) {
+    v3ActionStatus.value = e?.message || 'Error generando informe V3'
+  } finally {
+    v3ActionLoading.value = false
+  }
+}
+
+const triggerValidators = async () => {
+  if (!props.simulationId) return
+  v3ActionLoading.value = true
+  v3ActionStatus.value = ''
+  try {
+    const res = await runValidators({
+      simulation_id: props.simulationId,
+      report_id: props.reportId,
+      analyst_signature: analystSignature.value.trim(),
+    })
+    if (res?.success) {
+      v3ActionStatus.value = `Validación V-01..V-45: ${res.data?.status || 'EJECUTADA'}`
+      await loadReportManifest()
+    }
+  } catch (e) {
+    v3ActionStatus.value = e?.message || 'Error ejecutando validadores'
+  } finally {
+    v3ActionLoading.value = false
+  }
+}
 const hasEchartsSpec = computed(() => {
   const s = chartsSpec.value
   return Boolean(
