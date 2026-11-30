@@ -14,11 +14,6 @@ import yaml
 from country_packs import get_country_pack
 from country_packs.base_contracts import ArchetypeSpec, CityRecord, CountryPack, StratumItem
 
-MBTI_POOL: List[str] = [
-    "ENTJ", "ENFP", "INTP", "ESFP", "ESTP", "INFJ", "ENTP", "ISFP",
-    "ESTJ", "ENFJ", "INTJ", "ISFJ", "ESFJ", "INFP", "ISTP", "ISTJ",
-]
-
 DYNAMIC_ROLES: List[str] = [
     "ConsumidorFinal",
     "CompradorFrecuente_Local",
@@ -101,7 +96,7 @@ class DemographicAllocation:
     preferred_channels: List[str] = field(default_factory=list)
     willingness_to_pay_band: str = "Medio"
     purchase_probability: float = 0.35
-    mbti: str = "ENTP"
+    mbti: str = ""
     age: int = 34
     gender: str = "male"
     income_cop: int = 1750000
@@ -169,7 +164,6 @@ class DemographicSampler:
             count=count,
             rng=rng,
         )
-        mbti_slots = self._build_mbti_pool(count, rng)
         activity_levels = self._build_varied_activities(count, rng)
 
         archetypes_by_region = self._index_archetypes(pack)
@@ -179,7 +173,6 @@ class DemographicSampler:
         for idx in range(count):
             city = city_slots[idx]
             stratum = stratum_slots[idx]
-            mbti = mbti_slots[idx]
             entity = entities[idx] if entities and idx < len(entities) else None
 
             age = rng.randint(19, 68)
@@ -221,7 +214,7 @@ class DemographicSampler:
                     preferred_channels=channels,
                     willingness_to_pay_band=wtp_band,
                     purchase_probability=purchase_prob,
-                    mbti=mbti,
+                    mbti="",
                     age=age,
                     gender=gender,
                     income_cop=income_cop,
@@ -339,19 +332,6 @@ class DemographicSampler:
                 chosen[idx] = item
             rng.shuffle(chosen)
         return chosen
-
-    @staticmethod
-    def _build_mbti_pool(count: int, rng: random.Random) -> List[str]:
-        # Mantener ISTJ <= 12% (muy por debajo del tope 25%) usando rotación equitativa
-        non_istj = [m for m in MBTI_POOL if m != "ISTJ"]
-        pool: List[str] = []
-        for idx in range(count):
-            if idx % 12 == 11:
-                pool.append("ISTJ")
-            else:
-                pool.append(non_istj[idx % len(non_istj)])
-        rng.shuffle(pool)
-        return pool
 
     @staticmethod
     def _build_varied_activities(count: int, rng: random.Random) -> List[float]:

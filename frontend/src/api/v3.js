@@ -19,6 +19,7 @@ export const generateV3Report = (payload) => service.post('/api/v3/report/genera
 
 export const runValidators = (payload) => service.post('/api/validators/run', payload)
 
-export const getValidatorReport = (reportId) => service.get(`/api/report/${reportId}/validator-report`)
+export const getValidatorReport = (reportId) =>
+  service.get('/api/validators/report', { params: { report_id: reportId } })
 
 export const analyzeGitHubRepo = (payload) => service.post('/api/connectors/github/analyze', payload)

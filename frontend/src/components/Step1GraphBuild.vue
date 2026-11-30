@@ -189,16 +189,52 @@
             </div>
           </div>
 
-          <!-- Confirmación Humana del StudyContext (V3 §5.2) -->
+          <!-- Brief Estructurado y Confirmación Humana del StudyContext (V3 §5.2) -->
           <div v-if="projectData?.project_id" class="study-confirm-box" style="margin: 12px 0; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
               <span style="font-size:12px; font-weight:600; color:#1e293b;">
-                Confirmación del Modelo de Negocio (V3)
+                Brief V3 y Confirmación del Modelo de Negocio
               </span>
-              <span v-if="studyContextConfirmed" class="badge success" style="font-size:11px;">CONFIRMADO</span>
-              <span v-else class="badge pending" style="font-size:11px;">PENDIENTE</span>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span v-if="briefSubmitted" class="badge success" style="font-size:11px;">BRIEF OK</span>
+                <span v-if="studyContextConfirmed" class="badge success" style="font-size:11px;">MODELO CONFIRMADO</span>
+                <span v-else class="badge pending" style="font-size:11px;">PENDIENTE</span>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+              <input
+                v-model="briefObjective"
+                type="text"
+                placeholder="Objetivo / propuesta de valor del estudio"
+                style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:4px; font-size:12px; width:100%; box-sizing:border-box;"
+              />
+              <input
+                v-model="briefTargetSegment"
+                type="text"
+                placeholder="Segmento / ciudades / estratos objetivo"
+                style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:4px; font-size:12px; width:100%; box-sizing:border-box;"
+              />
+              <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:11px; color:#475569;">
+                <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+                  <input type="checkbox" v-model="briefConsentSynthetic" />
+                  Naturaleza sintética aceptada
+                </label>
+                <label style="display:flex; align-items:center; gap:4px; cursor:pointer;">
+                  <input type="checkbox" v-model="briefConsentNoPii" />
+                  Sin PII innecesaria
+                </label>
+              </div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap;">
+              <button
+                type="button"
+                class="channel-chip"
+                :class="{ active: briefSubmitted }"
+                @click="handleSubmitBrief"
+                :disabled="submittingBrief || !briefConsentSynthetic"
+              >
+                {{ submittingBrief ? 'Guardando Brief...' : (briefSubmitted ? 'Brief Guardado ✓' : 'Guardar Brief V3') }}
+              </button>
               <select v-model="selectedRevenueMechanism" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px; font-size:12px;">
                 <option value="tarifa_fija">Tarifa fija</option>
                 <option value="suscripcion">Suscripción</option>
@@ -217,6 +253,9 @@
               >
                 {{ confirmingContext ? 'Confirmando...' : (studyContextConfirmed ? 'Modelo Confirmado ✓' : 'Confirmar Modelo') }}
               </button>
+            </div>
+            <div v-if="v3Step1Status" style="margin-top:6px; font-size:11px; color:#334155;">
+              {{ v3Step1Status }}
             </div>
           </div>
 
@@ -253,7 +292,7 @@ import { computed, ref, watch, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { createSimulation, getChannelsCatalog } from '../api/simulation'
-import { confirmStudyContext } from '../api/v3'
+import { submitBrief, confirmStudyContext } from '../api/v3'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -275,10 +314,47 @@ const creatingSimulation = ref(false)
 const studyContextConfirmed = ref(false)
 const confirmingContext = ref(false)
 const selectedRevenueMechanism = ref('tarifa_fija')
+const briefSubmitted = ref(false)
+const submittingBrief = ref(false)
+const briefObjective = ref('')
+const briefTargetSegment = ref('')
+const briefConsentSynthetic = ref(true)
+const briefConsentNoPii = ref(true)
+const v3Step1Status = ref('')
+
+const handleSubmitBrief = async () => {
+  if (!props.projectData?.project_id || submittingBrief.value) return
+  submittingBrief.value = true
+  v3Step1Status.value = ''
+  try {
+    await submitBrief({
+      project_id: props.projectData.project_id,
+      brief: {
+        project_name: props.projectData?.name || '',
+        objective: briefObjective.value.trim() || props.projectData?.simulation_requirement || '',
+        description: props.projectData?.simulation_requirement || briefObjective.value.trim(),
+        target_segment: briefTargetSegment.value.trim()
+      },
+      consent: {
+        accepted_privacy: true,
+        accepted_synthetic_nature: briefConsentSynthetic.value,
+        no_unnecessary_pii: briefConsentNoPii.value
+      },
+      actor_name: 'cliente_ui'
+    })
+    briefSubmitted.value = true
+    v3Step1Status.value = 'Brief V3 registrado y StudyContext actualizado.'
+  } catch (e) {
+    v3Step1Status.value = e?.message || 'No se pudo guardar el Brief V3.'
+  } finally {
+    submittingBrief.value = false
+  }
+}
 
 const handleConfirmStudyContext = async () => {
   if (!props.projectData?.project_id || confirmingContext.value) return
   confirmingContext.value = true
+  v3Step1Status.value = ''
   try {
     await confirmStudyContext({
       project_id: props.projectData.project_id,
@@ -286,8 +362,9 @@ const handleConfirmStudyContext = async () => {
       confirmed_by: 'cliente_ui'
     })
     studyContextConfirmed.value = true
+    v3Step1Status.value = 'Modelo de negocio confirmado.'
   } catch (e) {
-    console.warn('No se pudo confirmar StudyContext:', e)
+    v3Step1Status.value = e?.message || 'No se pudo confirmar StudyContext.'
   } finally {
     confirmingContext.value = false
   }

@@ -27,7 +27,7 @@ from ..utils.zep import (
     normalize_zep_search_query,
 )
 from .zep_entity_reader import EntityNode, NON_HUMAN_ENTITY_TYPES_LOWER, ZepEntityReader
-from .demographic_sampler import DemographicAllocation, DemographicSampler, MBTI_POOL
+from .demographic_sampler import DemographicAllocation, DemographicSampler
 
 logger = get_logger('mirofish.oasis_profile')
 

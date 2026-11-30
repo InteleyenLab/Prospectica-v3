@@ -259,6 +259,23 @@ def test_d6_d4_real_data_comparator_parameter_recalibration_and_locales(tmp_path
         },
     )
     assert comp_res["tag"] == "[REAL]"
+
+    # Fail-closed: n_real < 30 sin gate de calibración aprobado NO puede etiquetarse como [SINTÉTICO·CALIBRADO]
+    small_uncalibrated = BayesianCalibrator.update_with_real_data(
+        prior_conversion_rate=0.10,
+        real_trials=10,
+        real_conversions=2,
+        notes="Muestra piloto < 30 sin gate aprobado",
+    )
+    assert small_uncalibrated["tag"] == "[SINTÉTICO·NO CALIBRADO]"
+    small_calibrated = BayesianCalibrator.update_with_real_data(
+        prior_conversion_rate=0.10,
+        real_trials=10,
+        real_conversions=2,
+        calibration_gate_passed=True,
+        notes="Muestra piloto < 30 con gate aprobado",
+    )
+    assert small_calibrated["tag"] == "[SINTÉTICO·CALIBRADO]"
     assert "side_by_side_comparison" in comp_res
     assert "parameter_updates" in comp_res
     updated_names = {u["parameter"] for u in comp_res["parameter_updates"]}

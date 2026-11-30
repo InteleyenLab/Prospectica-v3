@@ -45,6 +45,8 @@ htmlcov/
 .cursor/
 .claude/
 .agent/
+.agents/skills/
+skills-lock.json
 
 # 文档与测试程序
 mydoc/

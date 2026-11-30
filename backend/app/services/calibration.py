@@ -250,6 +250,7 @@ class BayesianCalibrator:
         prior_strength: float = 20.0,
         project_dir: Optional[Path] = None,
         notes: str = "",
+        calibration_gate_passed: bool = False,
     ) -> Dict[str, Any]:
         p0 = max(0.01, min(0.95, float(prior_conversion_rate)))
         alpha_prior = p0 * prior_strength
@@ -274,7 +275,11 @@ class BayesianCalibrator:
             "observed_real_rate": round(k_real / max(1, n_real), 4) if n_real > 0 else None,
             "posterior_rate": posterior_mean,
             "credible_interval_95": [ci_low, ci_high],
-            "tag": "[REAL]" if n_real >= 30 else "[SINTÉTICO·CALIBRADO]",
+            "tag": (
+                "[REAL]"
+                if n_real >= 30
+                else ("[SINTÉTICO·CALIBRADO]" if calibration_gate_passed else "[SINTÉTICO·NO CALIBRADO]")
+            ),
             "notes": notes,
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }
@@ -317,6 +322,7 @@ class BayesianCalibrator:
             prior_strength=float(real_data_batch.get("prior_strength") or 20.0),
             project_dir=None,
             notes=str(real_data_batch.get("notes") or f"Comparación {sector} ({city})"),
+            calibration_gate_passed=bool(real_data_batch.get("calibration_gate_passed", False)),
         )
         obs_conv = float(upd["observed_real_rate"] if upd["observed_real_rate"] is not None else syn_conv)
 

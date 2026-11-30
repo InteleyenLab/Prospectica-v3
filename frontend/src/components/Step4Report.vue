@@ -59,7 +59,208 @@
               <button class="export-btn export-btn-secondary" :disabled="v3ActionLoading" @click="triggerValidators">
                 Validar V-01..V-45
               </button>
+              <button class="export-btn export-btn-secondary" @click="showGovernancePanel = !showGovernancePanel">
+                {{ showGovernancePanel ? 'Ocultar Auditoría V3' : 'Gobernanza y Auditoría V3' }}
+              </button>
               <span v-if="v3ActionStatus" style="color:#0f172a;font-weight:500;">{{ v3ActionStatus }}</span>
+            </div>
+
+            <!-- Panel Interactivo de Gobernanza y Auditoría V3 (BK-33 / R-20) -->
+            <div v-if="showGovernancePanel" class="v3-governance-panel">
+              <div class="v3-gov-tabs">
+                <button
+                  v-for="tab in governanceTabs"
+                  :key="tab.key"
+                  type="button"
+                  class="v3-gov-tab"
+                  :class="{ active: activeGovTab === tab.key }"
+                  @click="activeGovTab = tab.key"
+                >
+                  {{ tab.label }}
+                </button>
+              </div>
+
+              <!-- 1. Informe de Consistencia V-01..V-45 -->
+              <div v-if="activeGovTab === 'validators'" class="v3-gov-section">
+                <div class="v3-gov-row">
+                  <strong>Informe de Consistencia (V-01..V-45)</strong>
+                  <div class="v3-gov-actions">
+                    <button class="export-btn export-btn-secondary" :disabled="v3ActionLoading" @click="triggerValidators">
+                      Ejecutar V-01..V-45
+                    </button>
+                    <button class="export-btn export-btn-secondary" :disabled="v3ActionLoading" @click="loadValidatorReport">
+                      Cargar Persistido
+                    </button>
+                  </div>
+                </div>
+                <div v-if="currentValidationReport" class="v3-gov-summary">
+                  <span class="v3-pill" :class="currentValidationReport.status === 'PASS' ? 'pill-ok' : 'pill-blocked'">
+                    Estado: {{ currentValidationReport.status }}
+                  </span>
+                  <span>Reglas: {{ currentValidationReport.total_rules ?? 45 }}</span>
+                  <span>Bloqueos: {{ currentValidationReport.blocking_count ?? 0 }}</span>
+                  <span>Advertencias: {{ currentValidationReport.warning_count ?? 0 }}</span>
+                </div>
+                <div v-if="currentValidationReport?.blocking_errors?.length" class="v3-gov-list">
+                  <div class="v3-gov-list-title">Reglas en BLOQUEO:</div>
+                  <div v-for="rule in currentValidationReport.blocking_errors" :key="rule.rule_id" class="v3-rule-item is-blocker">
+                    <span class="mono">{{ rule.rule_id }}</span> [{{ rule.category }}] — {{ rule.message }}
+                  </div>
+                </div>
+                <div v-if="currentValidationReport?.warnings?.length" class="v3-gov-list">
+                  <div class="v3-gov-list-title">Advertencias:</div>
+                  <div v-for="rule in currentValidationReport.warnings" :key="rule.rule_id" class="v3-rule-item is-warning">
+                    <span class="mono">{{ rule.rule_id }}</span> [{{ rule.category }}] — {{ rule.message }}
+                  </div>
+                </div>
+                <div v-if="!currentValidationReport" class="v3-gov-empty">
+                  Aún no hay resultado de validación cargado. Ejecuta V-01..V-45 para inspeccionar el informe.
+                </div>
+              </div>
+
+              <!-- 2. Gate de Calibración (Anclas) -->
+              <div v-if="activeGovTab === 'calibration'" class="v3-gov-section">
+                <div class="v3-gov-row">
+                  <strong>Gate de Calibración contra Banco de Anclas</strong>
+                  <button class="export-btn export-btn-secondary" :disabled="v3ActionLoading" @click="triggerCalibrationGate">
+                    Ejecutar Gate de Calibración
+                  </button>
+                </div>
+                <div v-if="calibrationGateResult" class="v3-gov-summary">
+                  <span class="v3-pill" :class="calibrationGateResult.status === 'APROBADO' ? 'pill-ok' : 'pill-blocked'">
+                    Estado: {{ calibrationGateResult.status }}
+                  </span>
+                  <span>Anclas verificadas: {{ calibrationGateResult.verified_anchors_count ?? 0 }} / {{ calibrationGateResult.anchors_count ?? 0 }}</span>
+                  <span v-if="calibrationGateResult.mean_absolute_gap_pp !== null && calibrationGateResult.mean_absolute_gap_pp !== undefined">
+                    Brecha media: {{ calibrationGateResult.mean_absolute_gap_pp }} pp
+                  </span>
+                </div>
+                <p v-if="calibrationGateResult?.reason" class="v3-gov-note">
+                  Detalle: {{ calibrationGateResult.reason }}
+                </p>
+                <div v-if="!calibrationGateResult" class="v3-gov-empty">
+                  Ejecuta el Gate de Calibración para verificar el umbral de anclas reales (&ge;15 verificadas, fallo cerrado si faltan).
+                </div>
+              </div>
+
+              <!-- 3. Evidencias Secundarias y TAM -->
+              <div v-if="activeGovTab === 'evidence'" class="v3-gov-section">
+                <div class="v3-gov-row">
+                  <strong>Evidence Ledger e Investigación Secundaria</strong>
+                  <div class="v3-gov-actions">
+                    <button class="export-btn export-btn-secondary" :disabled="v3ActionLoading" @click="triggerSecondaryResearch">
+                      Ejecutar Investigación Secundaria
+                    </button>
+                    <button class="export-btn export-btn-secondary" :disabled="v3ActionLoading" @click="loadResearchEvidence">
+                      Recargar Ledger
+                    </button>
+                  </div>
+                </div>
+                <div v-if="evidenceItems.length" class="v3-gov-table-wrap">
+                  <table class="v3-gov-table">
+                    <thead>
+                      <tr>
+                        <th>Fuente</th>
+                        <th>Afirmación / Dato</th>
+                        <th>Período</th>
+                        <th>Hash SHA-256</th>
+                        <th>Verificado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="(item, idx) in evidenceItems" :key="idx">
+                        <td>{{ item.source_name || item.source_type || 'N/D' }}</td>
+                        <td>{{ item.claim }} ({{ item.value }} {{ item.unit }})</td>
+                        <td>{{ item.period || 'N/D' }}</td>
+                        <td class="mono">{{ item.content_hash ? item.content_hash.slice(0, 12) + '...' : 'sin hash' }}</td>
+                        <td>
+                          <span class="v3-pill" :class="item.verified ? 'pill-ok' : 'pill-blocked'">
+                            {{ item.verified ? 'SÍ' : 'NO' }}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div v-else class="v3-gov-empty">
+                  No hay registros cargados en el Evidence Ledger para este proyecto.
+                </div>
+              </div>
+
+              <!-- 4. Datos Reales y Recalibración Bayesiana -->
+              <div v-if="activeGovTab === 'realdata'" class="v3-gov-section">
+                <div class="v3-gov-row">
+                  <strong>Carga de Lote Real y Recalibración Bayesiana</strong>
+                </div>
+                <div class="v3-realdata-form">
+                  <label>
+                    Sector:
+                    <input v-model="realDataForm.sector" type="text" placeholder="ej. fintech_pyme" />
+                  </label>
+                  <label>
+                    Ciudad:
+                    <input v-model="realDataForm.city" type="text" placeholder="ej. Bogotá" />
+                  </label>
+                  <label>
+                    Intentos reales (N):
+                    <input v-model.number="realDataForm.realTrials" type="number" min="1" />
+                  </label>
+                  <label>
+                    Conversiones reales (k):
+                    <input v-model.number="realDataForm.realConversions" type="number" min="0" />
+                  </label>
+                  <label class="v3-check">
+                    <input v-model="realDataForm.consentVerified" type="checkbox" />
+                    Consentimiento verificado
+                  </label>
+                  <label class="v3-check">
+                    <input v-model="realDataForm.anonymized" type="checkbox" />
+                    Lote anonimizado (Ley 1581)
+                  </label>
+                  <button
+                    class="export-btn export-btn-secondary"
+                    :disabled="v3ActionLoading || !realDataForm.consentVerified || !realDataForm.anonymized"
+                    @click="submitRealData"
+                  >
+                    Enviar Lote y Recalibrar
+                  </button>
+                </div>
+                <div v-if="realDataResult" class="v3-gov-summary" style="margin-top:8px;">
+                  <span class="v3-pill pill-ok">{{ realDataResult.tag }}</span>
+                  <span>Tasa posterior: {{ (Number(realDataResult.posterior_rate || 0) * 100).toFixed(2) }}%</span>
+                  <span v-if="realDataResult.side_by_side_comparison?.conversion_rate">
+                    Brecha vs sintético: {{ realDataResult.side_by_side_comparison.conversion_rate.gap_pp }} pp
+                  </span>
+                </div>
+                <div v-if="realDataResult?.parameter_updates?.length" class="v3-gov-list">
+                  <div class="v3-gov-list-title">Actualización de parámetros (lado a lado):</div>
+                  <div v-for="upd in realDataResult.parameter_updates" :key="upd.parameter" class="v3-rule-item">
+                    <span class="mono">{{ upd.parameter }}</span>: {{ upd.before }} &rarr; {{ upd.after }} ({{ upd.evidence }})
+                  </div>
+                </div>
+              </div>
+
+              <!-- 5. Tablero de Backtesting -->
+              <div v-if="activeGovTab === 'backtesting'" class="v3-gov-section">
+                <div class="v3-gov-row">
+                  <strong>Tablero de Backtesting Histórico</strong>
+                  <button class="export-btn export-btn-secondary" :disabled="v3ActionLoading" @click="loadBacktestingDashboard">
+                    Actualizar Tablero
+                  </button>
+                </div>
+                <div v-if="backtestingDashboard" class="v3-gov-summary">
+                  <span class="v3-pill" :class="backtestingDashboard.status === 'ok' ? 'pill-ok' : 'pill-blocked'">
+                    Estado: {{ backtestingDashboard.status }}
+                  </span>
+                  <span>Casos verificados: {{ backtestingDashboard.cases_count ?? backtestingDashboard.n_cases ?? 0 }}</span>
+                  <span v-if="backtestingDashboard.decision_accuracy_pct !== undefined">
+                    Acierto Go/No-Go: {{ backtestingDashboard.decision_accuracy_pct }}%
+                  </span>
+                </div>
+                <p v-if="backtestingDashboard?.message" class="v3-gov-note">
+                  {{ backtestingDashboard.message }}
+                </p>
+              </div>
             </div>
             <div class="header-divider"></div>
           </div>
@@ -464,7 +665,17 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick, h, reactive } f
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getReport, getAgentLog, getConsoleLog, getReportManifest, downloadReportMarkdown, downloadReportFormat, exportReportToPdf } from '../api/report'
-import { generateV3Report, runValidators, uploadRealData } from '../api/v3'
+import { getSimulation } from '../api/simulation'
+import {
+  generateV3Report,
+  runValidators,
+  getValidatorReport,
+  runCalibrationGate,
+  runSecondaryResearch,
+  getResearchEvidence,
+  uploadRealData,
+  getBacktestingDashboard
+} from '../api/v3'
 import { renderSafeMarkdown } from '../utils/markdown'
 import VanWestendorpChart from './charts/VanWestendorpChart.vue'
 import GaborGrangerChart from './charts/GaborGrangerChart.vue'
@@ -528,8 +739,52 @@ const reportManifest = ref(null)
 const analystSignature = ref('')
 const v3ActionLoading = ref(false)
 const v3ActionStatus = ref('')
+const showGovernancePanel = ref(false)
+const activeGovTab = ref('validators')
+const governanceTabs = [
+  { key: 'validators', label: 'Consistencia V-01..45' },
+  { key: 'calibration', label: 'Gate de Calibración' },
+  { key: 'evidence', label: 'Evidencias y TAM' },
+  { key: 'realdata', label: 'Datos Reales' },
+  { key: 'backtesting', label: 'Backtesting' }
+]
+const resolvedProjectId = ref('')
+const liveValidationReport = ref(null)
+const calibrationGateResult = ref(null)
+const evidenceItems = ref([])
+const backtestingDashboard = ref(null)
+const realDataResult = ref(null)
+const realDataForm = reactive({
+  sector: 'general',
+  city: 'Bogotá',
+  realTrials: 30,
+  realConversions: 3,
+  consentVerified: false,
+  anonymized: false
+})
+
 const generationMode = computed(() => reportManifest.value?.generation_mode || 'llm_agent')
 const chartsSpec = computed(() => reportManifest.value?.charts_spec || {})
+const currentValidationReport = computed(() => liveValidationReport.value || reportManifest.value?.validation_report || null)
+
+const resolveProjectId = async () => {
+  if (reportManifest.value?.project_id) {
+    resolvedProjectId.value = reportManifest.value.project_id
+    return resolvedProjectId.value
+  }
+  if (resolvedProjectId.value) return resolvedProjectId.value
+  if (!props.simulationId) return ''
+  try {
+    const simRes = await getSimulation(props.simulationId)
+    if (simRes?.success && simRes.data?.project_id) {
+      resolvedProjectId.value = simRes.data.project_id
+      return resolvedProjectId.value
+    }
+  } catch (e) {
+    // Silenciar si simulación no expone project_id
+  }
+  return ''
+}
 
 const triggerV3ReportGeneration = async () => {
   if (!props.simulationId) return
@@ -542,6 +797,9 @@ const triggerV3ReportGeneration = async () => {
       analyst_signature: analystSignature.value.trim(),
     })
     if (res?.success) {
+      if (res.data?.validation_report) {
+        liveValidationReport.value = res.data.validation_report
+      }
       v3ActionStatus.value = `Informe V3 actualizado (${res.data?.confidence_grade?.grade || 'OK'})`
       await loadReportManifest()
     }
@@ -563,6 +821,7 @@ const triggerValidators = async () => {
       analyst_signature: analystSignature.value.trim(),
     })
     if (res?.success) {
+      liveValidationReport.value = res.data
       v3ActionStatus.value = `Validación V-01..V-45: ${res.data?.status || 'EJECUTADA'}`
       await loadReportManifest()
     }
@@ -572,6 +831,132 @@ const triggerValidators = async () => {
     v3ActionLoading.value = false
   }
 }
+
+const loadValidatorReport = async () => {
+  if (!props.reportId) return
+  v3ActionLoading.value = true
+  try {
+    const res = await getValidatorReport(props.reportId)
+    if (res?.success && res.data) {
+      liveValidationReport.value = res.data
+      v3ActionStatus.value = `Informe de validación cargado (${res.data.status || 'OK'})`
+    }
+  } catch (e) {
+    v3ActionStatus.value = e?.message || 'No hay validation_report.json persistido aún.'
+  } finally {
+    v3ActionLoading.value = false
+  }
+}
+
+const triggerCalibrationGate = async () => {
+  v3ActionLoading.value = true
+  v3ActionStatus.value = ''
+  try {
+    const pid = await resolveProjectId()
+    const res = await runCalibrationGate({
+      project_id: pid,
+      bundle: { simulation_id: props.simulationId },
+    })
+    if (res?.success && res.data) {
+      calibrationGateResult.value = res.data
+      v3ActionStatus.value = `Gate de Calibración: ${res.data.status}`
+    }
+  } catch (e) {
+    v3ActionStatus.value = e?.message || 'Error ejecutando Gate de Calibración'
+  } finally {
+    v3ActionLoading.value = false
+  }
+}
+
+const triggerSecondaryResearch = async () => {
+  v3ActionLoading.value = true
+  v3ActionStatus.value = ''
+  try {
+    const pid = await resolveProjectId()
+    if (!pid) {
+      v3ActionStatus.value = 'No se pudo identificar project_id para investigación secundaria.'
+      return
+    }
+    const res = await runSecondaryResearch({ project_id: pid })
+    if (res?.success && res.data) {
+      await loadResearchEvidence()
+      v3ActionStatus.value = 'Investigación secundaria ejecutada.'
+    }
+  } catch (e) {
+    v3ActionStatus.value = e?.message || 'Error ejecutando investigación secundaria'
+  } finally {
+    v3ActionLoading.value = false
+  }
+}
+
+const loadResearchEvidence = async () => {
+  const pid = await resolveProjectId()
+  if (!pid) return
+  try {
+    const res = await getResearchEvidence(pid)
+    if (res?.success && res.data) {
+      evidenceItems.value = Array.isArray(res.data.items) ? res.data.items : []
+    }
+  } catch (e) {
+    v3ActionStatus.value = e?.message || 'No se pudo cargar el Evidence Ledger'
+  }
+}
+
+const submitRealData = async () => {
+  v3ActionLoading.value = true
+  v3ActionStatus.value = ''
+  try {
+    const pid = await resolveProjectId()
+    if (!pid) {
+      v3ActionStatus.value = 'No se pudo identificar project_id para cargar datos reales.'
+      return
+    }
+    const res = await uploadRealData({
+      project_id: pid,
+      sector: realDataForm.sector.trim() || 'general',
+      city: realDataForm.city.trim() || 'Colombia',
+      synthetic_summary: {
+        conversion_rate: 0.08,
+        parameters: { hypothetical_bias_discount: 0.5, price_sensitivity: 0.55, acquiescence: 0.12 }
+      },
+      real_data_batch: {
+        consent_verified: realDataForm.consentVerified,
+        anonymized: realDataForm.anonymized,
+        real_trials: realDataForm.realTrials,
+        real_conversions: realDataForm.realConversions
+      }
+    })
+    if (res?.success && res.data) {
+      realDataResult.value = res.data
+      v3ActionStatus.value = `Recalibración registrada (${res.data.tag || 'OK'})`
+    }
+  } catch (e) {
+    v3ActionStatus.value = e?.message || 'Error al registrar datos reales'
+  } finally {
+    v3ActionLoading.value = false
+  }
+}
+
+const loadBacktestingDashboard = async () => {
+  v3ActionLoading.value = true
+  try {
+    const res = await getBacktestingDashboard()
+    if (res?.success && res.data) {
+      backtestingDashboard.value = res.data
+    }
+  } catch (e) {
+    v3ActionStatus.value = e?.message || 'Error consultando tablero de backtesting'
+  } finally {
+    v3ActionLoading.value = false
+  }
+}
+
+watch(showGovernancePanel, (opened) => {
+  if (opened) {
+    if (!backtestingDashboard.value) loadBacktestingDashboard()
+    if (!evidenceItems.value.length) loadResearchEvidence()
+  }
+})
 const hasEchartsSpec = computed(() => {
   const s = chartsSpec.value
   return Boolean(
@@ -5307,6 +5692,167 @@ watch(isComplete, (done) => {
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 14px;
   margin-bottom: 24px;
+}
+
+.v3-governance-panel {
+  margin: 10px 0 14px;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.v3-gov-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.v3-gov-tab {
+  padding: 4px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.v3-gov-tab.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.v3-gov-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.v3-gov-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v3-gov-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  background: #f8fafc;
+  border-radius: 4px;
+  margin-bottom: 8px;
+}
+
+.v3-pill {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 11px;
+  color: #ffffff;
+}
+
+.v3-pill.pill-ok {
+  background: #16a34a;
+}
+
+.v3-pill.pill-blocked {
+  background: #dc2626;
+}
+
+.v3-gov-list {
+  margin-top: 8px;
+}
+
+.v3-gov-list-title {
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 4px;
+}
+
+.v3-rule-item {
+  padding: 4px 6px;
+  border-left: 3px solid #94a3b8;
+  background: #f8fafc;
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+
+.v3-rule-item.is-blocker {
+  border-left-color: #dc2626;
+  background: #fef2f2;
+}
+
+.v3-rule-item.is-warning {
+  border-left-color: #d97706;
+  background: #fffbeb;
+}
+
+.v3-gov-note,
+.v3-gov-empty {
+  color: #475569;
+  font-size: 11px;
+  margin: 6px 0 0;
+}
+
+.v3-gov-table-wrap {
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+}
+
+.v3-gov-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.v3-gov-table th,
+.v3-gov-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.v3-gov-table th {
+  background: #f1f5f9;
+  font-weight: 600;
+}
+
+.v3-realdata-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.v3-realdata-form label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #334155;
+}
+
+.v3-realdata-form input[type="text"],
+.v3-realdata-form input[type="number"] {
+  padding: 4px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  font-size: 11px;
+  width: 110px;
 }
 </style>
 
