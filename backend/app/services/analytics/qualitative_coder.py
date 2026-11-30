@@ -55,14 +55,48 @@ class QualitativeCoder:
                         "channel": r.get("channel_origin", "structured_survey"),
                         "stance": r.get("attitude_segment", "neutral"),
                         "text": txt,
+                        "explicit_code": str(r.get("main_objection") or "").strip(),
                     }
                 )
 
+        for ev in corpus_items:
+            if "explicit_code" not in ev:
+                ev["explicit_code"] = ""
+
+        # También considerar explicit_code proveniente de channel_events si existiera
+        idx_ev = 0
+        for ev in data.channel_events:
+            txt = str(ev.get("content_text") or "").strip()
+            if txt and idx_ev < len(corpus_items):
+                corpus_items[idx_ev]["explicit_code"] = str(ev.get("objection_tag") or "").strip()
+                idx_ev += 1
+
         code_counts: Counter[str] = Counter()
+        code_labels: Dict[str, str] = {code: label for code, label, _ in CODEBOOK_RULES}
         quotes_by_code: Dict[str, List[Dict[str, Any]]] = {code: [] for code, _, _ in CODEBOOK_RULES}
 
         for item in corpus_items:
             matched_codes: List[str] = []
+            explicit_raw = item.get("explicit_code") or ""
+            if explicit_raw and explicit_raw.lower() not in ("ninguna", "ninguna_mayor", "none", "null"):
+                dyn_code = "OBJ_" + re.sub(r"[^A-Z0-9]+", "_", explicit_raw.upper()).strip("_")[:42]
+                code_labels.setdefault(dyn_code, explicit_raw.replace("_", " ").capitalize())
+                quotes_by_code.setdefault(dyn_code, [])
+                code_counts[dyn_code] += 1
+                matched_codes.append(dyn_code)
+                if len(quotes_by_code[dyn_code]) < 8:
+                    citation_tag = (
+                        f"[{item['agent_id']} | {item['city']} | {item['stratum']} | "
+                        f"{item['age']} | {item['role']} | {item['channel']} | {item['stance']}]"
+                    )
+                    quotes_by_code[dyn_code].append(
+                        {
+                            "citation_tag": citation_tag,
+                            "quote": item["text"],
+                            "source_table": item["source_table"],
+                        }
+                    )
+
             for code, _, pat in CODEBOOK_RULES:
                 if pat.search(item["text"]):
                     code_counts[code] += 1
@@ -85,14 +119,14 @@ class QualitativeCoder:
         codebook = [
             {
                 "code": code,
-                "label": label,
-                "mentions": int(code_counts.get(code, 0)),
-                "share_of_corpus_pct": round(100.0 * code_counts.get(code, 0) / max(1, total_texts), 2),
-                "sample_quotes": quotes_by_code[code],
+                "label": code_labels.get(code, code),
+                "mentions": int(cnt),
+                "share_of_corpus_pct": round(100.0 * cnt / max(1, total_texts), 2),
+                "sample_quotes": quotes_by_code.get(code, []),
             }
-            for code, label, _ in CODEBOOK_RULES
+            for code, cnt in code_counts.most_common()
+            if cnt > 0
         ]
-        codebook.sort(key=lambda x: x["mentions"], reverse=True)
 
         return {
             "status": "ok",

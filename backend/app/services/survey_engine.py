@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from ..channels.persistence import ChannelSQLiteStore
 from ..utils.llm_client import LLMClient
 from ..utils.logger import get_logger
+from .agent_survey_runner import AgentSurveyRunner
 from .demographic_sampler import DemographicAllocation, DemographicSampler
 
 logger = get_logger("mirofish.survey_engine")
@@ -55,6 +56,13 @@ class StructuredSurveyRecord(BaseModel):
     verbatim_response: str
     respondent_weight: float = 1.0
     generation_mode: str = "heuristic"
+    awareness: Optional[int] = None
+    consideration: Optional[int] = None
+    purchase_intent_0_10: Optional[int] = None
+    model_name: Optional[str] = None
+    model_family: Optional[str] = None
+    prompt_hash: Optional[str] = None
+    seed_used: Optional[int] = None
     created_at: str
 
 
@@ -84,31 +92,44 @@ class SurveyEngine:
         target_strata: Optional[List[str]] = None,
         study_topic: str = "Estudio de Mercado en Colombia",
         price_ladder: Optional[List[int]] = None,
-        use_llm: bool = False,
+        use_llm: Optional[bool] = None,
         batch_size: int = 10,
         max_workers: int = 3,
         progress_callback: Optional[Callable[[int, int, str], None]] = None,
         cancel_checker: Optional[Callable[[], bool]] = None,
         seed: Optional[int] = None,
+        study_context: Optional[Dict[str, Any]] = None,
+        live_llm: bool = False,
     ) -> Dict[str, Any]:
         """Ejecuta encuesta estratificada y persiste 100% de registros en `survey_responses`."""
         is_commission_mode = False
+        resolved_sctx: Dict[str, Any] = dict(study_context) if isinstance(study_context, dict) else {}
         if not price_ladder:
-            try:
-                from .simulation_manager import SimulationManager
-                from .study_context_builder import load_study_context
-                st = SimulationManager().get_simulation(simulation_id)
-                if st and st.project_id:
-                    sctx = load_study_context(st.project_id)
-                    if sctx:
-                        bmt = sctx.get("business_model_template") or {}
-                        if bmt.get("revenue_mechanism") == "comision_pct" and bmt.get("commission_ladder_pct"):
-                            price_ladder = [float(p) for p in bmt["commission_ladder_pct"]]
-                            is_commission_mode = True
-                        elif isinstance(sctx.get("price_ladder_cop"), list) and sctx["price_ladder_cop"]:
-                            price_ladder = [int(p) for p in sctx["price_ladder_cop"]]
-            except Exception:
-                pass
+            if resolved_sctx:
+                bmt = resolved_sctx.get("business_model_template") or {}
+                if bmt.get("revenue_mechanism") == "comision_pct" and bmt.get("commission_ladder_pct"):
+                    price_ladder = [float(p) for p in bmt["commission_ladder_pct"]]
+                    is_commission_mode = True
+                elif isinstance(resolved_sctx.get("price_ladder_cop"), list) and resolved_sctx["price_ladder_cop"]:
+                    price_ladder = [int(p) for p in resolved_sctx["price_ladder_cop"]]
+            if not price_ladder:
+                try:
+                    from .simulation_manager import SimulationManager
+                    from .study_context_builder import load_study_context
+                    st = SimulationManager().get_simulation(simulation_id)
+                    if st and st.project_id:
+                        sctx = load_study_context(st.project_id)
+                        if sctx:
+                            if not resolved_sctx:
+                                resolved_sctx = dict(sctx)
+                            bmt = sctx.get("business_model_template") or {}
+                            if bmt.get("revenue_mechanism") == "comision_pct" and bmt.get("commission_ladder_pct"):
+                                price_ladder = [float(p) for p in bmt["commission_ladder_pct"]]
+                                is_commission_mode = True
+                            elif isinstance(sctx.get("price_ladder_cop"), list) and sctx["price_ladder_cop"]:
+                                price_ladder = [int(p) for p in sctx["price_ladder_cop"]]
+                except Exception:
+                    pass
         prices = sorted(price_ladder or DEFAULT_GG_PRICES_COP)
         if prices and max(prices) <= 100:
             is_commission_mode = True
@@ -133,7 +154,9 @@ class SurveyEngine:
         all_records: List[StructuredSurveyRecord] = []
         llm_recovered_batches = 0
 
-        if not use_llm:
+        # Si use_llm es False explícitamente y no hay study_context ni live_llm -> baseline heurístico legado (T-14 / ablación)
+        if use_llm is False and not study_context and not live_llm:
+            run_mode = "heuristic"
             for b_idx, batch in enumerate(batches):
                 if cancel_checker and cancel_checker():
                     break
@@ -141,7 +164,25 @@ class SurveyEngine:
                     all_records.append(self._heuristic_baseline_record(alloc, study_topic, prices, seed_offset=study_seed))
                 if progress_callback:
                     progress_callback(len(all_records), sample_size, f"Lote {b_idx+1}/{len(batches)}")
+        elif study_context is not None or use_llm is None or live_llm:
+            run_mode = "llm_agent"
+            if not resolved_sctx:
+                resolved_sctx = {"project_name": study_topic, "topic_short": study_topic}
+            runner = AgentSurveyRunner(use_live_llm=bool(live_llm))
+            raw_evals = runner.run_all(
+                allocations=allocations,
+                study_context=resolved_sctx,
+                price_ladder=prices,
+                seed=study_seed,
+            )
+            for item in raw_evals:
+                if cancel_checker and cancel_checker():
+                    break
+                all_records.append(StructuredSurveyRecord(**item))
+            if progress_callback:
+                progress_callback(len(all_records), sample_size, f"Encuestas agente-a-agente: {len(all_records)}/{sample_size}")
         else:
+            run_mode = "llm_batch_override"
             with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
                 futures = {
                     pool.submit(
@@ -178,10 +219,12 @@ class SurveyEngine:
             "requested_n": sample_size,
             "completed_n": inserted,
             "use_llm": use_llm,
-            "generation_mode": "heuristic" if not use_llm else "llm_batch_override",
+            "generation_mode": run_mode,
             "llm_recovered_batches": llm_recovered_batches,
             "pricing_mode": "comision_pct" if is_commission_mode else "cop",
             "evaluated_ladder": prices,
+            "model_families": sorted({r.model_family for r in all_records if r.model_family}),
+            "seed": study_seed,
             "db_path": str(store.db_path),
             "table": "survey_responses",
         }

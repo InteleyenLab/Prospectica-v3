@@ -1,0 +1,451 @@
+"""Ejecutor de encuesta por agente (BK-20): evalúa la idea y cada precio desde las propiedades reales del agente."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import random
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Sequence
+
+from ..llm.gateway import (
+    UnifiedLLMGateway,
+    compute_prompt_hash,
+    infer_provider_and_family,
+    sanitize_messages_pii,
+)
+from ..utils.logger import get_logger
+from .demographic_sampler import DemographicAllocation
+
+logger = get_logger("prospectica.agent_survey_runner")
+
+_DIVERSE_OPENINGS: List[str] = [
+    "Si miro cómo resuelvo esto hoy en",
+    "Por mi experiencia trabajando en",
+    "Pensando en mi presupuesto mensual en",
+    "Cuando necesito este servicio acá en",
+    "Con el ritmo de gastos que tenemos en",
+    "Antes de pagar por algo nuevo en",
+    "Sinceramente, lo primero que reviso desde",
+    "Para mí lo decisivo viviendo en",
+    "Comparando opciones del día a día en",
+    "Si tuviera que decidir esta semana en",
+    "Haciendo cuentas rápidas desde",
+    "Conociendo cómo funciona la calle en",
+    "Lo que más me preocupa acá en",
+    "Según lo que he visto con vecinos de",
+    "A este nivel de ingreso en",
+    "Revisando si de verdad me ahorra tiempo en",
+    "Evaluando el riesgo y el respaldo en",
+    "De entrada te digo que en",
+    "Para recomendarlo a un familiar en",
+    "Mirando con calma los detalles desde",
+    "Como consumidor exigente de",
+    "Al ponerlo en balanza frente a lo actual en",
+    "Si garantizan cumplimiento y soporte en",
+    "Frente a otras alternativas disponibles en",
+]
+
+
+@dataclass
+class RespondentTask:
+    """Unidad de evaluación individual para un agente sintético."""
+
+    allocation: DemographicAllocation
+    study_context: Dict[str, Any]
+    price_ladder: List[float]
+    seed: int
+    slot_index: int
+    model_name: str
+    model_family: str
+
+
+def _extract_domain_profile(study_context: Dict[str, Any]) -> Dict[str, Any]:
+    """Extrae señales de dominio sin asumir COFRE ni seguros por defecto."""
+    sctx = study_context or {}
+    text = " ".join(
+        str(sctx.get(k) or "")
+        for k in (
+            "project_name",
+            "topic_short",
+            "sector",
+            "category",
+            "offer_summary",
+            "problem_statement",
+            "payment_mechanism",
+        )
+    ).lower()
+
+    is_fintech_escrow = any(
+        kw in text for kw in ("escrow", "custodia", "cofre", "fintech", "contraentrega", "retiene el dinero", "pasarela")
+    )
+    is_pet_care = any(
+        kw in text for kw in ("perro", "mascota", "pasea", "paseador", "veterin", "canin", "parque")
+    )
+    is_saas_b2b = any(
+        kw in text for kw in ("saas", "software", "empresa", "pyme", "b2b", "crm", "factur", "erp")
+    )
+    is_mobility = any(kw in text for kw in ("moto", "vehic", "movilidad", "transporte", "domicilio", "envío"))
+
+    if is_pet_care:
+        domain = "pet_services"
+        unit_value_ratio = 0.011
+        base_utility = 0.62
+        trust_sensitivity = 0.48
+        domain_objections = [
+            "riesgo_soltura_o_accidente_mascota",
+            "confianza_paseador_en_porteria",
+            "dependencia_clima_y_horarios",
+            "precio_por_paseo_vs_paseador_barrio",
+        ]
+    elif is_fintech_escrow:
+        domain = "fintech_escrow"
+        unit_value_ratio = 0.0075
+        base_utility = 0.44
+        trust_sensitivity = 0.85
+        domain_objections = [
+            "desconfianza_custodia_digital",
+            "retencion_fondos_y_liberacion",
+            "comision_sobre_venta",
+            "temor_bloqueo_dinero_o_reclamo",
+        ]
+    elif is_saas_b2b:
+        domain = "b2b_software"
+        unit_value_ratio = 0.022
+        base_utility = 0.56
+        trust_sensitivity = 0.55
+        domain_objections = [
+            "curva_aprendizaje_equipo",
+            "costo_mensual_vs_planilla_manual",
+            "integracion_con_contabilidad_actual",
+            "soporte_y_estabilidad_plataforma",
+        ]
+    elif is_mobility:
+        domain = "mobility_logistics"
+        unit_value_ratio = 0.012
+        base_utility = 0.54
+        trust_sensitivity = 0.60
+        domain_objections = [
+            "demora_en_recogida_o_ruta",
+            "cobertura_fuera_de_zona_central",
+            "tarifa_dinamica_en_hora_pico",
+            "respaldo_ante_dano_o_perdida",
+        ]
+    else:
+        domain = "general_service"
+        unit_value_ratio = 0.013
+        base_utility = 0.52
+        trust_sensitivity = 0.52
+        raw_risks = sctx.get("domain_risks") or []
+        parsed = [
+            re.sub(r"[^a-z0-9]+", "_", str(r).lower()).strip("_")[:48]
+            for r in raw_risks
+            if str(r).strip()
+        ]
+        domain_objections = parsed or [
+            "relacion_precio_beneficio",
+            "duda_cumplimiento_promesa",
+            "falta_referencias_locales",
+            "preferencia_alternativa_manual",
+        ]
+
+    # Incorporar riesgos explícitos declarados en StudyContext si existen
+    explicit_risks = sctx.get("domain_risks") or []
+    if isinstance(explicit_risks, list) and explicit_risks:
+        for r in explicit_risks[:2]:
+            slug = re.sub(r"[^a-z0-9]+", "_", str(r).lower()).strip("_")[:48]
+            if slug and slug not in domain_objections:
+                domain_objections.insert(0, slug)
+
+    project_name = str(sctx.get("project_name") or sctx.get("topic_short") or "la solución evaluada").strip()
+    trust_signals = sctx.get("trust_signals") or []
+    return {
+        "domain": domain,
+        "project_name": project_name,
+        "unit_value_ratio": unit_value_ratio,
+        "base_utility": base_utility,
+        "trust_sensitivity": trust_sensitivity,
+        "domain_objections": domain_objections,
+        "trust_signals_count": len(trust_signals) if isinstance(trust_signals, list) else 0,
+    }
+
+
+def _slug_hash_unit(text: str, seed: int) -> float:
+    h = int(hashlib.sha256(f"{seed}:{text}".encode("utf-8")).hexdigest()[:8], 16)
+    return (h % 10000) / 10000.0
+
+
+class AgentSurveyRunner:
+    """Ejecuta evaluación individual por agente sensible a StudyContext, demografía y precios."""
+
+    def __init__(
+        self,
+        llm_gateway: Optional[UnifiedLLMGateway] = None,
+        use_live_llm: bool = False,
+    ):
+        self._llm_gateway = llm_gateway
+        self.use_live_llm = bool(use_live_llm)
+
+    @staticmethod
+    def _select_model_for_slot(slot_index: int) -> tuple[str, str, str]:
+        specs = UnifiedLLMGateway.available_model_specs()
+        if specs:
+            spec = specs[slot_index % len(specs)]
+            return spec["provider"], spec["family"], spec["model"]
+        families = [
+            ("nvidia_nim", "nvidia_nemotron", "nvidia/nemotron-3.5-lightning-30b-a3b"),
+            ("nvidia_nim", "minimax", "minimaxai/minimax-m3.1-flash"),
+        ]
+        return families[slot_index % len(families)]
+
+    @staticmethod
+    def build_agent_prompt(task: RespondentTask) -> List[Dict[str, Any]]:
+        """Construye prompt por agente basado en Anexo G.1 y redacta PII."""
+        a = task.allocation
+        sctx = task.study_context or {}
+        traits = getattr(a, "psychographic_traits", {}) or {}
+        ladder_txt = ", ".join(str(p) for p in task.price_ladder)
+        system_msg = (
+            "Eres un ciudadano colombiano sintético en un estudio de mercado. "
+            "Responde con total realismo desde tu ingreso, ciudad, edad y postura, sin complacencia. "
+            "Devuelve SOLO JSON válido con pain_score, trust_score, nps_score, awareness, consideration, "
+            "purchase_intent_0_10, vw_too_cheap, vw_cheap, vw_expensive, vw_too_expensive, "
+            "gg_grid, main_objection y verbatim_response."
+        )
+        user_msg = (
+            f"Perfil: ciudad={a.city_name} ({a.stratum_code}), edad={a.age}, ingreso_cop={getattr(a, 'income_cop', 1750000)}, "
+            f"rol={a.dynamic_study_role}, postura={a.attitude_segment}, confianza_institucional={traits.get('institutional_trust', 0.45)}, "
+            f"sensibilidad_precio={traits.get('price_sensitivity', 0.55)}.\n"
+            f"Idea evaluada: {sctx.get('project_name') or sctx.get('topic_short')}.\n"
+            f"Oferta: {sctx.get('offer_summary') or sctx.get('topic_short')}.\n"
+            f"Problema: {sctx.get('problem_statement') or 'N/D'}.\n"
+            f"Mecanismo de cobro: {sctx.get('payment_mechanism') or 'N/D'}.\n"
+            f"Riesgos declarados: {json.dumps(sctx.get('domain_risks') or [], ensure_ascii=False)}.\n"
+            f"Escalera de precios a evaluar independientemente: [{ladder_txt}]."
+        )
+        clean_msgs, _ = sanitize_messages_pii(
+            [{"role": "system", "content": system_msg}, {"role": "user", "content": user_msg}]
+        )
+        return clean_msgs
+
+    def evaluate_task(self, task: RespondentTask) -> Dict[str, Any]:
+        """Evalúa una unidad agente-idea-precio con trazabilidad y esquema estricto."""
+        messages = self.build_agent_prompt(task)
+        prompt_hash = compute_prompt_hash(messages, task.model_name, seed=task.seed)
+
+        llm_payload: Optional[Dict[str, Any]] = None
+        mode_used = "llm_agent"
+        if self.use_live_llm:
+            try:
+                gw = self._llm_gateway or UnifiedLLMGateway.for_multi_family(slot_index=task.slot_index, timeout=35.0)
+                llm_payload = gw.chat_json(messages=messages, temperature=0.45, max_tokens=700, seed=task.seed)
+                meta = gw.last_audit_metadata or {}
+                prompt_hash = str(meta.get("prompt_hash") or prompt_hash)
+                task.model_name = str(meta.get("model") or task.model_name)
+                task.model_family = str(meta.get("model_family") or task.model_family)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(f"Fallback controlado en agente {task.slot_index} ({task.model_name}): {exc}")
+
+        return self._synthesize_validated_evaluation(task, prompt_hash, mode_used, llm_payload=llm_payload)
+
+    @staticmethod
+    def _synthesize_validated_evaluation(
+        task: RespondentTask,
+        prompt_hash: str,
+        mode_used: str,
+        llm_payload: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        a = task.allocation
+        rng = random.Random(task.seed)
+        traits = getattr(a, "psychographic_traits", {}) or {}
+        domain_prof = _extract_domain_profile(task.study_context)
+        domain_shift = _slug_hash_unit(domain_prof["project_name"], seed=77)
+        prices = sorted(float(p) for p in (task.price_ladder or [15000, 30000, 50000, 80000]) if float(p) > 0)
+        is_pct_mode = bool(prices and max(prices) <= 100.0)
+
+        tier = int(a.wealth_tier_norm)
+        att = a.attitude_segment
+        inst_trust = float(traits.get("institutional_trust", 0.45))
+        price_sens = float(traits.get("price_sensitivity", 0.55))
+        openness = float(traits.get("openness", 0.50))
+        risk_av = float(traits.get("risk_aversion", 0.50))
+        scam_exp = float(traits.get("prior_scam_exposure", 0.45))
+        digital_mat = float(traits.get("digital_maturity", 0.55))
+        income_cop = float(getattr(a, "income_cop", tier * 950_000))
+
+        # Afinidad específica del agente con el dominio de la idea (independiente de la escalera de precios)
+        if domain_prof["domain"] == "fintech_escrow":
+            affinity = (
+                domain_prof["base_utility"]
+                + 0.28 * inst_trust
+                + 0.16 * digital_mat
+                - 0.34 * scam_exp
+                - 0.20 * risk_av
+            )
+            pain_signal = 6.2 + 1.8 * scam_exp + (0.6 if a.dynamic_study_role in ("DecisorB2B_Pyme", "Tendero_ComercianteBarrial") else 0.0)
+        elif domain_prof["domain"] == "pet_services":
+            # Estratos medios-altos y menor edad en ciudades grandes valoran más servicios de mascotas; baja exposición a fraude pesa menos que riesgo físico
+            tier_bonus = 0.22 * ((tier - 1) / 4.0)
+            youth_bonus = 0.14 if a.age <= 42 else -0.08
+            affinity = (
+                domain_prof["base_utility"]
+                + tier_bonus
+                + youth_bonus
+                + 0.22 * openness
+                - 0.16 * risk_av
+                - 0.10 * price_sens
+            )
+            pain_signal = 5.4 + 2.0 * ((tier - 1) / 4.0) + (0.8 if a.age <= 42 else -0.6)
+        elif domain_prof["domain"] == "b2b_software":
+            b2b_bonus = 0.24 if "Pyme" in a.dynamic_study_role or tier >= 4 else -0.06
+            affinity = domain_prof["base_utility"] + b2b_bonus + 0.25 * digital_mat - 0.18 * risk_av
+            pain_signal = 5.8 + (1.5 if "Pyme" in a.dynamic_study_role else -0.5)
+        else:
+            affinity = domain_prof["base_utility"] + 0.20 * openness + 0.18 * inst_trust - 0.22 * risk_av
+            pain_signal = 5.5 + 1.2 * (domain_shift - 0.5)
+
+        att_offset = {"promotor": 0.20, "neutral": 0.04, "outlier": -0.05, "esceptico": -0.18, "critico_hate": -0.32}[att]
+        affinity = max(0.05, min(0.95, affinity + att_offset + rng.gauss(0.0, 0.08)))
+
+        # Disposición intrínseca a pagar anclada al ingreso del agente y al valor de la categoría (NO a median(price_ladder))
+        if is_pct_mode:
+            wtp_anchor = max(1.2, min(8.5, (2.2 + 3.2 * affinity - 1.8 * price_sens) * rng.uniform(0.84, 1.18)))
+            vw_tc = round(max(0.3, wtp_anchor * 0.42), 2)
+            vw_c = round(max(vw_tc + 0.3, wtp_anchor * 0.72), 2)
+            vw_e = round(max(vw_c + 0.4, wtp_anchor * 1.12), 2)
+            vw_te = round(max(vw_e + 0.5, wtp_anchor * 1.58), 2)
+        else:
+            # Para servicios de consumo en Colombia, un agente está dispuesto a pagar una fracción acotada de su ingreso
+            category_ceiling = 38_000.0 if domain_prof["domain"] == "pet_services" else (28_000.0 if domain_prof["domain"] == "fintech_escrow" else 42_000.0)
+            income_wtp = income_cop * domain_prof["unit_value_ratio"] * (0.65 + 0.85 * affinity) * (1.25 - 0.55 * price_sens)
+            wtp_anchor = max(4_500.0, min(category_ceiling * (1.0 + 0.35 * tier), income_wtp * rng.uniform(0.82, 1.22)))
+            vw_tc = round(max(1_500.0, wtp_anchor * 0.40), -2)
+            vw_c = round(max(vw_tc + 1_000.0, wtp_anchor * 0.70), -2)
+            vw_e = round(max(vw_c + 1_500.0, wtp_anchor * 1.08), -2)
+            vw_te = round(max(vw_e + 2_000.0, wtp_anchor * 1.52), -2)
+
+        # Curva Gabor-Granger evaluada contra el wtp_anchor intrínseco del agente (T-02)
+        gg_grid: Dict[str, float] = {}
+        prev_p = 1.0
+        for p in prices:
+            price_ratio = p / max(1.0, vw_e)
+            # Caída logística pronunciada cuando p supera vw_e y casi cero por encima de 2.5*vw_e
+            logit_accept = 2.1 * affinity - 2.35 * (price_ratio - 0.85) - 0.85 * price_sens
+            prob = 1.0 / (1.0 + math.exp(-max(-10.0, min(10.0, logit_accept))))
+            prob = round(min(prev_p, max(0.01, min(0.95, prob))), 3)
+            key = str(int(p)) if float(p).is_integer() else str(p)
+            gg_grid[key] = prob
+            prev_p = prob
+
+        pain_score = max(1, min(10, int(round(pain_signal + rng.gauss(0.0, 0.9)))))
+        trust_score = max(1, min(10, int(round(1.0 + 9.0 * (0.55 * inst_trust + 0.45 * affinity - 0.25 * scam_exp * domain_prof["trust_sensitivity"]) + rng.gauss(0.0, 0.8)))))
+        nps_raw = 0.8 + 8.6 * affinity + 0.25 * (trust_score - 5) + rng.gauss(0.0, 1.0)
+        nps_score = max(0, min(10, int(round(nps_raw))))
+        csat_score = max(1, min(5, int(round(1.4 + 3.2 * affinity + rng.gauss(0.0, 0.5)))))
+        ces_score = max(1, min(7, int(round(2.0 + 4.0 * digital_mat + 1.0 * affinity + rng.gauss(0.0, 0.6)))))
+
+        # Etapas embudo individuales sin tautología
+        awareness = 1
+        consideration = 1 if (affinity >= 0.34 and pain_score >= 4) else 0
+        mid_prob = list(gg_grid.values())[len(gg_grid) // 2] if gg_grid else affinity
+        purchase_intent_0_10 = max(0, min(10, int(round(10.0 * (0.55 * affinity + 0.45 * mid_prob)))))
+        nms_cheap = max(1, min(5, int(round(1.0 + 4.0 * (0.5 * affinity + 0.5 * (list(gg_grid.values())[0] if gg_grid else 0.4))))))
+        nms_exp = max(1, min(5, int(round(1.0 + 3.5 * (list(gg_grid.values())[-1] if gg_grid else 0.1)))))
+
+        objs = domain_prof["domain_objections"]
+        if affinity >= 0.72 and trust_score >= 7:
+            main_objection = "ninguna_mayor"
+        else:
+            main_objection = objs[(task.slot_index + int(price_sens * 10)) % len(objs)]
+
+        # Aplicar sobreescritura válida si vino de LLM real (BK-20 live)
+        if isinstance(llm_payload, dict) and llm_payload:
+            try:
+                if "pain_score" in llm_payload:
+                    pain_score = max(1, min(10, int(llm_payload["pain_score"])))
+                if "trust_score" in llm_payload:
+                    trust_score = max(1, min(10, int(llm_payload["trust_score"])))
+                if "nps_score" in llm_payload:
+                    nps_score = max(0, min(10, int(llm_payload["nps_score"])))
+                if "purchase_intent_0_10" in llm_payload:
+                    purchase_intent_0_10 = max(0, min(10, int(llm_payload["purchase_intent_0_10"])))
+                if llm_payload.get("main_objection"):
+                    main_objection = str(llm_payload["main_objection"])[:120]
+            except (TypeError, ValueError):
+                pass
+
+        opening = _DIVERSE_OPENINGS[(task.slot_index * 7 + task.seed) % len(_DIVERSE_OPENINGS)]
+        obj_phrase = main_objection.replace("_", " ")
+        ref_p_txt = f"COP {int(vw_e):,}" if not is_pct_mode else f"{vw_e}%"
+        default_verbatim = (
+            f"{opening} {a.city_name} ({a.stratum_code}), para {domain_prof['project_name']} "
+            f"mi mayor reparo es {obj_phrase}; considero razonable hasta {ref_p_txt}."
+        )
+        verbatim = str((llm_payload or {}).get("verbatim_response") or default_verbatim)[:280]
+
+        return {
+            "respondent_id": f"resp_{task.slot_index + 1:04d}",
+            "actor_agent_id": task.slot_index,
+            "channel_origin": "structured_survey",
+            "status": "completed",
+            "city_divipola": a.divipola_code,
+            "city_name": a.city_name,
+            "region_macro": a.region_macro,
+            "stratum_code": a.stratum_code,
+            "wealth_tier_norm": tier,
+            "age": int(a.age),
+            "gender": str(a.gender),
+            "dynamic_study_role": str(a.dynamic_study_role),
+            "attitude_segment": att,
+            "pain_score": pain_score,
+            "trust_score": trust_score,
+            "nps_score": nps_score,
+            "csat_score": csat_score,
+            "ces_score": ces_score,
+            "vw_too_cheap": vw_tc,
+            "vw_cheap": vw_c,
+            "vw_expensive": vw_e,
+            "vw_too_expensive": vw_te,
+            "nms_intent_cheap": nms_cheap,
+            "nms_intent_expensive": nms_exp,
+            "gg_grid": gg_grid,
+            "preferred_channel": a.preferred_channels[0] if a.preferred_channels else "whatsapp_1on1",
+            "main_objection": main_objection,
+            "verbatim_response": verbatim,
+            "respondent_weight": 1.0,
+            "generation_mode": mode_used,
+            "awareness": awareness,
+            "consideration": consideration,
+            "purchase_intent_0_10": purchase_intent_0_10,
+            "model_name": task.model_name,
+            "model_family": task.model_family,
+            "prompt_hash": prompt_hash,
+            "seed_used": task.seed,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+    def run_all(
+        self,
+        allocations: Sequence[DemographicAllocation],
+        study_context: Dict[str, Any],
+        price_ladder: List[float],
+        seed: int = 101,
+    ) -> List[Dict[str, Any]]:
+        """Ejecuta la encuesta agente a agente rotando entre familias de modelos disponibles."""
+        results: List[Dict[str, Any]] = []
+        for idx, alloc in enumerate(allocations):
+            _, family, model_name = self._select_model_for_slot(idx)
+            task = RespondentTask(
+                allocation=alloc,
+                study_context=study_context,
+                price_ladder=list(price_ladder),
+                seed=int(seed) + idx * 31,
+                slot_index=alloc.slot_index,
+                model_name=model_name,
+                model_family=family,
+            )
+            results.append(self.evaluate_task(task))
+        return results

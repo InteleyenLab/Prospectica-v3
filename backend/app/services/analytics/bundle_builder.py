@@ -39,6 +39,7 @@ class AnalyticsBundleBuilder:
         project_dir: Optional[Path] = None,
         country_code: str = "co",
         write_file: bool = True,
+        study_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         sim_dir = Path(sim_dir)
         data = DataLoader().load(simulation_id=simulation_id, sim_dir=sim_dir, project_dir=project_dir)
@@ -50,7 +51,8 @@ class AnalyticsBundleBuilder:
 
         from ..study_context_builder import load_study_context
         from ..secondary_research import SecondaryResearchEngine
-        study_ctx = load_study_context("", project_dir=project_dir) if project_dir else None
+        loaded_ctx = load_study_context("", project_dir=project_dir) if project_dir else None
+        study_ctx = study_context or loaded_ctx
         secondary_out = SecondaryResearchEngine().run(
             study_context=study_ctx or {"project_name": simulation_id, "sector": "general", "geographic_scope": "Colombia"},
             quant_indicators=data.quant_indicators,

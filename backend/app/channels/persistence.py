@@ -143,6 +143,14 @@ class ChannelSQLiteStore:
         main_objection TEXT,
         verbatim_response TEXT,
         respondent_weight REAL DEFAULT 1.0,
+        generation_mode TEXT DEFAULT 'heuristic',
+        awareness INTEGER DEFAULT 1,
+        consideration INTEGER DEFAULT 1,
+        purchase_intent_0_10 INTEGER DEFAULT 5,
+        model_name TEXT,
+        model_family TEXT,
+        prompt_hash TEXT,
+        seed_used INTEGER,
         created_at TEXT NOT NULL
     );
 
@@ -301,6 +309,21 @@ class ChannelSQLiteStore:
         if not rows:
             return 0
         with closing(self._connect()) as conn, conn:
+            existing_cols = {
+                row[1] for row in conn.execute("PRAGMA table_info(survey_responses)").fetchall()
+            }
+            for col_def in (
+                ("generation_mode", "TEXT DEFAULT 'heuristic'"),
+                ("awareness", "INTEGER DEFAULT 1"),
+                ("consideration", "INTEGER DEFAULT 1"),
+                ("purchase_intent_0_10", "INTEGER DEFAULT 5"),
+                ("model_name", "TEXT"),
+                ("model_family", "TEXT"),
+                ("prompt_hash", "TEXT"),
+                ("seed_used", "INTEGER"),
+            ):
+                if col_def[0] not in existing_cols:
+                    conn.execute(f"ALTER TABLE survey_responses ADD COLUMN {col_def[0]} {col_def[1]}")
             conn.executemany(
                 """
                 INSERT INTO survey_responses (
@@ -310,8 +333,10 @@ class ChannelSQLiteStore:
                     trust_score, nps_score, csat_score, ces_score, vw_too_cheap,
                     vw_cheap, vw_expensive, vw_too_expensive, nms_intent_cheap,
                     nms_intent_expensive, gg_grid_json, preferred_channel,
-                    main_objection, verbatim_response, respondent_weight, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    main_objection, verbatim_response, respondent_weight,
+                    generation_mode, awareness, consideration, purchase_intent_0_10,
+                    model_name, model_family, prompt_hash, seed_used, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     (
@@ -347,6 +372,14 @@ class ChannelSQLiteStore:
                         r.get("main_objection"),
                         r.get("verbatim_response"),
                         r.get("respondent_weight", 1.0),
+                        r.get("generation_mode", "heuristic"),
+                        r.get("awareness", 1),
+                        r.get("consideration", 1),
+                        r.get("purchase_intent_0_10", 5),
+                        r.get("model_name"),
+                        r.get("model_family"),
+                        r.get("prompt_hash"),
+                        r.get("seed_used"),
                         r["created_at"],
                     )
                     for r in rows
