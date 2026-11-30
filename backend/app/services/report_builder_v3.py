@@ -567,7 +567,7 @@ class ReportBuilderV3:
                 "| ID | Indicador / Afirmación | Valor | Institución / Fuente | Período | Etiqueta |\n|---|---|---|---|---|---|\n"
                 f"{rows}\n\n"
                 "### Trazabilidad de Verificación Documental\n"
-                "Para promover cualquier entrada de `[SUPUESTO]` a `[VERIFICADO]`, la arquitectura exige descargar o adjuntar la captura oficial "
+                "Para promover cualquier entrada desde el estado de supuesto hasta evidencia primaria verificada, la arquitectura exige descargar o adjuntar la captura oficial "
                 "correspondiente en la carpeta `evidence/` del proyecto y calcular el hash SHA-256 sobre los bytes capturados (reglas V-32, V-33 y V-35)."
             )
 
