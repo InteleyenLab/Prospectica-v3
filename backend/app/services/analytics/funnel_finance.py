@@ -42,16 +42,21 @@ class FunnelFinanceEngine:
         var_cost_prob: float,
         upsell_var_cost: float,
         fixed_opex_prob: float,
+        monthly_churn: float = 0.0,
     ) -> tuple[float, int, float, Optional[int], List[Dict[str, Any]]]:
         sc_cum = 0.0
         sc_cases_24m = 0
         sc_rev_24m = 0.0
         sc_be_month: Optional[int] = None
         sc_monthly_details: List[Dict[str, Any]] = []
+        retained_customers = 0.0
 
         for m in range(1, 25):
             leads = int(round(base_leads_m1 * ((1.0 + growth_monthly) ** (m - 1))))
-            cases_a = int(round(leads * eff_conv))
+            new_cases = leads * eff_conv
+            retained_customers = retained_customers * max(0.0, 1.0 - monthly_churn) + new_cases * 0.25
+            cases_a_float = new_cases + max(0.0, retained_customers - new_cases * 0.25) * 0.15
+            cases_a = int(round(cases_a_float))
             cases_b = int(round(cases_a * attach_rate))
             rev = cases_a * ticket_prob + cases_b * upsell_price
             mkt_spend = leads * eff_cpl
@@ -76,10 +81,20 @@ class FunnelFinanceEngine:
             )
         return sc_cum, sc_cases_24m, sc_rev_24m, sc_be_month, sc_monthly_details
 
+    @staticmethod
+    def _triangular_ppf(u: np.ndarray, a: float, c: float, b: float) -> np.ndarray:
+        """Transforma cuantiles uniformes U(0,1) a distribución triangular(a, c, b)."""
+        if b <= a:
+            return np.full_like(u, float(c), dtype=float)
+        fc = (c - a) / (b - a)
+        left = a + np.sqrt(np.clip(u * (b - a) * (c - a), 0.0, None))
+        right = b - np.sqrt(np.clip((1.0 - u) * (b - a) * (b - c), 0.0, None))
+        return np.where(u < fc, left, right)
+
     SCENARIOS = [
-        {"name": "conservador", "probability_pct": 30.0, "cpl_mult": 1.35, "conv_mult": 0.65, "growth_monthly": 0.06},
-        {"name": "base", "probability_pct": 50.0, "cpl_mult": 1.00, "conv_mult": 1.00, "growth_monthly": 0.11},
-        {"name": "optimista", "probability_pct": 20.0, "cpl_mult": 0.80, "conv_mult": 1.30, "growth_monthly": 0.16},
+        {"name": "conservador", "probability_pct": 25.0, "percentile": 10},
+        {"name": "base", "probability_pct": 50.0, "percentile": 50},
+        {"name": "optimista", "probability_pct": 25.0, "percentile": 90},
     ]
 
     def analyze(
@@ -91,10 +106,21 @@ class FunnelFinanceEngine:
         unit_label: str = "transacciones/mes",
         unit_var_cost_cop: Optional[float] = None,
         upsell_offer: Optional[Dict[str, Any]] = None,
+        monte_carlo_seed: int = 42,
+        study_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         pack = get_country_pack(country_code or "co")
         currency = pack.currency
+        bm_tpl = ((study_context or {}).get("business_model_template") or {}) if isinstance(study_context, dict) else {}
         ticket_a_prob = float(optimal_price_a) if optimal_price_a and optimal_price_a > 0 else 50_000.0
+        if bm_tpl.get("fixed_monthly_opex_cop"):
+            fixed_monthly_opex_cop = float(bm_tpl["fixed_monthly_opex_cop"])
+        base_churn = float(bm_tpl.get("monthly_churn", 0.08) or 0.08)
+        base_var_cost_pct = float(bm_tpl.get("unit_var_cost_pct", 0.35) or 0.35)
+        if bm_tpl.get("attach_rate") is not None:
+            upsell_attach_override = float(bm_tpl["attach_rate"])
+        else:
+            upsell_attach_override = None
 
         # Escalar CPL según escala de ticket del proyecto (micro-comercio vs B2C vs B2B)
         if ticket_a_prob < 20_000:
@@ -122,7 +148,11 @@ class FunnelFinanceEngine:
             max=round(ticket_a_prob * 1.40, 2),
             unit=currency,
         )
-        vc_prob = float(unit_var_cost_cop) if unit_var_cost_cop and unit_var_cost_cop > 0 else round(ticket_a_prob * 0.35, 2)
+        vc_prob = (
+            float(unit_var_cost_cop)
+            if unit_var_cost_cop and unit_var_cost_cop > 0
+            else round(ticket_a_prob * base_var_cost_pct, 2)
+        )
         var_cost_a = RangeEstimate(
             min=round(vc_prob * 0.65, 2),
             probable=round(vc_prob, 2),
@@ -131,9 +161,9 @@ class FunnelFinanceEngine:
         )
 
         upsell_price = float((upsell_offer or {}).get("price_cop") or round(ticket_a_prob * 2.5, 2))
-        upsell_var_cost = round(upsell_price * 0.35, 2)
+        upsell_var_cost = round(upsell_price * base_var_cost_pct, 2)
         upsell_margin = max(0.0, upsell_price - upsell_var_cost)
-        attach_rate = 0.18 if upsell_offer else 0.12
+        attach_rate = upsell_attach_override if upsell_attach_override is not None else (0.18 if upsell_offer else 0.12)
 
         blended_margin_prob = max(
             100.0,
@@ -161,30 +191,125 @@ class FunnelFinanceEngine:
         break_even_cases = RangeEstimate(min=be_cases_min, probable=be_cases_prob, max=be_cases_max, unit=clean_unit)
 
         base_leads_m1 = 220 if ticket_a_prob < 20_000 else (80 if ticket_a_prob > 250_000 else 180)
-        monthly_rows: List[Dict[str, Any]] = []
+
+        # Simulación Monte Carlo multivariable correlacionada (5,000 corridas, semilla configurable, BK-17)
+        mc_runs = 5000
+        seed_val = int(monte_carlo_seed)
+        rng = np.random.default_rng(seed_val)
+
+        # Cópula gaussiana para 8 variables con correlaciones declaradas
+        corr_matrix = np.eye(8, dtype=float)
+        # idx: 0=cpl, 1=conv, 2=ticket, 3=var_cost_pct, 4=opex, 5=attach, 6=churn, 7=growth
+        corr_matrix[0, 1] = corr_matrix[1, 0] = -0.35  # mayor CPL -> menor conversión
+        corr_matrix[2, 1] = corr_matrix[1, 2] = -0.30  # mayor ticket -> menor conversión
+        corr_matrix[7, 6] = corr_matrix[6, 7] = -0.25  # mayor crecimiento orgánico -> menor churn
+        chol = np.linalg.cholesky(corr_matrix)
+        z_indep = rng.standard_normal((mc_runs, 8))
+        z_corr = z_indep @ chol.T
+        u_corr = 1.0 / (1.0 + np.exp(-1.702 * z_corr))
+
+        cpl_samples = self._triangular_ppf(u_corr[:, 0], cpl.min, cpl.probable, cpl.max)
+        conv_samples = self._triangular_ppf(u_corr[:, 1], conv.min, conv.probable, conv.max)
+        ticket_samples = self._triangular_ppf(u_corr[:, 2], ticket_a.min, ticket_a.probable, ticket_a.max)
+        var_pct_samples = self._triangular_ppf(
+            u_corr[:, 3],
+            max(0.08, base_var_cost_pct * 0.65),
+            base_var_cost_pct,
+            min(0.85, base_var_cost_pct * 1.45),
+        )
+        opex_samples = self._triangular_ppf(u_corr[:, 4], fixed_opex.min, fixed_opex.probable, fixed_opex.max)
+        attach_samples = self._triangular_ppf(
+            u_corr[:, 5],
+            max(0.02, attach_rate * 0.50),
+            attach_rate,
+            min(0.65, attach_rate * 1.55),
+        )
+        churn_samples = self._triangular_ppf(
+            u_corr[:, 6],
+            max(0.01, base_churn * 0.50),
+            base_churn,
+            min(0.45, base_churn * 1.75),
+        )
+        growth_samples = self._triangular_ppf(u_corr[:, 7], 0.05, 0.11, 0.17)
+
+        cum_cash_paths = np.zeros((mc_runs, 24), dtype=float)
+        rev_24m_samples = np.zeros(mc_runs, dtype=float)
+        cases_24m_samples = np.zeros(mc_runs, dtype=float)
+        be_month_samples = np.full(mc_runs, 99, dtype=int)
+
+        running_cash = np.zeros(mc_runs, dtype=float)
+        retained_vec = np.zeros(mc_runs, dtype=float)
+        var_cost_vec = ticket_samples * var_pct_samples
+        for m in range(1, 25):
+            leads_m = np.rint(base_leads_m1 * ((1.0 + growth_samples) ** (m - 1)))
+            new_cases_m = leads_m * conv_samples
+            retained_vec = retained_vec * np.maximum(0.0, 1.0 - churn_samples) + new_cases_m * 0.25
+            cases_a_m = np.rint(new_cases_m + np.maximum(0.0, retained_vec - new_cases_m * 0.25) * 0.15)
+            cases_b_m = np.rint(cases_a_m * attach_samples)
+            rev_m = cases_a_m * ticket_samples + cases_b_m * upsell_price
+            mkt_m = leads_m * cpl_samples
+            var_m = cases_a_m * var_cost_vec + cases_b_m * upsell_var_cost
+            ebitda_m = rev_m - mkt_m - var_m - opex_samples
+            running_cash = running_cash + ebitda_m
+            cum_cash_paths[:, m - 1] = running_cash
+            rev_24m_samples += rev_m
+            cases_24m_samples += cases_a_m
+            be_mask = (be_month_samples == 99) & (ebitda_m >= 0)
+            be_month_samples[be_mask] = m
+
+        ending_cash_arr = cum_cash_paths[:, -1]
+        p10_target = float(np.percentile(ending_cash_arr, 10))
+        p50_target = float(np.percentile(ending_cash_arr, 50))
+        p90_target = float(np.percentile(ending_cash_arr, 90))
+
+        # Derivar escenarios conservador / base / optimista directamente de P10 / P50 / P90 reales
+        scenario_summaries: List[Dict[str, Any]] = []
         base_monthly_details: List[Dict[str, Any]] = []
+        monthly_rows: List[Dict[str, Any]] = []
         quarterly_rows: List[Dict[str, Any]] = []
         cum_cash = 0.0
         break_even_month: Optional[int] = None
+        base_params: Dict[str, float] = {
+            "growth": 0.11,
+            "conv": conv.probable,
+            "attach": attach_rate,
+            "ticket": ticket_a.probable,
+            "cpl": cpl.probable,
+            "var_cost": var_cost_a.probable,
+            "opex": fixed_opex.probable,
+            "churn": base_churn,
+        }
 
-        scenario_summaries: List[Dict[str, Any]] = []
         for sc in self.SCENARIOS:
+            target_val = {"conservador": p10_target, "base": p50_target, "optimista": p90_target}[sc["name"]]
+            idx_rep = int(np.argmin(np.abs(ending_cash_arr - target_val)))
+            sc_growth = float(growth_samples[idx_rep])
+            sc_conv = float(conv_samples[idx_rep])
+            sc_attach = float(attach_samples[idx_rep])
+            sc_ticket = float(ticket_samples[idx_rep])
+            sc_cpl = float(cpl_samples[idx_rep])
+            sc_var_cost = float(var_cost_vec[idx_rep])
+            sc_opex = float(opex_samples[idx_rep])
+            sc_churn = float(churn_samples[idx_rep])
+
             sc_cum, sc_cases_24m, sc_rev_24m, sc_be_month, sc_monthly_details = self._simulate_24m(
                 base_leads_m1=base_leads_m1,
-                growth_monthly=sc["growth_monthly"],
-                eff_conv=conv.probable * sc["conv_mult"],
-                attach_rate=attach_rate,
-                ticket_prob=ticket_a.probable,
+                growth_monthly=sc_growth,
+                eff_conv=sc_conv,
+                attach_rate=sc_attach,
+                ticket_prob=sc_ticket,
                 upsell_price=upsell_price,
-                eff_cpl=cpl.probable * sc["cpl_mult"],
-                var_cost_prob=var_cost_a.probable,
+                eff_cpl=sc_cpl,
+                var_cost_prob=sc_var_cost,
                 upsell_var_cost=upsell_var_cost,
-                fixed_opex_prob=fixed_opex.probable,
+                fixed_opex_prob=sc_opex,
+                monthly_churn=sc_churn,
             )
 
             scenario_summaries.append(
                 {
                     "scenario": sc["name"],
+                    "percentile": sc["percentile"],
                     "probability_pct": sc["probability_pct"],
                     "total_cases_a_24m": sc_cases_24m,
                     "total_revenue_24m": round(sc_rev_24m, 2),
@@ -198,6 +323,16 @@ class FunnelFinanceEngine:
                 monthly_rows = base_monthly_details[:12]
                 cum_cash = sc_cum
                 break_even_month = sc_be_month
+                base_params = {
+                    "growth": sc_growth,
+                    "conv": sc_conv,
+                    "attach": sc_attach,
+                    "ticket": sc_ticket,
+                    "cpl": sc_cpl,
+                    "var_cost": sc_var_cost,
+                    "opex": sc_opex,
+                    "churn": sc_churn,
+                }
                 for q_idx in range(4):
                     start_m = 12 + q_idx * 3
                     chunk = sc_monthly_details[start_m : start_m + 3]
@@ -214,42 +349,45 @@ class FunnelFinanceEngine:
                         }
                     )
 
-        # Sensibilidad determinística real (reejecutando el modelo de 24 meses sobre el caso base)
+        # Sensibilidad determinística real (reejecutando el modelo de 24 meses desde los parámetros del escenario base P50)
         conv_shock_cash, _, _, _, _ = self._simulate_24m(
             base_leads_m1=base_leads_m1,
-            growth_monthly=0.11,
-            eff_conv=conv.probable * 0.70,
-            attach_rate=attach_rate,
-            ticket_prob=ticket_a.probable,
+            growth_monthly=base_params["growth"],
+            eff_conv=base_params["conv"] * 0.70,
+            attach_rate=base_params["attach"],
+            ticket_prob=base_params["ticket"],
             upsell_price=upsell_price,
-            eff_cpl=cpl.probable,
-            var_cost_prob=var_cost_a.probable,
+            eff_cpl=base_params["cpl"],
+            var_cost_prob=base_params["var_cost"],
             upsell_var_cost=upsell_var_cost,
-            fixed_opex_prob=fixed_opex.probable,
+            fixed_opex_prob=base_params["opex"],
+            monthly_churn=base_params["churn"],
         )
         cpl_shock_cash, _, _, _, _ = self._simulate_24m(
             base_leads_m1=base_leads_m1,
-            growth_monthly=0.11,
-            eff_conv=conv.probable,
-            attach_rate=attach_rate,
-            ticket_prob=ticket_a.probable,
+            growth_monthly=base_params["growth"],
+            eff_conv=base_params["conv"],
+            attach_rate=base_params["attach"],
+            ticket_prob=base_params["ticket"],
             upsell_price=upsell_price,
-            eff_cpl=cpl.probable * 1.50,
-            var_cost_prob=var_cost_a.probable,
+            eff_cpl=base_params["cpl"] * 1.50,
+            var_cost_prob=base_params["var_cost"],
             upsell_var_cost=upsell_var_cost,
-            fixed_opex_prob=fixed_opex.probable,
+            fixed_opex_prob=base_params["opex"],
+            monthly_churn=base_params["churn"],
         )
         opex_shock_cash, _, _, _, _ = self._simulate_24m(
             base_leads_m1=base_leads_m1,
-            growth_monthly=0.11,
-            eff_conv=conv.probable,
-            attach_rate=attach_rate,
-            ticket_prob=ticket_a.probable,
+            growth_monthly=base_params["growth"],
+            eff_conv=base_params["conv"],
+            attach_rate=base_params["attach"],
+            ticket_prob=base_params["ticket"],
             upsell_price=upsell_price,
-            eff_cpl=cpl.probable,
-            var_cost_prob=var_cost_a.probable,
+            eff_cpl=base_params["cpl"],
+            var_cost_prob=base_params["var_cost"],
             upsell_var_cost=upsell_var_cost,
-            fixed_opex_prob=fixed_opex.probable * 1.20,
+            fixed_opex_prob=base_params["opex"] * 1.20,
+            monthly_churn=base_params["churn"],
         )
         sensitivity = [
             {
@@ -343,45 +481,35 @@ class FunnelFinanceEngine:
             ),
         }
 
-        # Simulación Monte Carlo vectorizada (5,000 corridas, M1-M24, V3 §11.5, V-11)
-        mc_runs = 5000
-        rng = np.random.default_rng(42)
-        cpl_samples = rng.triangular(cpl.min, cpl.probable, cpl.max, size=mc_runs)
-        conv_samples = rng.triangular(conv.min, conv.probable, conv.max, size=mc_runs)
-        growth_samples = rng.triangular(0.05, 0.11, 0.17, size=mc_runs)
-        cum_cash_paths = np.zeros((mc_runs, 24), dtype=float)
-        rev_24m_samples = np.zeros(mc_runs, dtype=float)
-        be_month_samples = np.full(mc_runs, 99, dtype=int)
-
-        running_cash = np.zeros(mc_runs, dtype=float)
-        for m in range(1, 25):
-            leads_m = base_leads_m1 * ((1.0 + growth_samples) ** (m - 1))
-            cases_a_m = leads_m * conv_samples
-            cases_b_m = cases_a_m * attach_rate
-            rev_m = cases_a_m * ticket_a.probable + cases_b_m * upsell_price
-            mkt_m = leads_m * cpl_samples
-            var_m = cases_a_m * var_cost_a.probable + cases_b_m * upsell_var_cost
-            ebitda_m = rev_m - mkt_m - var_m - fixed_opex.probable
-            running_cash = running_cash + ebitda_m
-            cum_cash_paths[:, m - 1] = running_cash
-            rev_24m_samples += rev_m
-            be_mask = (be_month_samples == 99) & (ebitda_m >= 0)
-            be_month_samples[be_mask] = m
-
-        ending_cash_arr = cum_cash_paths[:, -1]
         min_cash_p10 = float(np.percentile(np.min(cum_cash_paths, axis=1), 10))
         funding_need = round(max(0.0, -min_cash_p10) + 3.0 * fixed_opex.probable, 2)
         monte_carlo_summary = {
             "runs": mc_runs,
+            "seed": seed_val,
+            "sampled_variables": [
+                "cpl",
+                "conv_rate",
+                "avg_ticket_cop",
+                "variable_cost_pct",
+                "fixed_opex_monthly_cop",
+                "attach_rate",
+                "monthly_churn",
+                "organic_growth_rate",
+            ],
+            "correlations_applied": {
+                "cpl_vs_conv": -0.35,
+                "ticket_vs_conv": -0.30,
+                "growth_vs_churn": -0.25,
+            },
             "revenue_24m_percentiles": {
                 "p10": round(float(np.percentile(rev_24m_samples, 10)), 2),
                 "p50": round(float(np.percentile(rev_24m_samples, 50)), 2),
                 "p90": round(float(np.percentile(rev_24m_samples, 90)), 2),
             },
             "ending_cash_percentiles": {
-                "p10": round(float(np.percentile(ending_cash_arr, 10)), 2),
-                "p50": round(float(np.percentile(ending_cash_arr, 50)), 2),
-                "p90": round(float(np.percentile(ending_cash_arr, 90)), 2),
+                "p10": round(p10_target, 2),
+                "p50": round(p50_target, 2),
+                "p90": round(p90_target, 2),
             },
             "prob_break_even_before_m24": round(float(np.mean(be_month_samples <= 24)), 4),
             "prob_negative_ending_cash": round(float(np.mean(ending_cash_arr < 0)), 4),
