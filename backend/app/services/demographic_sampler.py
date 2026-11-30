@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import random
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+import yaml
 
 from country_packs import get_country_pack
 from country_packs.base_contracts import ArchetypeSpec, CityRecord, CountryPack, StratumItem
@@ -24,14 +28,28 @@ DYNAMIC_ROLES: List[str] = [
     "Regulador_Gremio_Opinion",
 ]
 
-# Cuota mínima >= 40% en el polo escéptico/crítico para prevenir sycophancy (ESOMAR)
-ATTITUDE_WEIGHTS: List[tuple[str, float]] = [
-    ("esceptico", 0.25),
-    ("critico_hate", 0.20),
-    ("neutral", 0.28),
-    ("promotor", 0.17),
-    ("outlier", 0.10),
-]
+# Referencia histórica (descontinuada como cuota fija en BK-21); la actitud ahora emerge del modelo logístico
+DEFAULT_ATTITUDE_MODEL: Dict[str, Any] = {
+    "intercept": -0.15,
+    "noise_sigma": 0.24,
+    "outlier_window_min": 0.42,
+    "outlier_window_max": 0.58,
+    "outlier_prob": 0.14,
+    "weights": {
+        "income_norm": 0.85,
+        "institutional_trust": 1.45,
+        "digital_maturity": 0.70,
+        "openness": 0.85,
+        "risk_aversion": -0.95,
+        "prior_scam_exposure": -1.10,
+        "price_sensitivity": -0.75,
+    },
+    "thresholds": {
+        "critico_hate_max": 0.28,
+        "esceptico_max": 0.47,
+        "neutral_max": 0.67,
+    },
+}
 
 ATTITUDE_TO_STANCE: Dict[str, tuple[str, tuple[float, float]]] = {
     "promotor": ("supportive", (0.35, 0.85)),
@@ -86,6 +104,8 @@ class DemographicAllocation:
     mbti: str = "ENTP"
     age: int = 34
     gender: str = "male"
+    income_cop: int = 1750000
+    psychographic_traits: Dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -97,6 +117,24 @@ class DemographicSampler:
     def __init__(self, country_code: str = "co"):
         self.country_code = (country_code or "co").strip().lower()
         self.pack: CountryPack = get_country_pack(self.country_code)
+        self.attitude_model = self._load_attitude_model(self.country_code)
+
+    @staticmethod
+    def _load_attitude_model(country_code: str) -> Dict[str, Any]:
+        yaml_path = (
+            Path(__file__).resolve().parents[2]
+            / "country_packs"
+            / country_code
+            / "attitude_model.yaml"
+        )
+        if yaml_path.exists():
+            try:
+                loaded = yaml.safe_load(yaml_path.read_text(encoding="utf-8")) or {}
+                if isinstance(loaded, dict) and isinstance(loaded.get("model"), dict):
+                    return loaded["model"]
+            except Exception:
+                pass
+        return DEFAULT_ATTITUDE_MODEL
 
     def sample_allocations(
         self,
@@ -107,18 +145,18 @@ class DemographicSampler:
         entities: Optional[List[Any]] = None,
         seed: int = 42,
     ) -> List[DemographicAllocation]:
-        """Construye exactamente `count` asignaciones estratificadas por ciudad, estrato y postura."""
+        """Construye exactamente `count` asignaciones estratificadas con actitudes derivadas de demografía y psicografía."""
         if count <= 0:
             return []
 
-        pack = get_country_pack(country_code or self.country_code)
+        resolved_code = (country_code or self.country_code).strip().lower()
+        pack = get_country_pack(resolved_code)
+        model_cfg = self.attitude_model if resolved_code == self.country_code else self._load_attitude_model(resolved_code)
         rng = random.Random(seed)
 
         cities = self._resolve_cities(pack, target_cities)
         strata = self._resolve_strata(pack, target_strata)
 
-        # Cuotas exactas por tamaño de muestra para garantizar >= 40% escépticos/críticos y <= 25% ISTJ
-        attitudes = self._build_exact_attitude_pool(count, rng)
         city_slots = self._build_weighted_slots(
             items=cities,
             weights=[max(1, c.population_2026 or 100000) for c in cities],
@@ -141,9 +179,13 @@ class DemographicSampler:
         for idx in range(count):
             city = city_slots[idx]
             stratum = stratum_slots[idx]
-            attitude = attitudes[idx]
             mbti = mbti_slots[idx]
             entity = entities[idx] if entities and idx < len(entities) else None
+
+            age = rng.randint(19, 68)
+            gender = rng.choice(["male", "female"])
+            income_cop, traits = self._derive_psychographic_traits(pack, city, stratum, age, rng)
+            attitude = self._derive_attitude_from_traits(traits, model_cfg, rng)
 
             arch = archetypes_by_region.get(city.cultural_archetype_default) or archetypes_by_region.get(
                 city.region_macro.lower(), default_archetype
@@ -155,8 +197,6 @@ class DemographicSampler:
             income_band = self._format_income_band(pack, stratum)
             wtp_band, purchase_prob = self._compute_wtp_and_prob(stratum, attitude, rng)
             channels = list(CHANNELS_BY_STRATUM_TIER.get(stratum.wealth_tier_norm, ["whatsapp_1on1"]))
-            age = rng.randint(21, 62)
-            gender = rng.choice(["male", "female"])
 
             allocations.append(
                 DemographicAllocation(
@@ -184,6 +224,8 @@ class DemographicSampler:
                     mbti=mbti,
                     age=age,
                     gender=gender,
+                    income_cop=income_cop,
+                    psychographic_traits=traits,
                 )
             )
         return allocations
@@ -212,28 +254,77 @@ class DemographicSampler:
         return pack.strata
 
     @staticmethod
-    def _build_exact_attitude_pool(count: int, rng: random.Random) -> List[str]:
-        pool: List[str] = []
-        # Garantizar al menos 45% en polo escéptico/crítico para que incluso N pequeños superen >= 40%
-        for label, weight in ATTITUDE_WEIGHTS:
-            qty = max(1 if count >= 10 else 0, int(round(count * weight)))
-            pool.extend([label] * qty)
-        while len(pool) < count:
-            pool.append("esceptico")
-        if len(pool) > count:
-            pool = pool[:count]
+    def _clip01(val: float) -> float:
+        return round(max(0.05, min(0.95, float(val))), 4)
 
-        skeptic_count = sum(1 for a in pool if a in ("esceptico", "critico_hate"))
-        min_required = int((count * 0.42) + 0.999) if count >= 4 else 1
-        i = 0
-        while skeptic_count < min_required and i < len(pool):
-            if pool[i] not in ("esceptico", "critico_hate"):
-                pool[i] = "esceptico" if i % 2 == 0 else "critico_hate"
-                skeptic_count += 1
-            i += 1
+    @classmethod
+    def _derive_psychographic_traits(
+        cls,
+        pack: CountryPack,
+        city: CityRecord,
+        stratum: StratumItem,
+        age: int,
+        rng: random.Random,
+    ) -> tuple[int, Dict[str, float]]:
+        low = int(round(stratum.income_smmlv_min * pack.min_wage_local))
+        high = max(low + 100000, int(round(stratum.income_smmlv_max * pack.min_wage_local)))
+        income_cop = int(round(rng.uniform(low, high)))
+        tier = stratum.wealth_tier_norm
+        income_norm = cls._clip01((tier - 1) / 4.0 * 0.72 + 0.12 + rng.uniform(-0.08, 0.08))
 
-        rng.shuffle(pool)
-        return pool
+        age_youth = max(0.0, min(1.0, (55.0 - float(age)) / 37.0))
+        city_digital = float(getattr(city, "internet_penetration", 0.72) or 0.72)
+        if city_digital > 1.0:
+            city_digital /= 100.0
+        city_digital = max(0.35, min(0.95, city_digital))
+
+        prior_scam = cls._clip01(0.56 - (tier - 1) * 0.06 + rng.uniform(-0.14, 0.14))
+        inst_trust = cls._clip01(0.26 + (tier - 1) * 0.11 - 0.22 * (prior_scam - 0.45) + rng.uniform(-0.10, 0.10))
+        price_sens = cls._clip01(0.88 - (tier - 1) * 0.16 + rng.uniform(-0.08, 0.08))
+        digital_mat = cls._clip01(0.28 + 0.26 * (tier - 1) / 4.0 + 0.25 * age_youth + 0.15 * city_digital + rng.uniform(-0.08, 0.08))
+        openness = cls._clip01(0.36 + 0.22 * age_youth + 0.18 * (tier - 1) / 4.0 + rng.uniform(-0.12, 0.12))
+        risk_aversion = cls._clip01(0.45 + 0.24 * (1.0 - age_youth) + 0.18 * (prior_scam - 0.4) - 0.12 * (tier - 1) / 4.0 + rng.uniform(-0.10, 0.10))
+
+        traits = {
+            "income_norm": income_norm,
+            "institutional_trust": inst_trust,
+            "price_sensitivity": price_sens,
+            "digital_maturity": digital_mat,
+            "openness": openness,
+            "risk_aversion": risk_aversion,
+            "prior_scam_exposure": prior_scam,
+        }
+        return income_cop, traits
+
+    @staticmethod
+    def _derive_attitude_from_traits(
+        traits: Dict[str, float],
+        model_cfg: Dict[str, Any],
+        rng: random.Random,
+    ) -> str:
+        weights = model_cfg.get("weights") or DEFAULT_ATTITUDE_MODEL["weights"]
+        intercept = float(model_cfg.get("intercept", -0.15))
+        noise_sigma = float(model_cfg.get("noise_sigma", 0.24))
+        z = intercept
+        for k, w in weights.items():
+            z += float(w) * (float(traits.get(k, 0.5)) - 0.5)
+        z += rng.gauss(0.0, noise_sigma)
+        score = 1.0 / (1.0 + math.exp(-max(-10.0, min(10.0, z))))
+
+        win_min = float(model_cfg.get("outlier_window_min", 0.42))
+        win_max = float(model_cfg.get("outlier_window_max", 0.58))
+        out_prob = float(model_cfg.get("outlier_prob", 0.14))
+        if win_min <= score <= win_max and rng.random() < out_prob:
+            return "outlier"
+
+        th = model_cfg.get("thresholds") or DEFAULT_ATTITUDE_MODEL["thresholds"]
+        if score <= float(th.get("critico_hate_max", 0.28)):
+            return "critico_hate"
+        if score <= float(th.get("esceptico_max", 0.47)):
+            return "esceptico"
+        if score <= float(th.get("neutral_max", 0.67)):
+            return "neutral"
+        return "promotor"
 
     @staticmethod
     def _build_weighted_slots(items: List[Any], weights: List[float], count: int, rng: random.Random) -> List[Any]:

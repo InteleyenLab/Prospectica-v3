@@ -1,0 +1,23 @@
+# Modelo logístico generativo de actitudes y rasgos psicográficos (Colombia)
+# Referencia: Prospéctica V3 Documento Maestro §8 / Plan de Reparación BK-21
+version: "3.0-co"
+description: "Deriva actitudes emergentes desde demografía (estrato, edad, ciudad) y rasgos psicográficos latentes sin cuotas fijas."
+
+model:
+  intercept: -0.15
+  noise_sigma: 0.24
+  outlier_window_min: 0.42
+  outlier_window_max: 0.58
+  outlier_prob: 0.14
+  weights:
+    income_norm: 0.85
+    institutional_trust: 1.45
+    digital_maturity: 0.70
+    openness: 0.85
+    risk_aversion: -0.95
+    prior_scam_exposure: -1.10
+    price_sensitivity: -0.75
+  thresholds:
+    critico_hate_max: 0.28
+    esceptico_max: 0.47
+    neutral_max: 0.67
