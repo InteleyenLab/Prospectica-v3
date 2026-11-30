@@ -6,9 +6,13 @@ Centraliza en el repositorio la resiliencia ante errores 404, 413, 429 y 502-504
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import logging
+import threading
 import time
-from typing import Any, Callable, Dict, List, Optional
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from openai import AsyncOpenAI, OpenAI
 
@@ -35,6 +39,76 @@ NVIDIA_FALLBACK_MODELS = [
 ]
 
 EXHAUSTED_MODELS: Dict[str, float] = {}
+_CONCURRENCY_SEMAPHORE = threading.BoundedSemaphore(4)
+
+
+def sanitize_messages_pii(messages: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], bool]:
+    """Redacta PII (correos, teléfonos, cédulas) de todos los mensajes antes de salir al LLM (V-43)."""
+    from ..services.compliance import redact_pii
+
+    sanitized: List[Dict[str, Any]] = []
+    redacted_any = False
+    for msg in messages:
+        if not isinstance(msg, dict):
+            continue
+        copy_msg = dict(msg)
+        content = copy_msg.get("content")
+        if isinstance(content, str):
+            clean = redact_pii(content)
+            if clean != content:
+                redacted_any = True
+            copy_msg["content"] = clean
+        elif isinstance(content, list):
+            new_parts: List[Any] = []
+            for part in content:
+                if isinstance(part, dict) and isinstance(part.get("text"), str):
+                    p_copy = dict(part)
+                    clean = redact_pii(p_copy["text"])
+                    if clean != p_copy["text"]:
+                        redacted_any = True
+                    p_copy["text"] = clean
+                    new_parts.append(p_copy)
+                else:
+                    new_parts.append(part)
+            copy_msg["content"] = new_parts
+        sanitized.append(copy_msg)
+    return sanitized, redacted_any
+
+
+def infer_provider_and_family(model: str, base_url: str = "") -> Tuple[str, str]:
+    """Identifica proveedor y familia de modelo para auditoría y rotación multi-familia."""
+    low_url = (base_url or "").lower()
+    low_model = (model or "").lower()
+    if "nvidia.com" in low_url or low_model.startswith("nvidia/") or low_model.startswith("minimaxai/"):
+        provider = "nvidia_nim"
+    elif "127.0.0.1" in low_url or "localhost" in low_url or "freellm" in low_url:
+        provider = "freellmapi"
+    else:
+        provider = "openai_compatible"
+
+    if "nemotron" in low_model:
+        family = "nvidia_nemotron"
+    elif "minimax" in low_model:
+        family = "minimax"
+    elif "qwen" in low_model:
+        family = "qwen"
+    elif "gpt" in low_model:
+        family = "openai_gpt"
+    elif low_model == "auto":
+        family = "freellm_router"
+    else:
+        family = low_model.split("/")[0] if "/" in low_model else (low_model or "desconocida")
+    return provider, family
+
+
+def compute_prompt_hash(messages: List[Dict[str, Any]], model: str, seed: Optional[int] = None) -> str:
+    """Calcula un hash reproducible del prompt saneado y sus parámetros."""
+    payload = json.dumps(
+        {"model": model, "seed": seed, "messages": messages},
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
 def get_candidate_models(requested_model: str, base_url: str = "") -> List[str]:
@@ -196,12 +270,13 @@ def create_chat_completion(
     extra_kwargs: Optional[Dict[str, Any]] = None,
 ) -> Any:
     """Envía una solicitud Chat Completions con recuperación ante 413/429/404/5xx y fallback controlado."""
+    sanitized_messages, _ = sanitize_messages_pii(list(messages))
     candidates = get_candidate_models(model)
     last_exception: Optional[Exception] = None
     attempts_limit = max(1, max_retries)
 
     for candidate in candidates:
-        current_messages = list(messages)
+        current_messages = list(sanitized_messages)
         current_max_tokens = max_tokens
 
         for attempt in range(attempts_limit):
@@ -216,7 +291,8 @@ def create_chat_completion(
                 extra_kwargs=extra_kwargs,
             )
             try:
-                return client.chat.completions.create(**kwargs)
+                with _CONCURRENCY_SEMAPHORE:
+                    return client.chat.completions.create(**kwargs)
             except Exception as exc:
                 last_exception = exc
                 is_tpd, is_413, is_model_not_found, is_rate_limited, is_transient_server = _classify_error(exc)
@@ -286,12 +362,13 @@ async def acreate_chat_completion(
     extra_kwargs: Optional[Dict[str, Any]] = None,
 ) -> Any:
     """Versión asíncrona de create_chat_completion con recuperación ante 413/429/404/5xx."""
+    sanitized_messages, _ = sanitize_messages_pii(list(messages))
     candidates = get_candidate_models(model)
     last_exception: Optional[Exception] = None
     attempts_limit = max(1, max_retries)
 
     for candidate in candidates:
-        current_messages = list(messages)
+        current_messages = list(sanitized_messages)
         current_max_tokens = max_tokens
 
         for attempt in range(attempts_limit):
@@ -432,6 +509,10 @@ class UnifiedLLMGateway:
         self.client = client or OpenAI(api_key=self.api_key, base_url=self.base_url, timeout=timeout)
         self._async_client = async_client
         self._timeout = timeout
+        provider, family = infer_provider_and_family(self.model, self.base_url)
+        self.provider = provider
+        self.model_family = family
+        self.last_audit_metadata: Dict[str, Any] = {}
 
     @classmethod
     def for_nvidia(cls, role: str = "primary", timeout: float = 120.0) -> "UnifiedLLMGateway":
@@ -448,6 +529,43 @@ class UnifiedLLMGateway:
             model = Config.NVIDIA_MODEL_PRIMARY or "nvidia/nemotron-3-ultra-550b-a55b"
         return cls(api_key=api_key, base_url=base_url, model=model, timeout=timeout)
 
+    @classmethod
+    def available_model_specs(cls) -> List[Dict[str, str]]:
+        """Lista los perfiles multi-familia disponibles según .env (NVIDIA NIM + FreeLLMAPI)."""
+        specs: List[Dict[str, str]] = []
+        if Config.NVIDIA_API_KEY:
+            nim_url = Config.NVIDIA_BASE_URL or "https://integrate.api.nvidia.com/v1"
+            fast_m = Config.NVIDIA_MODEL_FAST or "nvidia/nemotron-3.5-lightning-30b-a3b"
+            sec_m = Config.NVIDIA_MODEL_SECONDARY or "minimaxai/minimax-m3.1-flash"
+            prim_m = Config.NVIDIA_MODEL_PRIMARY or "nvidia/nemotron-3-ultra-550b-a55b"
+            specs.append({"provider": "nvidia_nim", "family": "nvidia_nemotron", "base_url": nim_url, "api_key": Config.NVIDIA_API_KEY, "model": fast_m})
+            specs.append({"provider": "nvidia_nim", "family": "minimax", "base_url": nim_url, "api_key": Config.NVIDIA_API_KEY, "model": sec_m})
+            if prim_m != fast_m:
+                specs.append({"provider": "nvidia_nim", "family": "nvidia_nemotron_ultra", "base_url": nim_url, "api_key": Config.NVIDIA_API_KEY, "model": prim_m})
+        if Config.LLM_API_KEY:
+            specs.append({
+                "provider": "freellmapi",
+                "family": infer_provider_and_family(Config.LLM_MODEL_NAME, Config.LLM_BASE_URL)[1],
+                "base_url": Config.LLM_BASE_URL,
+                "api_key": Config.LLM_API_KEY,
+                "model": Config.LLM_MODEL_NAME,
+            })
+        return specs
+
+    @classmethod
+    def for_multi_family(cls, slot_index: int = 0, timeout: float = 45.0) -> "UnifiedLLMGateway":
+        """Selecciona responsablemente un gateway rotando entre familias de modelos disponibles."""
+        specs = cls.available_model_specs()
+        if not specs:
+            return cls(timeout=timeout)
+        spec = specs[slot_index % len(specs)]
+        return cls(
+            api_key=spec["api_key"],
+            base_url=spec["base_url"],
+            model=spec["model"],
+            timeout=timeout,
+        )
+
     @property
     def async_client(self) -> Any:
         if self._async_client is None:
@@ -457,6 +575,30 @@ class UnifiedLLMGateway:
                 timeout=self._timeout,
             )
         return self._async_client
+
+    def _prepare_and_audit(
+        self,
+        messages: List[Dict[str, Any]],
+        budget_profile: Optional[BudgetProfile],
+        seed: Optional[int],
+    ) -> List[Dict[str, Any]]:
+        fitted = (
+            TokenBudgetManager.fit_to_profile(messages, budget_profile)
+            if budget_profile is not None
+            else messages
+        )
+        sanitized, redacted = sanitize_messages_pii(fitted)
+        prompt_hash = compute_prompt_hash(sanitized, self.model, seed=seed)
+        self.last_audit_metadata = {
+            "provider": self.provider,
+            "model": self.model,
+            "model_family": self.model_family,
+            "seed": seed,
+            "prompt_hash": prompt_hash,
+            "pii_redacted": redacted,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        return sanitized
 
     def create_completion(
         self,
@@ -470,12 +612,10 @@ class UnifiedLLMGateway:
         budget_profile: Optional[BudgetProfile] = None,
         max_retries: int = 8,
         sleep_fn: Callable[[float], None] = time.sleep,
+        seed: Optional[int] = None,
     ) -> Any:
-        prepared = (
-            TokenBudgetManager.fit_to_profile(messages, budget_profile)
-            if budget_profile is not None
-            else messages
-        )
+        prepared = self._prepare_and_audit(messages, budget_profile, seed)
+        extra = {"seed": int(seed)} if seed is not None else None
         return create_chat_completion(
             self.client,
             model=self.model,
@@ -487,6 +627,7 @@ class UnifiedLLMGateway:
             tool_choice=tool_choice,
             max_retries=max_retries,
             sleep_fn=sleep_fn,
+            extra_kwargs=extra,
         )
 
     async def acreate_completion(
@@ -500,12 +641,10 @@ class UnifiedLLMGateway:
         tool_choice: Optional[Any] = None,
         budget_profile: Optional[BudgetProfile] = None,
         max_retries: int = 8,
+        seed: Optional[int] = None,
     ) -> Any:
-        prepared = (
-            TokenBudgetManager.fit_to_profile(messages, budget_profile)
-            if budget_profile is not None
-            else messages
-        )
+        prepared = self._prepare_and_audit(messages, budget_profile, seed)
+        extra = {"seed": int(seed)} if seed is not None else None
         return await acreate_chat_completion(
             self.async_client,
             model=self.model,
@@ -516,6 +655,7 @@ class UnifiedLLMGateway:
             tools=tools,
             tool_choice=tool_choice,
             max_retries=max_retries,
+            extra_kwargs=extra,
         )
 
     def chat(
@@ -527,6 +667,7 @@ class UnifiedLLMGateway:
         tools: Optional[List[Dict[str, Any]]] = None,
         tool_choice: Optional[Any] = None,
         budget_profile: Optional[BudgetProfile] = BudgetProfiles.DEFAULT,
+        seed: Optional[int] = None,
     ) -> str:
         response = self.create_completion(
             messages=messages,
@@ -536,6 +677,7 @@ class UnifiedLLMGateway:
             tools=tools,
             tool_choice=tool_choice,
             budget_profile=budget_profile,
+            seed=seed,
         )
         return clean_chat_text(extract_chat_completion_text(response))
 
@@ -548,6 +690,7 @@ class UnifiedLLMGateway:
         tools: Optional[List[Dict[str, Any]]] = None,
         tool_choice: Optional[Any] = None,
         budget_profile: Optional[BudgetProfile] = BudgetProfiles.DEFAULT,
+        seed: Optional[int] = None,
     ) -> str:
         response = await self.acreate_completion(
             messages=messages,
@@ -557,6 +700,7 @@ class UnifiedLLMGateway:
             tools=tools,
             tool_choice=tool_choice,
             budget_profile=budget_profile,
+            seed=seed,
         )
         return clean_chat_text(extract_chat_completion_text(response))
 
@@ -568,6 +712,7 @@ class UnifiedLLMGateway:
         max_attempts: int = 3,
         repair_on_final: bool = False,
         schema: Optional[Any] = None,
+        seed: Optional[int] = None,
     ) -> Dict[str, Any]:
         return execute_chat_json_with_retries(
             lambda msgs, cap, rf: self.create_completion(
@@ -575,6 +720,7 @@ class UnifiedLLMGateway:
                 temperature=temperature,
                 max_tokens=cap,
                 response_format=rf,
+                seed=seed,
             ),
             extract_chat_completion_text,
             messages=messages,

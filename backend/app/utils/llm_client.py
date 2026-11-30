@@ -10,6 +10,7 @@ from typing import Optional, Dict, Any, List
 from openai import OpenAI
 
 from ..config import Config
+from ..llm.gateway import compute_prompt_hash, infer_provider_and_family, sanitize_messages_pii
 from .openai_chat_compat import create_chat_completion, extract_chat_completion_text
 
 
@@ -47,6 +48,7 @@ class LLMClient:
             api_key=self.api_key,
             base_url=self.base_url
         )
+        self.last_audit_metadata: Dict[str, Any] = {}
 
     def _create_completion(
         self,
@@ -58,12 +60,20 @@ class LLMClient:
         tools: Optional[List[Dict[str, Any]]] = None,
         tool_choice: Optional[str] = None,
     ) -> Any:
-        """Send one raw Chat Completions request through the compatibility layer."""
-
+        """Send one raw Chat Completions request through the compatibility layer with PII redaction."""
+        sanitized_messages, redacted = sanitize_messages_pii(list(messages))
+        provider, family = infer_provider_and_family(self.model, self.base_url or "")
+        self.last_audit_metadata = {
+            "provider": provider,
+            "model": self.model,
+            "model_family": family,
+            "prompt_hash": compute_prompt_hash(sanitized_messages, self.model),
+            "pii_redacted": redacted,
+        }
         return create_chat_completion(
             self.client,
             model=self.model,
-            messages=messages,
+            messages=sanitized_messages,
             temperature=temperature,
             max_tokens=max_tokens,
             response_format=response_format,
