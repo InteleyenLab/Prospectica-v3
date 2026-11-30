@@ -1,0 +1,17 @@
+# Plantilla de caso de backtesting verificable (BK-25 / R-03)
+# Para activar un caso real, copiar como BT-001.yaml con evidencia en public_inputs_snapshot y firma verified_by.
+case_id: "BT-001"
+brand_aliases:
+  - "NombreComercialReal"
+description: "Descripción verificable del producto y mercado objetivo antes del lanzamiento."
+public_inputs_snapshot: "evidence/BT-001_inputs.md"
+launch_date: "YYYY-MM-DD"
+outcome_source_url: "https://fuente-verificable.ejemplo/resultado"
+outcome_metrics:
+  actual_conversion: 0.0
+  actual_price_cop: 0
+  top_objections: []
+  actual_success: false
+blind_protocol: "nombres comerciales y fechas ocultados al motor antes de simular"
+post_model_cutoff: true
+verified_by: ""
