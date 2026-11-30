@@ -153,6 +153,9 @@ class SurveyEngine:
         ]
         all_records: List[StructuredSurveyRecord] = []
         llm_recovered_batches = 0
+        persona_engine_version = "legacy_sampler"
+        microdata_available = False
+        confidence_ceiling = "C"
 
         # Si use_llm es False explícitamente y no hay study_context ni live_llm -> baseline heurístico legado (T-14 / ablación)
         if use_llm is False and not study_context and not live_llm:
@@ -168,12 +171,34 @@ class SurveyEngine:
             run_mode = "llm_agent"
             if not resolved_sctx:
                 resolved_sctx = {"project_name": study_topic, "topic_short": study_topic}
+            from .persona_engine_v2 import PersonaEngineV2
+
+            pe2 = PersonaEngineV2(country_code=self.country_code)
+            cohort_v2 = pe2.generate_cohort(
+                count=sample_size,
+                study_context=resolved_sctx,
+                target_cities=target_cities,
+                target_strata=target_strata,
+                seed=study_seed + sample_size,
+            )
+            persona_engine_version = str(cohort_v2.get("persona_engine_version") or "v2")
+            microdata_available = bool(cohort_v2.get("microdata_available", False))
+            confidence_ceiling = str(cohort_v2.get("confidence_ceiling") or "C")
+            personas_v2 = cohort_v2.get("personas") or []
+            # Sincronizar edad/sexo balanceados en las asignaciones correspondientes
+            for idx, alloc in enumerate(allocations):
+                if idx < len(personas_v2):
+                    l1 = personas_v2[idx].get("layer_1_demographics") or {}
+                    alloc.age = int(l1.get("age", alloc.age))
+                    alloc.gender = str(l1.get("gender", alloc.gender))
+
             runner = AgentSurveyRunner(use_live_llm=bool(live_llm))
             raw_evals = runner.run_all(
                 allocations=allocations,
                 study_context=resolved_sctx,
                 price_ladder=prices,
                 seed=study_seed,
+                personas=personas_v2,
             )
             for item in raw_evals:
                 if cancel_checker and cancel_checker():
@@ -220,6 +245,9 @@ class SurveyEngine:
             "completed_n": inserted,
             "use_llm": use_llm,
             "generation_mode": run_mode,
+            "persona_engine_version": persona_engine_version,
+            "microdata_available": microdata_available,
+            "confidence_ceiling": confidence_ceiling,
             "llm_recovered_batches": llm_recovered_batches,
             "pricing_mode": "comision_pct" if is_commission_mode else "cop",
             "evaluated_ladder": prices,

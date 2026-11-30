@@ -61,6 +61,7 @@ class RespondentTask:
     slot_index: int
     model_name: str
     model_family: str
+    persona: Optional[Dict[str, Any]] = None
 
 
 def _extract_domain_profile(study_context: Dict[str, Any]) -> Dict[str, Any]:
@@ -310,6 +311,17 @@ class AgentSurveyRunner:
         att_offset = {"promotor": 0.20, "neutral": 0.04, "outlier": -0.05, "esceptico": -0.18, "critico_hate": -0.32}[att]
         affinity = max(0.05, min(0.95, affinity + att_offset + rng.gauss(0.0, 0.08)))
 
+        # Aplicar imperfecciones humanas cuantitativas de PersonaEngineV2 (Maestro §8.4 / BK-22)
+        p_imp = (task.persona or {}).get("layer_7_human_imperfections") or {}
+        acquiescence = float(p_imp.get("acquiescence", 0.0) or 0.0)
+        social_desirability = float(p_imp.get("social_desirability", 0.0) or 0.0)
+        inconsistency_prob = float(p_imp.get("inconsistency_prob", 0.0) or 0.0)
+        if acquiescence > 0 or social_desirability > 0:
+            affinity = max(0.05, min(0.95, affinity + 0.18 * acquiescence + 0.12 * social_desirability))
+        if inconsistency_prob > 0 and rng.random() < inconsistency_prob:
+            # Ruido humano ocasional acotado en intensidad de dolor/confianza sin romper monotonía
+            pain_signal += rng.choice([-1.0, 1.0])
+
         # Disposición intrínseca a pagar anclada al ingreso del agente y al valor de la categoría (NO a median(price_ladder))
         if is_pct_mode:
             wtp_anchor = max(1.2, min(8.5, (2.2 + 3.2 * affinity - 1.8 * price_sens) * rng.uniform(0.84, 1.18)))
@@ -433,11 +445,13 @@ class AgentSurveyRunner:
         study_context: Dict[str, Any],
         price_ladder: List[float],
         seed: int = 101,
+        personas: Optional[Sequence[Dict[str, Any]]] = None,
     ) -> List[Dict[str, Any]]:
         """Ejecuta la encuesta agente a agente rotando entre familias de modelos disponibles."""
         results: List[Dict[str, Any]] = []
         for idx, alloc in enumerate(allocations):
             _, family, model_name = self._select_model_for_slot(idx)
+            persona_item = personas[idx] if personas and idx < len(personas) else None
             task = RespondentTask(
                 allocation=alloc,
                 study_context=study_context,
@@ -446,6 +460,7 @@ class AgentSurveyRunner:
                 slot_index=alloc.slot_index,
                 model_name=model_name,
                 model_family=family,
+                persona=persona_item,
             )
             results.append(self.evaluate_task(task))
         return results
