@@ -371,6 +371,27 @@ def inspect_github_readonly():
     return jsonify({"success": True, "data": res})
 
 
+@v3_bp.route("/connectors/github/analyze", methods=["POST"])
+def analyze_github_readonly_api():
+    """Analiza un repositorio GitHub vía API solo lectura exigiendo consentimiento explícito y manejando 403."""
+    data = request.get_json(silent=True) or {}
+    repo_url = str(data.get("repo_url") or "").strip()
+    if not repo_url:
+        return jsonify({"success": False, "error": "repo_url es obligatorio"}), 400
+    project_id = str(data.get("project_id") or "").strip()
+    proj_dir = _resolve_project_dir(project_id) if project_id else None
+    res = GitHubReadOnlyConnector.fetch_and_analyze_repository(
+        repo_url=repo_url,
+        repo_consent_granted=bool(data.get("repo_consent_granted", False)),
+        github_token=data.get("github_token"),
+        project_dir=proj_dir,
+    )
+    code = int(res.get("status_code") or 200)
+    if code >= 400:
+        return jsonify({"success": False, "error": res.get("error", "Acceso denegado"), "data": res}), code
+    return jsonify({"success": True, "data": res})
+
+
 @v3_bp.route("/compliance/records", methods=["GET"])
 def get_compliance_records():
     """Lista registros de consentimiento y cumplimiento de proyectos."""
