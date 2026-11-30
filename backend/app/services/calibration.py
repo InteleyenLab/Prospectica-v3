@@ -292,3 +292,141 @@ class BayesianCalibrator:
             hist_path.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
 
         return result
+
+    @classmethod
+    def compare_and_recalibrate(
+        cls,
+        project_dir: Optional[Path],
+        sector: str,
+        city: str,
+        synthetic_summary: Dict[str, Any],
+        real_data_batch: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Compara lote real anonimizado y consentido contra resultados sintéticos y recalibra parámetros por sector/ciudad."""
+        if real_data_batch.get("consent_verified") is not True or real_data_batch.get("anonymized") is not True:
+            raise ValueError("El lote real requiere consent_verified=True y anonymized=True (fail-closed).")
+
+        syn_conv = float(synthetic_summary.get("conversion_rate") or 0.08)
+        n_real = max(1, int(real_data_batch.get("real_trials") or 0))
+        k_real = max(0, min(n_real, int(real_data_batch.get("real_conversions") or 0)))
+
+        upd = cls.update_with_real_data(
+            prior_conversion_rate=syn_conv,
+            real_trials=n_real,
+            real_conversions=k_real,
+            prior_strength=float(real_data_batch.get("prior_strength") or 20.0),
+            project_dir=None,
+            notes=str(real_data_batch.get("notes") or f"Comparación {sector} ({city})"),
+        )
+        obs_conv = float(upd["observed_real_rate"] if upd["observed_real_rate"] is not None else syn_conv)
+
+        syn_prices = dict(synthetic_summary.get("price_acceptance_by_tier") or {})
+        obs_prices = dict(real_data_batch.get("observed_price_acceptance") or {})
+        price_diffs: List[Dict[str, Any]] = []
+        gaps_price: List[float] = []
+        for tier in sorted(set(syn_prices.keys()) | set(obs_prices.keys()), key=lambda x: str(x)):
+            s_val = float(syn_prices.get(tier, 0.0))
+            r_val = float(obs_prices.get(tier, s_val))
+            gap = round((r_val - s_val) * 100.0, 2)
+            gaps_price.append(r_val - s_val)
+            price_diffs.append({
+                "tier": str(tier),
+                "synthetic_acceptance": round(s_val, 4),
+                "observed_acceptance": round(r_val, 4),
+                "gap_pp": gap,
+            })
+
+        syn_obj = [str(x) for x in (synthetic_summary.get("top_objections") or [])]
+        obs_obj = [str(x) for x in (real_data_batch.get("observed_top_objections") or [])]
+        overlap = [o for o in obs_obj if o in syn_obj]
+
+        params = dict(synthetic_summary.get("parameters") or {})
+        b_discount = float(params.get("hypothetical_bias_discount", 0.50))
+        b_price = float(params.get("price_sensitivity", 0.55))
+        b_acq = float(params.get("acquiescence", 0.12))
+
+        ratio_conv = obs_conv / max(0.01, syn_conv)
+        raw_new_discount = max(0.20, min(0.90, round(b_discount * (0.5 + 0.5 * ratio_conv), 4)))
+        if raw_new_discount == b_discount and abs(obs_conv - syn_conv) > 1e-4:
+            raw_new_discount = round(max(0.20, min(0.90, b_discount + (0.02 if obs_conv > syn_conv else -0.02))), 4)
+
+        mean_price_gap = sum(gaps_price) / len(gaps_price) if gaps_price else (obs_conv - syn_conv)
+        raw_new_price = max(0.15, min(0.95, round(b_price - 0.5 * mean_price_gap, 4)))
+        if raw_new_price == b_price and abs(mean_price_gap) > 1e-4:
+            raw_new_price = round(max(0.15, min(0.95, b_price + (0.03 if mean_price_gap < 0 else -0.03))), 4)
+
+        raw_new_acq = max(0.02, min(0.45, round(b_acq + 0.25 * (syn_conv - obs_conv), 4)))
+        if raw_new_acq == b_acq and abs(syn_conv - obs_conv) > 1e-4:
+            raw_new_acq = round(max(0.02, min(0.45, b_acq + (0.01 if syn_conv > obs_conv else -0.01))), 4)
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        parameter_updates = [
+            {
+                "parameter": "hypothetical_bias_discount",
+                "sector": sector,
+                "city": city,
+                "before": round(b_discount, 4),
+                "after": raw_new_discount,
+                "delta": round(raw_new_discount - b_discount, 4),
+                "evidence": f"Conversión sintética {syn_conv:.3f} vs real {obs_conv:.3f} (N={n_real})",
+                "updated_at": now_iso,
+            },
+            {
+                "parameter": "price_sensitivity",
+                "sector": sector,
+                "city": city,
+                "before": round(b_price, 4),
+                "after": raw_new_price,
+                "delta": round(raw_new_price - b_price, 4),
+                "evidence": f"Brecha media aceptación precio: {mean_price_gap*100:+.1f} pp",
+                "updated_at": now_iso,
+            },
+            {
+                "parameter": "acquiescence",
+                "sector": sector,
+                "city": city,
+                "before": round(b_acq, 4),
+                "after": raw_new_acq,
+                "delta": round(raw_new_acq - b_acq, 4),
+                "evidence": f"Sobreestimación sintética: {(syn_conv - obs_conv)*100:+.1f} pp",
+                "updated_at": now_iso,
+            },
+        ]
+
+        result = {
+            **upd,
+            "sector": sector,
+            "city": city,
+            "channel": str(real_data_batch.get("channel") or ""),
+            "consent_verified": True,
+            "anonymized": True,
+            "side_by_side_comparison": {
+                "conversion_rate": {
+                    "synthetic": round(syn_conv, 4),
+                    "observed_real": round(obs_conv, 4),
+                    "posterior": upd["posterior_rate"],
+                    "gap_pp": round((obs_conv - syn_conv) * 100.0, 2),
+                },
+                "price_acceptance_by_tier": price_diffs,
+                "objections": {
+                    "synthetic_top": syn_obj,
+                    "observed_top": obs_obj,
+                    "overlap": overlap,
+                },
+            },
+            "parameter_updates": parameter_updates,
+        }
+
+        if project_dir is not None:
+            pdir = Path(project_dir)
+            pdir.mkdir(parents=True, exist_ok=True)
+            (pdir / "real_data_batch.json").write_text(
+                json.dumps(result, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            hist_path = pdir / "calibration_history.json"
+            hist = json.loads(hist_path.read_text(encoding="utf-8")) if hist_path.exists() else []
+            hist.append(result)
+            hist_path.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        return result

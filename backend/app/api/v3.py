@@ -277,6 +277,19 @@ def upload_real_data_and_recalibrate():
         return jsonify({"success": False, "error": "project_id es obligatorio"}), 400
 
     proj_dir = _resolve_project_dir(project_id)
+    if isinstance(data.get("synthetic_summary"), dict) and isinstance(data.get("real_data_batch"), dict):
+        try:
+            res = BayesianCalibrator.compare_and_recalibrate(
+                project_dir=proj_dir,
+                sector=str(data.get("sector") or "general"),
+                city=str(data.get("city") or "Colombia"),
+                synthetic_summary=data["synthetic_summary"],
+                real_data_batch=data["real_data_batch"],
+            )
+            return jsonify({"success": True, "data": res})
+        except ValueError as exc:
+            return jsonify({"success": False, "error": str(exc)}), 400
+
     res = BayesianCalibrator.update_with_real_data(
         prior_conversion_rate=float(data.get("prior_conversion_rate") or 0.08),
         real_trials=int(data.get("real_trials") or 0),
