@@ -318,16 +318,30 @@ class SecondaryResearchEngine:
     def _build_competitors_matrix(study_context: Dict[str, Any]) -> List[Dict[str, Any]]:
         raw_comps = list(study_context.get("competitors") or [])
         sector = str(study_context.get("sector") or "general")
-        defaults = [
-            {"name": "Alternativa informal / No hacer nada", "type": "sustituto", "price_model": "COP 0 (asume riesgo o tiempo)", "strength": "Cero fricción inicial", "weakness": "Sin respaldo ni trazabilidad"},
-            {"name": "Transferencia directa (Nequi / Daviplata)", "type": "indirecto", "price_model": "COP 0", "strength": "Adopción masiva", "weakness": "Sin custodia ni protección ante incumplimiento"},
-            {"name": "Marketplace tradicional (Mercado Libre / Marketplace FB)", "type": "directo", "price_model": "Comisión 10%-16% o gratis", "strength": "Tráfico alto", "weakness": "No cubre ventas directas en chat privado"},
-            {"name": "Pasarelas de pago (Mercado Pago / PSE / PayU / Wompi)", "type": "indirecto", "price_model": "2.99%-3.49% + COP 900", "strength": "Infraestructura regulada", "weakness": "No organiza acuerdos de entrega paso a paso"},
-            {"name": "Comercio presencial o tienda de barrio", "type": "sustituto", "price_model": "Precio mostrador", "strength": "Confianza física inmediata", "weakness": "Horario y cobertura geográfica limitada"},
-            {"name": "Referidos por WhatsApp / Voz a voz", "type": "sustituto", "price_model": "Sin tarifa plataforma", "strength": "Alta confianza interpersonal", "weakness": "No escalable fuera del círculo cercano"},
-            {"name": "Redes sociales directas (Instagram / TikTok Shop informal)", "type": "indirecto", "price_model": "Pauta opcional", "strength": "Descubrimiento rápido", "weakness": "Alta percepción de fraude"},
-            {"name": "Solución especializada líder del sector", "type": "directo", "price_model": f"Tarifa estándar sector {sector}", "strength": "Marca posicionada", "weakness": "Menor adaptación hiperlocal o alto costo"},
-        ]
+        sec_low = sector.lower()
+        is_fintech = any(tok in sec_low for tok in ("fintech", "pago", "banca", "wallet", "billetera", "recarga", "financ"))
+        if is_fintech:
+            defaults = [
+                {"name": "Alternativa informal / No hacer nada", "type": "sustituto", "price_model": "COP 0 (asume riesgo o tiempo)", "strength": "Cero fricción inicial", "weakness": "Sin respaldo ni trazabilidad"},
+                {"name": "Transferencia directa (Nequi / Daviplata)", "type": "indirecto", "price_model": "COP 0", "strength": "Adopción masiva", "weakness": "Sin custodia ni protección ante incumplimiento"},
+                {"name": "Marketplace tradicional (Mercado Libre / Marketplace FB)", "type": "directo", "price_model": "Comisión 10%-16% o gratis", "strength": "Tráfico alto", "weakness": "No cubre ventas directas en chat privado"},
+                {"name": "Pasarelas de pago (Mercado Pago / PSE / PayU / Wompi)", "type": "indirecto", "price_model": "2.99%-3.49% + COP 900", "strength": "Infraestructura regulada", "weakness": "No organiza acuerdos de entrega paso a paso"},
+                {"name": "Comercio presencial o tienda de barrio", "type": "sustituto", "price_model": "Precio mostrador", "strength": "Confianza física inmediata", "weakness": "Horario y cobertura geográfica limitada"},
+                {"name": "Referidos por WhatsApp / Voz a voz", "type": "sustituto", "price_model": "Sin tarifa plataforma", "strength": "Alta confianza interpersonal", "weakness": "No escalable fuera del círculo cercano"},
+                {"name": "Redes sociales directas (Instagram / TikTok Shop informal)", "type": "indirecto", "price_model": "Pauta opcional", "strength": "Descubrimiento rápido", "weakness": "Alta percepción de fraude"},
+                {"name": "Solución especializada líder del sector", "type": "directo", "price_model": f"Tarifa estándar sector {sector}", "strength": "Marca posicionada", "weakness": "Menor adaptación hiperlocal o alto costo"},
+            ]
+        else:
+            defaults = [
+                {"name": "Alternativa informal / No hacer nada", "type": "sustituto", "price_model": "Sin costo de plataforma", "strength": "Cero fricción inicial", "weakness": "Sin respaldo ni trazabilidad"},
+                {"name": "Solución especializada líder del sector", "type": "directo", "price_model": f"Tarifa estándar sector {sector}", "strength": "Marca posicionada", "weakness": "Menor adaptación hiperlocal o alto costo"},
+                {"name": "Plataforma digital de servicios bajo demanda", "type": "directo", "price_model": "Tarifa variable por servicio", "strength": "Cobertura digital rápida", "weakness": "Menor personalización y control de calidad"},
+                {"name": "Comercio presencial o proveedor local", "type": "sustituto", "price_model": "Tarifa mostrador o por hora", "strength": "Trato cercano inmediato", "weakness": "Disponibilidad limitada y poca visibilidad"},
+                {"name": "Referidos por WhatsApp / Voz a voz", "type": "sustituto", "price_model": "Acuerdo directo", "strength": "Alta confianza interpersonal", "weakness": "No escalable ni con cobertura garantizada"},
+                {"name": "Redes sociales directas (Instagram / Facebook)", "type": "indirecto", "price_model": "Contacto directo sin estándar", "strength": "Descubrimiento rápido", "weakness": "Baja verificabilidad del proveedor"},
+                {"name": "Directorios y clasificados locales", "type": "indirecto", "price_model": "Por contacto o suscripción", "strength": "Amplio catálogo", "weakness": "No garantiza cumplimiento ni seguimiento"},
+                {"name": "Agencia o intermediario tradicional del sector", "type": "directo", "price_model": "Comisión o paquete mensual", "strength": "Estructura operativa formal", "weakness": "Mayor costo y rigidez contractual"},
+            ]
         matrix: List[Dict[str, Any]] = []
         seen = set()
         for cname in raw_comps:

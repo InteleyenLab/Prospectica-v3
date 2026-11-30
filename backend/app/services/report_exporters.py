@@ -48,7 +48,7 @@ def export_pptx(report_dir: Path, manifest: Dict[str, Any], chapters: List[Dict[
     title_slide.shapes.title.text = str(manifest.get("project_name") or "Prospéctica V3")
     title_slide.placeholders[1].text = str(manifest.get("title") or "Estudio de Inteligencia de Mercados")
 
-    for ch in chapters[:12]:
+    for ch in chapters:
         slide = prs.slides.add_slide(prs.slide_layouts[1])
         slide.shapes.title.text = str(ch.get("title") or "Capítulo")
         body = slide.placeholders[1].text_frame
@@ -84,19 +84,29 @@ def export_xlsx(report_dir: Path, manifest: Dict[str, Any], bundle: Dict[str, An
         d = td.get(lvl) or {}
         ws_tam.append([lvl.upper(), d.get("min", 0), d.get("probable", 0), d.get("max", 0)])
 
-    # Flujo mensual
+    # Flujo mensual M1-M24 (claves reales de FunnelFinanceEngine)
     ws_flow = wb.create_sheet("Flujo_M1_M24")
-    ws_flow.append(["Mes", "Casos", "Ingresos COP", "Costos Variables COP", "OPEX COP", "Flujo Neto COP", "Caja Acumulada COP"])
+    ws_flow.append([
+        "Mes",
+        "Leads",
+        "Casos Principales",
+        "Casos Extendidos",
+        "Ingresos COP",
+        "Gasto Marketing COP",
+        "EBITDA COP",
+        "Caja Acumulada COP",
+    ])
     m_rows = ((bundle.get("funnel_finance") or {}).get("projection_24m") or {}).get("monthly_m1_m24") or []
     for r in m_rows:
         ws_flow.append([
-            r.get("month"),
-            r.get("cases"),
-            r.get("revenue"),
-            r.get("variable_costs"),
-            r.get("opex"),
-            r.get("net_cashflow"),
-            r.get("cumulative_cash"),
+            int(r.get("month") or 0),
+            int(r.get("leads") or 0),
+            int(r.get("cases_a") or 0),
+            int(r.get("cases_b") or 0),
+            float(r.get("revenue") or 0.0),
+            float(r.get("marketing_spend") or 0.0),
+            float(r.get("ebitda") or 0.0),
+            float(r.get("cumulative_cash") or 0.0),
         ])
 
     # Monte Carlo
