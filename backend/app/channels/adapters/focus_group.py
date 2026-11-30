@@ -5,7 +5,13 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from ..base import ChannelAdapter, ChannelConfig, ChannelRegistry, InteractionTopology
-from ._helpers import actor_fields, build_event, empty_result, now_iso, regional_greeting, select_diverse_actors, sentiment_and_objection
+from ._helpers import (
+    build_event,
+    empty_result,
+    evaluate_actor_for_channel,
+    now_iso,
+    select_diverse_actors,
+)
 
 
 BLOCKS = [
@@ -42,25 +48,25 @@ class FocusGroupAdapter(ChannelAdapter):
         session_id = f"fg_round_{round_num}"
 
         for turn_idx, actor in enumerate(panel):
-            af = actor_fields(actor)
-            sent, objection = sentiment_and_objection(af["attitude_segment"])
-            greet = regional_greeting(af["region_macro"])
+            ev_ctx = evaluate_actor_for_channel(actor, study_context, self.config.channel_id, round_num, turn_idx)
+            sent = ev_ctx["sentiment_score"]
+            objection = ev_ctx["objection_tag"]
+            obj_txt = (objection or "condiciones del servicio").replace("_", " ")
 
-            if af["attitude_segment"] in ("esceptico", "critico_hate"):
+            if ev_ctx["attitude_segment"] in ("esceptico", "critico_hate"):
                 msg = (
-                    f"{greet} yo difiero del optimismo de la mesa: en {af['city_name']} ({af['stratum_code']}), "
-                    f"pagar por adelantado en {topic} genera rechazo si no hay respaldo; "
-                    "¿qué garantía real existe si el proveedor o servicio incumple?"
+                    f"{ev_ctx['opening']} {ev_ctx['city_name']} ({ev_ctx['stratum_code']}), "
+                    f"sobre {topic} me preocupa {obj_txt}; ¿qué garantía concreta existe?"
                 )
-            elif af["attitude_segment"] == "promotor":
+            elif ev_ctx["attitude_segment"] == "promotor":
                 msg = (
-                    f"{greet} escuchando a los demás en la mesa, creo que {topic} sí aporta valor real "
-                    "cuando da orden, seguimiento claro y evita riesgos o pérdidas de tiempo."
+                    f"{ev_ctx['opening']} {ev_ctx['city_name']}: escuchando la mesa, {topic} aporta valor real "
+                    f"gracias a {ev_ctx['trust_signal']}."
                 )
             else:
                 msg = (
-                    f"{greet} en {af['stratum_code']} de {af['city_name']} depende mucho de si el precio o comisión "
-                    "es justo frente a las alternativas tradicionales del mercado."
+                    f"{ev_ctx['opening']} {ev_ctx['stratum_code']} de {ev_ctx['city_name']}: "
+                    f"depende de si la relación costo-beneficio frente a opciones actuales convence."
                 )
 
             ts = now_iso()
@@ -70,13 +76,13 @@ class FocusGroupAdapter(ChannelAdapter):
                     "block_name": block_name,
                     "round_num": round_num,
                     "turn_index": turn_idx,
-                    "actor_agent_id": af["actor_agent_id"],
-                    "actor_name": af["actor_name"],
-                    "city_divipola": af["city_divipola"],
-                    "city_name": af["city_name"],
-                    "stratum_code": af["stratum_code"],
-                    "region_macro": af["region_macro"],
-                    "attitude_segment": af["attitude_segment"],
+                    "actor_agent_id": ev_ctx["actor_agent_id"],
+                    "actor_name": ev_ctx["actor_name"],
+                    "city_divipola": ev_ctx["city_divipola"],
+                    "city_name": ev_ctx["city_name"],
+                    "stratum_code": ev_ctx["stratum_code"],
+                    "region_macro": ev_ctx["region_macro"],
+                    "attitude_segment": ev_ctx["attitude_segment"],
                     "content_text": msg,
                     "objection_tag": objection,
                     "consensus_signal": sent,
@@ -91,6 +97,9 @@ class FocusGroupAdapter(ChannelAdapter):
                     simulated_hour=simulated_hour,
                     action_type="FOCUS_GROUP_INTERVENTION",
                     content_text=msg,
+                    sentiment_override=sent,
+                    objection_override=objection,
+                    is_friction_override=ev_ctx["is_friction"],
                     metadata={"session_id": session_id, "block_name": block_name, "turn_index": turn_idx},
                 )
             )

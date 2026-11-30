@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from ..base import ChannelAdapter, ChannelConfig, ChannelRegistry, InteractionTopology
-from ._helpers import actor_fields, build_event, empty_result, select_diverse_actors
+from ._helpers import build_event, empty_result, evaluate_actor_for_channel, select_diverse_actors
 
 
 @ChannelRegistry.register
@@ -31,11 +31,11 @@ class LegacyTwitterAdapter(ChannelAdapter):
         result = empty_result()
         topic = study_context.get("topic_short", "esta propuesta")
         sample = select_diverse_actors(actors, limit=min(4, max(2, len(actors))), round_num=round_num)
-        for actor in sample:
-            af = actor_fields(actor)
+        for idx, actor in enumerate(sample):
+            ev_ctx = evaluate_actor_for_channel(actor, study_context, self.config.channel_id, round_num, idx)
+            obj_txt = (ev_ctx["objection_tag"] or "transparencia").replace("_", " ")
             msg = (
-                f"[{af['city_name']}] Debate abierto sobre {topic}: "
-                "el mercado exige transparencia total en costos, tiempos y garantías."
+                f"{ev_ctx['opening']} {ev_ctx['city_name']}: debate sobre {topic} enfocándose en {obj_txt} y {ev_ctx['trust_signal']}."
             )
             result["events"].append(
                 build_event(
@@ -45,6 +45,9 @@ class LegacyTwitterAdapter(ChannelAdapter):
                     simulated_hour=simulated_hour,
                     action_type="CREATE_POST",
                     content_text=msg,
+                    sentiment_override=ev_ctx["sentiment_score"],
+                    objection_override=ev_ctx["objection_tag"],
+                    is_friction_override=ev_ctx["is_friction"],
                 )
             )
         return result
@@ -73,11 +76,11 @@ class LegacyRedditAdapter(ChannelAdapter):
         result = empty_result()
         topic = study_context.get("topic_short", "este servicio")
         sample = select_diverse_actors(actors, limit=min(4, max(2, len(actors))), round_num=round_num)
-        for actor in sample:
-            af = actor_fields(actor)
+        for idx, actor in enumerate(sample):
+            ev_ctx = evaluate_actor_for_channel(actor, study_context, self.config.channel_id, round_num, idx)
+            obj_txt = (ev_ctx["objection_tag"] or "propuesta de valor").replace("_", " ")
             msg = (
-                f"Hilo de análisis ({af['city_name']}, {af['stratum_code']}): evaluar si el valor y la propuesta de {topic} "
-                "resuelven realmente la fricción frente a las alternativas actuales."
+                f"{ev_ctx['opening']} {ev_ctx['city_name']} ({ev_ctx['stratum_code']}): hilo analizando {topic} frente a {obj_txt}."
             )
             result["events"].append(
                 build_event(
@@ -87,6 +90,9 @@ class LegacyRedditAdapter(ChannelAdapter):
                     simulated_hour=simulated_hour,
                     action_type="CREATE_COMMENT",
                     content_text=msg,
+                    sentiment_override=ev_ctx["sentiment_score"],
+                    objection_override=ev_ctx["objection_tag"],
+                    is_friction_override=ev_ctx["is_friction"],
                 )
             )
         return result

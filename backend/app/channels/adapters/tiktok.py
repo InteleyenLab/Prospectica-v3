@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from ..base import ChannelAdapter, ChannelConfig, ChannelRegistry, InteractionTopology
-from ._helpers import actor_fields, build_event, empty_result, now_iso, select_diverse_actors
+from ._helpers import build_event, empty_result, evaluate_actor_for_channel, now_iso, select_diverse_actors
 
 
 @ChannelRegistry.register
@@ -31,14 +31,14 @@ class TikTokAdapter(ChannelAdapter):
         topic = study_context.get("topic_short", "este producto o servicio")
         sample = select_diverse_actors(actors, limit=min(5, max(2, len(actors))), round_num=round_num)
         ts = now_iso()
-        for actor in sample:
-            af = actor_fields(actor)
-            is_critic = af["attitude_segment"] in ("esceptico", "critico_hate")
+        for idx, actor in enumerate(sample):
+            ev_ctx = evaluate_actor_for_channel(actor, study_context, self.config.channel_id, round_num, idx)
+            is_critic = ev_ctx["attitude_segment"] in ("esceptico", "critico_hate")
+            obj_txt = (ev_ctx["objection_tag"] or "falta de pruebas").replace("_", " ")
             msg = (
-                f"En {af['city_name']} vemos muchos videos promocionando servicios nuevos; ¿tienen respaldo real con {topic} "
-                "o es puro gancho para pedir datos?"
+                f"{ev_ctx['opening']} {ev_ctx['city_name']}: viendo {topic} en TikTok, ¿responden ante {obj_txt} o es solo publicidad?"
                 if is_critic
-                else f"Buen dato ese resumen de cómo funciona {topic} en {af['city_name']}, guardado."
+                else f"{ev_ctx['opening']} {ev_ctx['city_name']}: buen video mostrando cómo funciona {topic} con {ev_ctx['trust_signal']}."
             )
             result["events"].append(
                 build_event(
@@ -48,6 +48,9 @@ class TikTokAdapter(ChannelAdapter):
                     simulated_hour=simulated_hour,
                     action_type="TIKTOK_COMMENT",
                     content_text=msg,
+                    sentiment_override=ev_ctx["sentiment_score"],
+                    objection_override=ev_ctx["objection_tag"],
+                    is_friction_override=ev_ctx["is_friction"],
                     metadata={"video_script_card": f"Hook 3s: Conoce {topic}"},
                 )
             )
@@ -56,11 +59,11 @@ class TikTokAdapter(ChannelAdapter):
                     "channel_id": self.config.channel_id,
                     "round_num": round_num,
                     "simulated_hour": simulated_hour,
-                    "actor_agent_id": af["actor_agent_id"],
-                    "actor_name": af["actor_name"],
-                    "city_divipola": af["city_divipola"],
-                    "stratum_code": af["stratum_code"],
-                    "region_macro": af["region_macro"],
+                    "actor_agent_id": ev_ctx["actor_agent_id"],
+                    "actor_name": ev_ctx["actor_name"],
+                    "city_divipola": ev_ctx["city_divipola"],
+                    "stratum_code": ev_ctx["stratum_code"],
+                    "region_macro": ev_ctx["region_macro"],
                     "piece_format": "short_vertical_video_30s",
                     "time_slot": f"{simulated_hour:02d}:00",
                     "recall_score": 0.72,

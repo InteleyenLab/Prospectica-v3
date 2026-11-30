@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from ..base import ChannelAdapter, ChannelConfig, ChannelRegistry, InteractionTopology
-from ._helpers import actor_fields, build_event, empty_result, now_iso, select_diverse_actors
+from ._helpers import build_event, empty_result, evaluate_actor_for_channel, now_iso, select_diverse_actors
 
 TV_SLOTS = ["mañana", "noticiero_mediodia", "prime_noche"]
 
@@ -33,13 +33,13 @@ class TVAdapter(ChannelAdapter):
         slot = TV_SLOTS[(round_num - 1) % len(TV_SLOTS)]
         sample = select_diverse_actors(actors, limit=min(5, max(2, len(actors))), round_num=round_num)
         ts = now_iso()
-        for actor in sample:
-            af = actor_fields(actor)
-            is_critic = af["attitude_segment"] in ("esceptico", "critico_hate")
+        for idx, actor in enumerate(sample):
+            ev_ctx = evaluate_actor_for_channel(actor, study_context, self.config.channel_id, round_num, idx)
+            is_critic = ev_ctx["attitude_segment"] in ("esceptico", "critico_hate")
             msg = (
-                f"[TV {slot} - {af['city_name']}] Salir en noticiero da algo más de respaldo, pero igual reviso opiniones reales."
+                f"{ev_ctx['opening']} {ev_ctx['city_name']} (TV {slot}): salir en noticiero da visibilidad a {ev_ctx['project_name']}, pero reviso opiniones reales."
                 if is_critic
-                else f"[TV {slot} - {af['city_name']}] Ver la nota en TV regional da confianza a familias que no manejan seguros."
+                else f"{ev_ctx['opening']} {ev_ctx['city_name']} (TV {slot}): la nota sobre {ev_ctx['project_name']} transmite confianza gracias a {ev_ctx['trust_signal']}."
             )
             result["events"].append(
                 build_event(
@@ -49,6 +49,9 @@ class TVAdapter(ChannelAdapter):
                     simulated_hour=simulated_hour,
                     action_type="TV_SEGMENT_REACTION",
                     content_text=msg,
+                    sentiment_override=ev_ctx["sentiment_score"],
+                    objection_override=ev_ctx["objection_tag"],
+                    is_friction_override=ev_ctx["is_friction"],
                     metadata={"time_slot": slot},
                 )
             )
@@ -57,11 +60,11 @@ class TVAdapter(ChannelAdapter):
                     "channel_id": self.config.channel_id,
                     "round_num": round_num,
                     "simulated_hour": simulated_hour,
-                    "actor_agent_id": af["actor_agent_id"],
-                    "actor_name": af["actor_name"],
-                    "city_divipola": af["city_divipola"],
-                    "stratum_code": af["stratum_code"],
-                    "region_macro": af["region_macro"],
+                    "actor_agent_id": ev_ctx["actor_agent_id"],
+                    "actor_name": ev_ctx["actor_name"],
+                    "city_divipola": ev_ctx["city_divipola"],
+                    "stratum_code": ev_ctx["stratum_code"],
+                    "region_macro": ev_ctx["region_macro"],
                     "piece_format": "tv_spot_30s",
                     "time_slot": slot,
                     "recall_score": 0.76,

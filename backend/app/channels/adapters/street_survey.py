@@ -5,8 +5,15 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
+from ...services.agent_survey_runner import AgentSurveyRunner, RespondentTask
+from ...services.demographic_sampler import DemographicAllocation
 from ..base import ChannelAdapter, ChannelConfig, ChannelRegistry, InteractionTopology
-from ._helpers import actor_fields, build_event, empty_result, now_iso, select_diverse_actors, sentiment_and_objection
+from ._helpers import (
+    build_event,
+    empty_result,
+    evaluate_actor_for_channel,
+    select_diverse_actors,
+)
 
 INTERCEPT_POINTS = ["plaza_mercado", "centro_comercial", "paradero_transporte", "evento_feria"]
 
@@ -33,68 +40,92 @@ class StreetSurveyAdapter(ChannelAdapter):
         result = empty_result()
         topic = study_context.get("topic_short", "este servicio o producto")
         ladder = sorted(int(p) for p in (study_context.get("price_ladder_cop") or [35000, 50000, 70000, 100000, 140000]) if p)
-        ref_price = float(ladder[len(ladder) // 2]) if ladder else 50000.0
         sample = select_diverse_actors(actors, limit=min(6, max(3, len(actors))), round_num=round_num)
+        runner = AgentSurveyRunner(use_live_llm=False)
 
         for idx, actor in enumerate(sample):
-            af = actor_fields(actor)
+            ev_ctx = evaluate_actor_for_channel(actor, study_context, self.config.channel_id, round_num, idx)
             point = INTERCEPT_POINTS[(idx + round_num) % len(INTERCEPT_POINTS)]
-            _, objection = sentiment_and_objection(af["attitude_segment"])
+            objection = ev_ctx["objection_tag"]
+            tier = int(actor.get("wealth_tier_norm") or 3)
+            alloc = DemographicAllocation(
+                slot_index=idx,
+                country_code=str(actor.get("country_code") or "co"),
+                country_name=str(actor.get("country_name") or "Colombia"),
+                city_name=ev_ctx["city_name"],
+                divipola_code=ev_ctx["city_divipola"],
+                region_macro=ev_ctx["region_macro"],
+                stratum_code=ev_ctx["stratum_code"],
+                wealth_tier_norm=tier,
+                income_band_local=str(actor.get("income_band_local") or ""),
+                static_archetype_code=str(actor.get("static_archetype_code") or "ROLO_PRAGMATICO"),
+                static_archetype_name=str(actor.get("static_archetype_name") or "Urbano"),
+                dynamic_study_role=str(actor.get("dynamic_study_role") or "ConsumidorFinal"),
+                attitude_segment=ev_ctx["attitude_segment"],
+                stance=str(actor.get("stance") or "neutral"),
+                age=int(actor.get("age") or 34),
+                gender=str(actor.get("gender") or "male"),
+                income_cop=int(actor.get("income_cop") or tier * 950_000),
+                psychographic_traits=dict(actor.get("psychographic_traits") or {}),
+            )
+            _, model_fam, model_name = runner._select_model_for_slot(idx + round_num)
+            task = RespondentTask(
+                allocation=alloc,
+                study_context=study_context,
+                price_ladder=[float(p) for p in ladder],
+                seed=round_num * 100 + idx * 17 + ev_ctx["actor_agent_id"],
+                slot_index=idx,
+                model_name=model_name,
+                model_family=model_fam,
+            )
+            eval_res = runner.evaluate_task(task)
 
-            if af["attitude_segment"] == "critico_hate" and idx % 3 == 0:
+            if ev_ctx["attitude_segment"] == "critico_hate" and idx % 3 == 0:
                 status = "refused"
-                text = f"[{point} - {af['city_name']}] No tengo tiempo para encuestas sobre {topic}, gracias."
+                text = f"{ev_ctx['opening']} {ev_ctx['city_name']} ({point}): no tengo tiempo para encuestas sobre {topic}, gracias."
             elif idx % 5 == 4:
                 status = "time_pressure"
-                text = f"[{point} - {af['city_name']}] Voy de afán pal trabajo: máximo pagaría COP {int(ref_price):,} por {topic} si es confiable."
+                text = (
+                    f"{ev_ctx['opening']} {ev_ctx['city_name']} ({point}): voy de afán, máximo consideraría "
+                    f"COP {int(eval_res['vw_expensive']):,} por {topic}."
+                )
             else:
                 status = "completed"
-                text = (
-                    f"[{point} - {af['city_name']}, {af['stratum_code']}] Si explican sin enredos cómo funciona {topic} "
-                    "y cumplen lo prometido, lo pensaría."
-                )
-
-            ts = now_iso()
-            tier = int(actor.get("wealth_tier_norm") or 3)
-            tier_mult = {1: 0.65, 2: 0.85, 3: 1.0, 4: 1.30, 5: 1.70}.get(tier, 1.0)
-            base_price = ref_price * tier_mult
-            gg_grid = {
-                str(p): round(max(0.05, min(0.95, 0.80 - 0.55 * (i / max(1, len(ladder) - 1)))), 2)
-                for i, p in enumerate(ladder)
-            }
+                text = eval_res["verbatim_response"]
 
             result["survey_responses"].append(
                 {
-                    "respondent_id": f"street_{round_num}_{af['actor_agent_id']}",
-                    "actor_agent_id": af["actor_agent_id"],
+                    "respondent_id": f"street_{round_num}_{ev_ctx['actor_agent_id']}",
+                    "actor_agent_id": ev_ctx["actor_agent_id"],
                     "channel_origin": "street_survey",
                     "status": status,
-                    "city_divipola": af["city_divipola"],
-                    "city_name": af["city_name"],
-                    "region_macro": af["region_macro"],
-                    "stratum_code": af["stratum_code"],
+                    "city_divipola": ev_ctx["city_divipola"],
+                    "city_name": ev_ctx["city_name"],
+                    "region_macro": ev_ctx["region_macro"],
+                    "stratum_code": ev_ctx["stratum_code"],
                     "wealth_tier_norm": tier,
                     "age": int(actor.get("age") or 34),
                     "gender": str(actor.get("gender") or "male"),
                     "dynamic_study_role": str(actor.get("dynamic_study_role") or "ConsumidorFinal"),
-                    "attitude_segment": af["attitude_segment"],
-                    "pain_score": 8 if af["attitude_segment"] != "promotor" else 6,
-                    "trust_score": 3 if af["attitude_segment"] in ("esceptico", "critico_hate") else 7,
-                    "nps_score": 3 if af["attitude_segment"] in ("esceptico", "critico_hate") else 8,
-                    "csat_score": 2 if af["attitude_segment"] in ("esceptico", "critico_hate") else 4,
-                    "ces_score": 4,
-                    "vw_too_cheap": round(base_price * 0.35, 0),
-                    "vw_cheap": round(base_price * 0.65, 0),
-                    "vw_expensive": round(base_price * 1.15, 0),
-                    "vw_too_expensive": round(base_price * 1.75, 0),
-                    "nms_intent_cheap": 4 if af["attitude_segment"] == "promotor" else 3,
-                    "nms_intent_expensive": 2 if af["attitude_segment"] in ("esceptico", "critico_hate") else 3,
-                    "gg_grid_json": json.dumps(gg_grid),
+                    "attitude_segment": ev_ctx["attitude_segment"],
+                    "pain_score": eval_res["pain_score"],
+                    "trust_score": eval_res["trust_score"],
+                    "nps_score": eval_res["nps_score"],
+                    "csat_score": eval_res["csat_score"],
+                    "ces_score": eval_res["ces_score"],
+                    "vw_too_cheap": eval_res["vw_too_cheap"],
+                    "vw_cheap": eval_res["vw_cheap"],
+                    "vw_expensive": eval_res["vw_expensive"],
+                    "vw_too_expensive": eval_res["vw_too_expensive"],
+                    "nms_intent_cheap": eval_res["nms_intent_cheap"],
+                    "nms_intent_expensive": eval_res["nms_intent_expensive"],
+                    "gg_grid_json": json.dumps(eval_res["gg_grid"]),
                     "preferred_channel": point,
-                    "main_objection": objection or "ninguna",
+                    "main_objection": eval_res["main_objection"],
                     "verbatim_response": text,
                     "respondent_weight": 1.0,
-                    "created_at": ts,
+                    "generation_mode": eval_res["generation_mode"],
+                    "created_at": eval_res["created_at"],
                 }
             )
             result["events"].append(
@@ -105,6 +136,9 @@ class StreetSurveyAdapter(ChannelAdapter):
                     simulated_hour=simulated_hour,
                     action_type=f"STREET_INTERCEPT_{status.upper()}",
                     content_text=text,
+                    sentiment_override=ev_ctx["sentiment_score"],
+                    objection_override=objection,
+                    is_friction_override=ev_ctx["is_friction"],
                     metadata={"intercept_point": point, "status": status},
                 )
             )

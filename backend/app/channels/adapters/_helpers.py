@@ -5,11 +5,12 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from ...services.agent_survey_runner import _DIVERSE_OPENINGS, _extract_domain_profile
 from ..base import ChannelEvent
 
 OBJECTION_BY_ATTITUDE: Dict[str, Optional[str]] = {
-    "esceptico": "desconfianza_pago_anticipado",
-    "critico_hate": "temor_estafa_o_tramite_inutil",
+    "esceptico": "requiere_validacion_valor_y_garantia",
+    "critico_hate": "escepticismo_cumplimiento_promesa",
     "outlier": "prefiere_alternativa_tradicional",
     "neutral": None,
     "promotor": None,
@@ -60,14 +61,50 @@ def actor_fields(actor: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def regional_greeting(region_macro: str, slot_index: int = 0) -> str:
-    pool = REGIONAL_PREFIX.get(region_macro) or [
-        "En mi experiencia,",
-        "Revisando el costo-beneficio,",
-        "Desde mi punto de vista,",
-        "Siendo realista con el bolsillo,",
-        "Antes de comprometerme,",
-    ]
-    return pool[slot_index % len(pool)]
+    pool = REGIONAL_PREFIX.get(region_macro)
+    base_pool = list(_DIVERSE_OPENINGS) + (list(pool) if pool else [])
+    return base_pool[slot_index % len(base_pool)]
+
+
+def evaluate_actor_for_channel(
+    actor: Dict[str, Any],
+    study_context: Dict[str, Any],
+    channel_id: str,
+    round_num: int,
+    slot_index: int,
+) -> Dict[str, Any]:
+    """Deriva sentimiento, objeción de dominio y apertura diversa desde actor + StudyContext (BK-23)."""
+    af = actor_fields(actor)
+    att = af["attitude_segment"]
+    domain_prof = _extract_domain_profile(study_context)
+    objs = domain_prof["domain_objections"]
+    topic = str((study_context or {}).get("topic_short") or domain_prof["project_name"])
+    pay_mech = str((study_context or {}).get("payment_mechanism") or "el esquema de pago propuesto")
+    trust_sigs = (study_context or {}).get("trust_signals") or []
+    trust_sig = str(trust_sigs[slot_index % len(trust_sigs)]) if isinstance(trust_sigs, list) and trust_sigs else "respaldo verificable"
+
+    base_sent = {"promotor": 0.65, "neutral": 0.08, "esceptico": -0.45, "critico_hate": -0.78, "outlier": -0.25}.get(att, -0.1)
+    if att in ("esceptico", "critico_hate", "outlier"):
+        obj_tag: Optional[str] = objs[(af["actor_agent_id"] + round_num + slot_index) % len(objs)]
+    else:
+        obj_tag = None
+
+    opening = _DIVERSE_OPENINGS[(af["actor_agent_id"] * 5 + round_num * 3 + slot_index * 7 + len(channel_id)) % len(_DIVERSE_OPENINGS)]
+    is_friction = obj_tag is not None and (
+        att in ("critico_hate", "esceptico") or ((af["actor_agent_id"] + slot_index + len(channel_id)) % 5 == 0)
+    )
+    return {
+        **af,
+        "topic": topic,
+        "project_name": domain_prof["project_name"],
+        "domain": domain_prof["domain"],
+        "payment_mechanism": pay_mech,
+        "trust_signal": trust_sig,
+        "sentiment_score": base_sent,
+        "objection_tag": obj_tag,
+        "is_friction": is_friction,
+        "opening": opening,
+    }
 
 
 def sentiment_and_objection(attitude: str) -> Tuple[float, Optional[str]]:
@@ -76,9 +113,9 @@ def sentiment_and_objection(attitude: str) -> Tuple[float, Optional[str]]:
     if attitude == "neutral":
         return 0.05, None
     if attitude == "esceptico":
-        return -0.45, "desconfianza_pago_anticipado"
+        return -0.45, "requiere_validacion_valor_y_garantia"
     if attitude == "critico_hate":
-        return -0.80, "temor_estafa_o_tramite_inutil"
+        return -0.80, "escepticismo_cumplimiento_promesa"
     return -0.25, "prefiere_alternativa_tradicional"
 
 

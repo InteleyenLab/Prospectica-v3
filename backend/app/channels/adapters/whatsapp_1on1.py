@@ -1,11 +1,17 @@
-"""Adaptador 1: WhatsApp 1-a-1 con notas de voz simuladas y fricción Nequi/Daviplata/PSE."""
+"""Adaptador 1: WhatsApp 1-a-1 con notas de voz simuladas y consulta directa."""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List
 
 from ..base import ChannelAdapter, ChannelConfig, ChannelRegistry, InteractionTopology
-from ._helpers import actor_fields, build_event, empty_result, now_iso, regional_greeting, select_diverse_actors, sentiment_and_objection
+from ._helpers import (
+    build_event,
+    empty_result,
+    evaluate_actor_for_channel,
+    now_iso,
+    select_diverse_actors,
+)
 
 
 @ChannelRegistry.register
@@ -16,7 +22,7 @@ class WhatsApp1on1Adapter(ChannelAdapter):
         category="conversacional",
         topology=InteractionTopology.PRIVATE_THREAD,
         supports_media_exposure=False,
-        description="Simula conversaciones privadas 1-a-1, audios transcritos y fricciones de pago Nequi/Daviplata/PSE.",
+        description="Simula conversaciones privadas 1-a-1, audios transcritos y dudas directas sobre el servicio.",
         peak_hours=[7, 8, 9, 12, 13, 18, 19, 20, 21],
     )
 
@@ -28,49 +34,45 @@ class WhatsApp1on1Adapter(ChannelAdapter):
         simulated_hour: int,
     ) -> Dict[str, Any]:
         result = empty_result()
-        topic = study_context.get("topic_short", "este servicio o producto")
         sample = select_diverse_actors(actors, limit=min(6, max(3, len(actors))), round_num=round_num)
 
         for idx, actor in enumerate(sample):
-            af = actor_fields(actor)
-            _, objection = sentiment_and_objection(af["attitude_segment"])
-            greet = regional_greeting(af["region_macro"], slot_index=idx)
+            ev_ctx = evaluate_actor_for_channel(actor, study_context, self.config.channel_id, round_num, idx)
+            objection = ev_ctx["objection_tag"]
             is_voice = idx % 2 == 1
-            payment_method = ["Nequi", "Daviplata", "PSE", "efectivo/Efecty"][idx % 4]
-            friction_tag = (
-                f"desconfianza_transferencia_{payment_method}"
-                if af["attitude_segment"] in ("esceptico", "critico_hate")
-                else "consulta_enlace_pse"
-            )
+            topic = ev_ctx["topic"]
+            pay_mech = ev_ctx["payment_mechanism"]
+            trust_sig = ev_ctx["trust_signal"]
+            friction_tag = f"objecion_{objection}" if objection else "consulta_condiciones"
 
-            if af["attitude_segment"] in ("esceptico", "critico_hate"):
+            if ev_ctx["attitude_segment"] in ("esceptico", "critico_hate"):
+                obj_txt = (objection or "falta de respaldo").replace("_", " ")
                 msg = (
-                    f"{greet} me piden pagar o usar {payment_method} para {topic}, "
-                    f"pero aquí en {af['city_name']} uno ve mucho tumbe. ¿Dónde está el NIT, los términos claros "
-                    "y quién responde si algo no sale como prometen?"
+                    f"{ev_ctx['opening']} {ev_ctx['city_name']}: viendo {topic}, "
+                    f"mi principal duda es {obj_txt}. ¿Qué respaldo real muestran con {trust_sig}?"
                 )
-            elif af["attitude_segment"] == "promotor":
+            elif ev_ctx["attitude_segment"] == "promotor":
                 msg = (
-                    f"{greet} sí me interesa usar {topic} si me da claridad y respaldo real. "
-                    f"Si aceptan {payment_method} y atienden rápido por WhatsApp, le hago."
+                    f"{ev_ctx['opening']} {ev_ctx['city_name']}: sí probaría {topic} si atienden rápido por WhatsApp "
+                    f"y cumplen con {trust_sig} usando {pay_mech}."
                 )
             else:
                 msg = (
-                    f"{greet} ¿el valor o tarifa de {topic} incluye todo el proceso o después cobran cargos ocultos? "
-                    f"Prefiero saber antes de transferir por {payment_method}."
+                    f"{ev_ctx['opening']} {ev_ctx['city_name']}: ¿el valor de {topic} cubre todo lo prometido bajo {pay_mech} "
+                    "o existen condiciones adicionales?"
                 )
 
-            session_key = f"wa_{af['actor_agent_id']}_{af['city_divipola']}"
+            session_key = f"wa_{ev_ctx['actor_agent_id']}_{ev_ctx['city_divipola']}"
             ts = now_iso()
             result["whatsapp_sessions"].append(
                 {
                     "session_key": session_key,
-                    "actor_agent_id": af["actor_agent_id"],
-                    "actor_name": af["actor_name"],
-                    "city_divipola": af["city_divipola"],
-                    "city_name": af["city_name"],
-                    "stratum_code": af["stratum_code"],
-                    "region_macro": af["region_macro"],
+                    "actor_agent_id": ev_ctx["actor_agent_id"],
+                    "actor_name": ev_ctx["actor_name"],
+                    "city_divipola": ev_ctx["city_divipola"],
+                    "city_name": ev_ctx["city_name"],
+                    "stratum_code": ev_ctx["stratum_code"],
+                    "region_macro": ev_ctx["region_macro"],
                     "round_num": round_num,
                     "message_role": "citizen",
                     "message_type": "voice_note" if is_voice else "text",
@@ -90,6 +92,9 @@ class WhatsApp1on1Adapter(ChannelAdapter):
                     simulated_hour=simulated_hour,
                     action_type="WHATSAPP_VOICE_NOTE" if is_voice else "WHATSAPP_MESSAGE",
                     content_text=msg,
+                    sentiment_override=ev_ctx["sentiment_score"],
+                    objection_override=objection,
+                    is_friction_override=ev_ctx["is_friction"],
                     metadata={
                         "session_key": session_key,
                         "message_type": "voice_note" if is_voice else "text",

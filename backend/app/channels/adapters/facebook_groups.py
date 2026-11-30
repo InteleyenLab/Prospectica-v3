@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from ..base import ChannelAdapter, ChannelConfig, ChannelRegistry, InteractionTopology
-from ._helpers import actor_fields, build_event, empty_result, regional_greeting, select_diverse_actors
+from ._helpers import build_event, empty_result, evaluate_actor_for_channel, select_diverse_actors
 
 
 @ChannelRegistry.register
@@ -30,18 +30,18 @@ class FacebookGroupsAdapter(ChannelAdapter):
         result = empty_result()
         topic = study_context.get("topic_short", "esta propuesta")
         sample = select_diverse_actors(actors, limit=min(5, max(2, len(actors))), round_num=round_num)
-        for actor in sample:
-            af = actor_fields(actor)
-            greet = regional_greeting(af["region_macro"])
-            if af["attitude_segment"] in ("esceptico", "critico_hate"):
+        for idx, actor in enumerate(sample):
+            ev_ctx = evaluate_actor_for_channel(actor, study_context, self.config.channel_id, round_num, idx)
+            obj_txt = (ev_ctx["objection_tag"] or "costo beneficio").replace("_", " ")
+            if ev_ctx["attitude_segment"] in ("esceptico", "critico_hate"):
                 msg = (
-                    f"{greet} ojo en el grupo de {af['city_name']}: ¿alguien ya ha probado {topic}? "
-                    "A veces cobran tarifas o comisiones que no justifican el beneficio frente a hacerlo directo."
+                    f"{ev_ctx['opening']} {ev_ctx['city_name']}: ¿alguien ya probó {topic}? "
+                    f"Preocupa {obj_txt} frente a opciones locales."
                 )
             else:
                 msg = (
-                    f"{greet} en mi comunidad de {af['city_name']} están comentando sobre {topic}; "
-                    "si cumple con transparencia en precios y respaldo verificable, sí resuelve un problema real."
+                    f"{ev_ctx['opening']} {ev_ctx['city_name']}: en el grupo comentan que {topic} "
+                    f"resuelve bien si cumplen con {ev_ctx['trust_signal']}."
                 )
             result["events"].append(
                 build_event(
@@ -51,7 +51,10 @@ class FacebookGroupsAdapter(ChannelAdapter):
                     simulated_hour=simulated_hour,
                     action_type="FB_GROUP_COMMENT",
                     content_text=msg,
-                    metadata={"group_scope": f"Comunidad_{af['city_name']}"},
+                    sentiment_override=ev_ctx["sentiment_score"],
+                    objection_override=ev_ctx["objection_tag"],
+                    is_friction_override=ev_ctx["is_friction"],
+                    metadata={"group_scope": f"Comunidad_{ev_ctx['city_name']}"},
                 )
             )
         return result
