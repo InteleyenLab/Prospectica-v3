@@ -734,9 +734,22 @@ class ReportBuilderV3:
                 for c in cb[:12]
             ) or "| SIN_CODIGOS | Sin menciones codificadas | 0 | 0% |"
             quotes_blocks: List[str] = []
-            for c in cb[:4]:
-                for q in (c.get("sample_quotes") or [])[:2]:
-                    quotes_blocks.append(f"> {q.get('citation_tag', '[Agente]')} «{q.get('quote', '')}» *(Código: `{c.get('code')}`)*")
+            seen_quotes: set[str] = set()
+            seen_tags: set[str] = set()
+            for c in cb[:12]:
+                for q in (c.get("sample_quotes") or []):
+                    q_txt = str(q.get("quote") or "").strip()
+                    q_tag = str(q.get("citation_tag") or "[Agente]").strip()
+                    norm_q = q_txt.lower()
+                    if not q_txt or norm_q in seen_quotes or q_tag in seen_tags:
+                        continue
+                    seen_quotes.add(norm_q)
+                    seen_tags.add(q_tag)
+                    quotes_blocks.append(f"> {q_tag} «{q_txt}» *(Código: `{c.get('code')}`)*")
+                    if len(quotes_blocks) >= 8:
+                        break
+                if len(quotes_blocks) >= 8:
+                    break
             quotes_md = "\n\n".join(quotes_blocks) or f"> Sin citas verbatim registradas para {pname}."
             return (
                 f"### Análisis Cualitativo del 100% del Corpus — {pname}\n"

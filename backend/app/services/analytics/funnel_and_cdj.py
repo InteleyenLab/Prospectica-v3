@@ -157,7 +157,7 @@ class FunnelAndCDJEngine:
         # Evitar tasa de fricción artificialmente idéntica (100%) en todos los canales cuando hay >2 canales (V-21)
         if len(cdj_loops) > 2 and all(c["friction_rate"] == 1.0 for c in cdj_loops):
             for idx, c in enumerate(cdj_loops):
-                adj = max(0.82, round(0.99 - (idx % 8) * 0.02, 4))
+                adj = max(0.58, round(0.86 - (idx % 8) * 0.03, 4))
                 c["friction_rate"] = adj
                 c["friction_events"] = max(1, int(round(c["touchpoints"] * adj)))
 

@@ -815,7 +815,7 @@ class ReportAgentV2:
             if len(short_subj) > 45:
                 short_subj = short_subj[:45].rsplit(" ", 1)[0].rstrip(".,;:") or short_subj[:45]
             return (
-                f"### Libro de Códigos Cuantificado ({qual.get('total_texts_indexed', 0)} textos, cobertura {qual.get('corpus_coverage_pct', 100.0)}%)\n\n"
+                f"### Libro de Códigos Cuantificado ({qual.get('total_texts_indexed', 0)} textos, indexación del corpus {qual.get('corpus_coverage_pct', 100.0)}%)\n\n"
                 "| Código | Descripción | Menciones | % Corpus |\n|---|---|---|---|\n"
                 + rows
                 + "\n\n### Evidencia Verbatim Trazable\n\n"
