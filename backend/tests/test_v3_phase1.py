@@ -53,10 +53,11 @@ def test_p1_calibration_anchors_gate_and_replica_stability():
             ]
         },
     }
-    # El banco por defecto (sin verificación humana) falla cerrado -> NO_EJECUTADO
+    # Un banco sin verificación humana falla cerrado -> NO_EJECUTADO
     closed_res = CalibrationEngine().evaluate_gate(
         bundle=bundle,
         study_context={"sector": "fintech", "geographic_scope": "Nacional"},
+        anchors_override=[{**a, "verified": False} for a in COLOMBIA_ANCHORS],
     )
     assert closed_res["executed"] is False
     assert closed_res["gate"] == "NO_EJECUTADO"

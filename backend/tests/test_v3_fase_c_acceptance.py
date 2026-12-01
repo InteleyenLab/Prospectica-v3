@@ -96,25 +96,53 @@ def test_t13_ledger_has_snapshot_and_content_hash_and_tam_independent(tmp_path: 
 
 
 def test_t13_calibration_anchor_probe_and_fail_closed_gate():
-    """T-13b (R-02): anchors.yaml con verified:false, AnchorProbe sobre población y gate cerrado."""
+    """T-13b (R-02 / F-12): anchors.yaml con >=15 anclas verificadas reales (snapshot + SHA-256), AnchorProbe y gate cerrado."""
     from app.services.calibration import AnchorProbe
 
-    anc_path = Path(__file__).resolve().parents[1] / "country_packs" / "co" / "anchors.yaml"
+    backend_dir = Path(__file__).resolve().parents[1]
+    anc_path = backend_dir / "country_packs" / "co" / "anchors.yaml"
     assert anc_path.exists(), "Debe existir backend/country_packs/co/anchors.yaml"
     yaml_anchors = yaml.safe_load(anc_path.read_text(encoding="utf-8")) or []
     assert isinstance(yaml_anchors, list) and len(yaml_anchors) >= 40
-    assert all(a.get("verified") is False for a in yaml_anchors)
+
+    verified_yaml = [a for a in yaml_anchors if a.get("verified") is True]
+    unverified_yaml = [a for a in yaml_anchors if a.get("verified") is False]
+    assert len(verified_yaml) >= 15, "F-12 requiere al menos 15 anclas verificadas en anchors.yaml"
+    assert all(a.get("value") is None for a in unverified_yaml), "Las anclas sin verificar deben mantener value: null"
+
+    # Toda ancla marcada verified: true debe tener captura real en disco y hash SHA-256 coincidente
+    for anc in verified_yaml:
+        assert anc.get("value") is not None
+        assert bool(str(anc.get("source_url") or "").strip())
+        assert bool(str(anc.get("retrieved_at") or "").strip())
+        snap_rel = str(anc.get("snapshot_path") or "").strip()
+        assert snap_rel, f"Falta snapshot_path en {anc.get('anchor_id')}"
+        snap_file = backend_dir / snap_rel
+        assert snap_file.exists(), f"No existe captura en disco para {anc.get('anchor_id')}: {snap_file}"
+        actual_sha = hashlib.sha256(snap_file.read_bytes()).hexdigest()
+        assert actual_sha == anc.get("content_hash"), f"SHA-256 no coincide para {anc.get('anchor_id')}"
 
     # Gate sin anclas verificadas falla cerrado -> NO_EJECUTADO
     bundle_dummy = {"cx_and_polarization": {"nps": {"promoters_pct": 40.0, "detractors_pct": 25.0}}}
+    unverified_override = [{**a, "verified": False} for a in yaml_anchors]
+    gate_closed = CalibrationEngine().evaluate_gate(
+        bundle=bundle_dummy,
+        study_context={"sector": "fintech", "geographic_scope": "Nacional"},
+        anchors_override=unverified_override,
+    )
+    assert gate_closed["executed"] is False
+    assert gate_closed["gate"] == "NO_EJECUTADO"
+    assert gate_closed["status"] == "NO_EJECUTADO"
+    assert gate_closed["verified_anchors_count"] == 0
+
+    # Con el banco real (>= 15 anclas verificadas), el gate por defecto ya se ejecuta
     gate_default = CalibrationEngine().evaluate_gate(
         bundle=bundle_dummy,
         study_context={"sector": "fintech", "geographic_scope": "Nacional"},
     )
-    assert gate_default["executed"] is False
-    assert gate_default["gate"] == "NO_EJECUTADO"
-    assert gate_default["status"] == "NO_EJECUTADO"
-    assert gate_default["verified_anchors_count"] == 0
+    assert gate_default["executed"] is True
+    assert gate_default["verified_anchors_count"] >= 15
+    assert gate_default["gate"] in ("APROBADO", "PARCIAL", "NO APROBADO")
 
     # AnchorProbe mide directamente sobre atributos reales de la población sintética
     pop_low_tier = PersonaEngineV2("co").generate_cohort(count=60, target_strata=["E1", "E2"], seed=101)["personas"]
