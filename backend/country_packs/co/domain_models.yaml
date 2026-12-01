@@ -1,0 +1,135 @@
+# Modelos paramétricos de dominio para simulación sintética en modo rules_domain (F-05)
+# Todo modelo aquí es un [SUPUESTO] explícito (assumption: true) y NO sustituye calibración con LLM ni datos reales.
+country_code: co
+version: "3.1.0"
+
+domain_models:
+  fintech:
+    assumption: true
+    label: "Fintech y pagos digitales"
+    no_domain_model: false
+    sector_keys: ["fintech", "fintech_escrow", "fintech_escrow_pagos", "pagos_digitales"]
+    justification: "Sensibilidad alta a exposición previa a fraude y confianza institucional en custodia o recaudo."
+    source: "Supuesto de modelado Prospéctica CO v3.1 basado en fricción de pagos digitales y contraentrega en Colombia."
+    unit_value_ratio: 0.0075
+    base_utility: 0.44
+    trust_sensitivity: 0.85
+    category_ceiling_cop: 28000.0
+    pain_base: 6.2
+    weights:
+      inst_trust: 0.28
+      digital_mat: 0.16
+      scam_exp: -0.34
+      risk_av: -0.20
+      openness: 0.0
+      price_sens: 0.0
+      tier_norm: 0.0
+    domain_objections:
+      - desconfianza_custodia_digital
+      - retencion_fondos_y_liberacion
+      - comision_sobre_venta
+      - temor_bloqueo_dinero_o_reclamo
+
+  servicios_mascotas:
+    assumption: true
+    label: "Servicios presenciales para mascotas"
+    no_domain_model: false
+    sector_keys: ["servicios_mascotas", "mascotas", "pet_services"]
+    justification: "Mayor valoración en hogares E3-E6 de ciudades principales; sensibilidad moderada a riesgo físico sobre la mascota."
+    source: "Supuesto de modelado Prospéctica CO v3.1 para servicios urbanos de cuidado de mascotas."
+    unit_value_ratio: 0.011
+    base_utility: 0.62
+    trust_sensitivity: 0.48
+    category_ceiling_cop: 38000.0
+    pain_base: 5.4
+    weights:
+      inst_trust: 0.0
+      digital_mat: 0.0
+      scam_exp: 0.0
+      risk_av: -0.16
+      openness: 0.22
+      price_sens: -0.10
+      tier_norm: 0.22
+    domain_objections:
+      - riesgo_soltura_o_accidente_mascota
+      - confianza_paseador_en_porteria
+      - dependencia_clima_y_horarios
+      - precio_por_paseo_vs_paseador_barrio
+
+  b2b_software:
+    assumption: true
+    label: "Software B2B / SaaS para PyMEs"
+    no_domain_model: false
+    sector_keys: ["b2b_software", "saas", "saas_b2b", "software_b2b"]
+    justification: "Adopción condicionada por madurez digital, integración operativa y aversión al riesgo en PyMEs."
+    source: "Supuesto de modelado Prospéctica CO v3.1 para herramientas digitales PyME en Colombia."
+    unit_value_ratio: 0.022
+    base_utility: 0.56
+    trust_sensitivity: 0.55
+    category_ceiling_cop: 42000.0
+    pain_base: 5.8
+    weights:
+      inst_trust: 0.0
+      digital_mat: 0.25
+      scam_exp: 0.0
+      risk_av: -0.18
+      openness: 0.0
+      price_sens: 0.0
+      tier_norm: 0.14
+    domain_objections:
+      - curva_aprendizaje_equipo
+      - costo_mensual_vs_planilla_manual
+      - integracion_con_contabilidad_actual
+      - soporte_y_estabilidad_plataforma
+
+  movilidad:
+    assumption: true
+    label: "Movilidad, logística y asistencia vial"
+    no_domain_model: false
+    sector_keys: ["movilidad", "mobility_logistics", "logistica", "transporte"]
+    justification: "Sensibilidad a tiempos de respuesta, cobertura territorial y transparencia tarifaria."
+    source: "Supuesto de modelado Prospéctica CO v3.1 para servicios de movilidad urbana y entregas."
+    unit_value_ratio: 0.012
+    base_utility: 0.54
+    trust_sensitivity: 0.60
+    category_ceiling_cop: 42000.0
+    pain_base: 5.6
+    weights:
+      inst_trust: 0.14
+      digital_mat: 0.12
+      scam_exp: -0.10
+      risk_av: -0.18
+      openness: 0.10
+      price_sens: -0.10
+      tier_norm: 0.0
+    domain_objections:
+      - demora_en_recogida_o_ruta
+      - cobertura_fuera_de_zona_central
+      - tarifa_dinamica_en_hora_pico
+      - respaldo_ante_dano_o_perdida
+
+  general_service:
+    assumption: true
+    label: "sin modelo de dominio"
+    no_domain_model: true
+    sector_keys: ["general", "general_service"]
+    justification: "Fallback neutro cuando no existe un modelo de dominio parametrizado ni evaluación en vivo con LLM; techo de confianza degradado a Grado D."
+    source: "Supuesto base neutro Prospéctica CO v3.1 (sin modelo específico de sector)."
+    unit_value_ratio: 0.013
+    base_utility: 0.52
+    trust_sensitivity: 0.52
+    category_ceiling_cop: 42000.0
+    pain_base: 5.5
+    weights:
+      inst_trust: 0.18
+      digital_mat: 0.0
+      scam_exp: 0.0
+      risk_av: -0.22
+      openness: 0.20
+      price_sens: 0.0
+      tier_norm: 0.0
+    domain_objections:
+      - relacion_precio_beneficio
+      - duda_cumplimiento_promesa
+      - falta_referencias_locales
+      - preferencia_alternativa_manual

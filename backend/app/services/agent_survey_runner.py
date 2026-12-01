@@ -9,7 +9,10 @@ import random
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
+
+import yaml
 
 from ..llm.gateway import (
     UnifiedLLMGateway,
@@ -64,96 +67,56 @@ class RespondentTask:
     persona: Optional[Dict[str, Any]] = None
 
 
+_DOMAIN_MODELS_CACHE: Optional[Dict[str, Any]] = None
+
+
+def _load_domain_models() -> Dict[str, Any]:
+    """Carga domain_models.yaml con supuestos parametrizados explícitos (F-05)."""
+    global _DOMAIN_MODELS_CACHE
+    if _DOMAIN_MODELS_CACHE is not None:
+        return _DOMAIN_MODELS_CACHE
+    yaml_path = Path(__file__).resolve().parents[2] / "country_packs" / "co" / "domain_models.yaml"
+    if yaml_path.exists():
+        loaded = yaml.safe_load(yaml_path.read_text(encoding="utf-8")) or {}
+        if isinstance(loaded, dict) and isinstance(loaded.get("domain_models"), dict):
+            _DOMAIN_MODELS_CACHE = loaded["domain_models"]
+            return _DOMAIN_MODELS_CACHE
+    _DOMAIN_MODELS_CACHE = {}
+    return _DOMAIN_MODELS_CACHE
+
+
 def _extract_domain_profile(study_context: Dict[str, Any]) -> Dict[str, Any]:
-    """Extrae señales de dominio sin asumir COFRE ni seguros por defecto."""
+    """Resuelve modelo de dominio desde domain_models.yaml por clave exacta, sin ramificar por palabras clave de la idea (Regla 15)."""
     sctx = study_context or {}
-    text = " ".join(
-        str(sctx.get(k) or "")
-        for k in (
-            "project_name",
-            "topic_short",
-            "sector",
-            "category",
-            "offer_summary",
-            "problem_statement",
-            "payment_mechanism",
-        )
-    ).lower()
+    models = _load_domain_models()
 
-    is_fintech_escrow = any(
-        kw in text for kw in ("escrow", "custodia", "cofre", "fintech", "contraentrega", "retiene el dinero", "pasarela")
-    )
-    is_pet_care = any(
-        kw in text for kw in ("perro", "mascota", "pasea", "paseador", "veterin", "canin", "parque")
-    )
-    is_saas_b2b = any(
-        kw in text for kw in ("saas", "software", "empresa", "pyme", "b2b", "crm", "factur", "erp")
-    )
-    is_mobility = any(kw in text for kw in ("moto", "vehic", "movilidad", "transporte", "domicilio", "envío"))
+    candidate_keys: List[str] = []
+    for field in ("domain_model_id", "sector", "category"):
+        raw_val = str(sctx.get(field) or "").strip().lower()
+        if raw_val:
+            candidate_keys.append(raw_val)
 
-    if is_pet_care:
-        domain = "pet_services"
-        unit_value_ratio = 0.011
-        base_utility = 0.62
-        trust_sensitivity = 0.48
-        domain_objections = [
-            "riesgo_soltura_o_accidente_mascota",
-            "confianza_paseador_en_porteria",
-            "dependencia_clima_y_horarios",
-            "precio_por_paseo_vs_paseador_barrio",
-        ]
-    elif is_fintech_escrow:
-        domain = "fintech_escrow"
-        unit_value_ratio = 0.0075
-        base_utility = 0.44
-        trust_sensitivity = 0.85
-        domain_objections = [
-            "desconfianza_custodia_digital",
-            "retencion_fondos_y_liberacion",
-            "comision_sobre_venta",
-            "temor_bloqueo_dinero_o_reclamo",
-        ]
-    elif is_saas_b2b:
-        domain = "b2b_software"
-        unit_value_ratio = 0.022
-        base_utility = 0.56
-        trust_sensitivity = 0.55
-        domain_objections = [
-            "curva_aprendizaje_equipo",
-            "costo_mensual_vs_planilla_manual",
-            "integracion_con_contabilidad_actual",
-            "soporte_y_estabilidad_plataforma",
-        ]
-    elif is_mobility:
-        domain = "mobility_logistics"
-        unit_value_ratio = 0.012
-        base_utility = 0.54
-        trust_sensitivity = 0.60
-        domain_objections = [
-            "demora_en_recogida_o_ruta",
-            "cobertura_fuera_de_zona_central",
-            "tarifa_dinamica_en_hora_pico",
-            "respaldo_ante_dano_o_perdida",
-        ]
-    else:
-        domain = "general_service"
-        unit_value_ratio = 0.013
-        base_utility = 0.52
-        trust_sensitivity = 0.52
-        raw_risks = sctx.get("domain_risks") or []
-        parsed = [
-            re.sub(r"[^a-z0-9]+", "_", str(r).lower()).strip("_")[:48]
-            for r in raw_risks
-            if str(r).strip()
-        ]
-        domain_objections = parsed or [
-            "relacion_precio_beneficio",
-            "duda_cumplimiento_promesa",
-            "falta_referencias_locales",
-            "preferencia_alternativa_manual",
-        ]
+    selected_id = "general_service"
+    for ckey in candidate_keys:
+        if ckey in models:
+            selected_id = ckey
+            break
+        for mid, spec in models.items():
+            sector_aliases = [str(k).strip().lower() for k in (spec.get("sector_keys") or [])]
+            if ckey in sector_aliases:
+                selected_id = mid
+                break
+        if selected_id != "general_service":
+            break
 
-    # Incorporar riesgos explícitos declarados en StudyContext si existen
+    spec = dict(models.get(selected_id) or models.get("general_service") or {})
+    domain_objections = list(spec.get("domain_objections") or [
+        "relacion_precio_beneficio",
+        "duda_cumplimiento_promesa",
+        "falta_referencias_locales",
+        "preferencia_alternativa_manual",
+    ])
+
     explicit_risks = sctx.get("domain_risks") or []
     if isinstance(explicit_risks, list) and explicit_risks:
         for r in explicit_risks[:2]:
@@ -163,12 +126,21 @@ def _extract_domain_profile(study_context: Dict[str, Any]) -> Dict[str, Any]:
 
     project_name = str(sctx.get("project_name") or sctx.get("topic_short") or "la solución evaluada").strip()
     trust_signals = sctx.get("trust_signals") or []
+    no_dom = bool(spec.get("no_domain_model", selected_id == "general_service"))
     return {
-        "domain": domain,
+        "domain": selected_id,
+        "domain_label": str(spec.get("label") or ("sin modelo de dominio" if no_dom else selected_id)),
+        "no_domain_model": no_dom,
+        "assumption": bool(spec.get("assumption", True)),
+        "justification": str(spec.get("justification") or ""),
+        "source": str(spec.get("source") or ""),
         "project_name": project_name,
-        "unit_value_ratio": unit_value_ratio,
-        "base_utility": base_utility,
-        "trust_sensitivity": trust_sensitivity,
+        "unit_value_ratio": float(spec.get("unit_value_ratio", 0.013)),
+        "base_utility": float(spec.get("base_utility", 0.52)),
+        "trust_sensitivity": float(spec.get("trust_sensitivity", 0.52)),
+        "category_ceiling_cop": float(spec.get("category_ceiling_cop", 42_000.0)),
+        "pain_base": float(spec.get("pain_base", 5.5)),
+        "weights": dict(spec.get("weights") or {}),
         "domain_objections": domain_objections,
         "trust_signals_count": len(trust_signals) if isinstance(trust_signals, list) else 0,
     }
@@ -189,6 +161,8 @@ class AgentSurveyRunner:
     ):
         self._llm_gateway = llm_gateway
         self.use_live_llm = bool(use_live_llm)
+        self.last_domain_label: str = "sin modelo de dominio"
+        self.last_no_domain_model: bool = True
 
     @staticmethod
     def _select_model_for_slot(slot_index: int) -> tuple[str, str, str]:
@@ -259,6 +233,9 @@ class AgentSurveyRunner:
             task.model_name = "none"
             task.model_family = "none"
 
+        dom_prof = _extract_domain_profile(task.study_context)
+        self.last_domain_label = dom_prof["domain_label"]
+        self.last_no_domain_model = bool(dom_prof["no_domain_model"])
         return self._synthesize_validated_evaluation(task, prompt_hash, mode_used, llm_payload=llm_payload)
 
     @staticmethod
@@ -286,36 +263,20 @@ class AgentSurveyRunner:
         digital_mat = float(traits.get("digital_maturity", 0.55))
         income_cop = float(getattr(a, "income_cop", tier * 950_000))
 
-        # Afinidad específica del agente con el dominio de la idea (independiente de la escalera de precios)
-        if domain_prof["domain"] == "fintech_escrow":
-            affinity = (
-                domain_prof["base_utility"]
-                + 0.28 * inst_trust
-                + 0.16 * digital_mat
-                - 0.34 * scam_exp
-                - 0.20 * risk_av
-            )
-            pain_signal = 6.2 + 1.8 * scam_exp + (0.6 if a.dynamic_study_role in ("DecisorB2B_Pyme", "Tendero_ComercianteBarrial") else 0.0)
-        elif domain_prof["domain"] == "pet_services":
-            # Estratos medios-altos y menor edad en ciudades grandes valoran más servicios de mascotas; baja exposición a fraude pesa menos que riesgo físico
-            tier_bonus = 0.22 * ((tier - 1) / 4.0)
-            youth_bonus = 0.14 if a.age <= 42 else -0.08
-            affinity = (
-                domain_prof["base_utility"]
-                + tier_bonus
-                + youth_bonus
-                + 0.22 * openness
-                - 0.16 * risk_av
-                - 0.10 * price_sens
-            )
-            pain_signal = 5.4 + 2.0 * ((tier - 1) / 4.0) + (0.8 if a.age <= 42 else -0.6)
-        elif domain_prof["domain"] == "b2b_software":
-            b2b_bonus = 0.24 if "Pyme" in a.dynamic_study_role or tier >= 4 else -0.06
-            affinity = domain_prof["base_utility"] + b2b_bonus + 0.25 * digital_mat - 0.18 * risk_av
-            pain_signal = 5.8 + (1.5 if "Pyme" in a.dynamic_study_role else -0.5)
-        else:
-            affinity = domain_prof["base_utility"] + 0.20 * openness + 0.18 * inst_trust - 0.22 * risk_av
-            pain_signal = 5.5 + 1.2 * (domain_shift - 0.5)
+        # Afinidad paramétrica desde domain_models.yaml (sin ramificar en código por palabras clave de la idea)
+        w = domain_prof.get("weights") or {}
+        tier_norm = (tier - 1) / 4.0
+        affinity = (
+            domain_prof["base_utility"]
+            + float(w.get("inst_trust", 0.18)) * inst_trust
+            + float(w.get("digital_mat", 0.0)) * digital_mat
+            + float(w.get("scam_exp", 0.0)) * scam_exp
+            + float(w.get("risk_av", -0.22)) * risk_av
+            + float(w.get("openness", 0.20)) * openness
+            + float(w.get("price_sens", 0.0)) * price_sens
+            + float(w.get("tier_norm", 0.0)) * tier_norm
+        )
+        pain_signal = float(domain_prof.get("pain_base", 5.5)) + (1.2 * scam_exp if float(w.get("scam_exp", 0.0)) < 0 else 0.8 * tier_norm)
 
         att_offset = {"promotor": 0.20, "neutral": 0.04, "outlier": -0.05, "esceptico": -0.18, "critico_hate": -0.32}[att]
         affinity = max(0.05, min(0.95, affinity + att_offset + rng.gauss(0.0, 0.08)))
@@ -340,7 +301,7 @@ class AgentSurveyRunner:
             vw_te = round(max(vw_e + 0.5, wtp_anchor * 1.58), 2)
         else:
             # Para servicios de consumo en Colombia, un agente está dispuesto a pagar una fracción acotada de su ingreso
-            category_ceiling = 38_000.0 if domain_prof["domain"] == "pet_services" else (28_000.0 if domain_prof["domain"] == "fintech_escrow" else 42_000.0)
+            category_ceiling = float(domain_prof.get("category_ceiling_cop", 42_000.0))
             income_wtp = income_cop * domain_prof["unit_value_ratio"] * (0.65 + 0.85 * affinity) * (1.25 - 0.55 * price_sens)
             wtp_anchor = max(4_500.0, min(category_ceiling * (1.0 + 0.35 * tier), income_wtp * rng.uniform(0.82, 1.22)))
             vw_tc = round(max(1_500.0, wtp_anchor * 0.40), -2)

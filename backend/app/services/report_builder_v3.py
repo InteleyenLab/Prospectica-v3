@@ -844,6 +844,12 @@ class ReportBuilderV3:
 
         # Capítulo 17: Plan de Validación Real (Anexo K) con umbrales ex-ante, autocrítica y firma
         target_conv_exp = round(max(3.0, adopt_pct * 0.8), 1)
+        gen_mode_cap17 = str(bundle.get("generation_mode") or "heuristic")
+        origin_desc = (
+            "modelos lingüísticos y conductuales con registro de `prompt_hash`"
+            if gen_mode_cap17 == "llm_agent"
+            else "reglas paramétricas [SUPUESTO] sin invocación de LLM (simulación de referencia/sin modelo de dominio específico)"
+        )
         return (
             f"### Plan de Validación Real en Campo (Anexo K) — {pname}\n"
             "Antes de comprometer capital estructural, deben ejecutarse cuatro experimentos con **umbrales ex-ante fijados antes de observar resultados**:\n\n"
@@ -853,7 +859,7 @@ class ReportBuilderV3:
             f"| **E3. Piloto Pagado Controlado** | 30 transacciones reales | Flujo real bajo `{pay_mech}` | CAC observado <= `COP {int((ue.get('cpa') or {}).get('max') or opt_p):,}` y cero incidentes | CAC > 1.3x máximo o Payback > 14 meses |\n"
             "| **E4. Recalibración Bayesiana** | 1 lote `real_data_batch` | `/api/real-data/upload` | Brecha sintético vs. real <= 10 pp | Brecha > 20 pp sin convergencia tras ajuste |\n\n"
             "### Autocrítica Metodológica y Límites del Estudio\n"
-            f"- **Naturaleza sintética:** Las reacciones provienen de modelos lingüísticos y conductuales (`{bundle.get('generation_mode', 'llm_agent')}`), no de humanos reales.\n"
+            f"- **Naturaleza sintética:** Las reacciones provienen de {origin_desc} (`{gen_mode_cap17}`), no de humanos reales.\n"
             f"- **Estado de calibración:** Gate `{cal.get('gate', 'NO_EJECUTADO')}` con `{cal.get('verified_anchors_count', 0)}` anclas verificadas y `{sec.get('verified_sources_count', 0)}` fuentes secundarias con captura.\n"
             "- **Riesgos abiertos:** Cualquier cambio en tarifas competitivas, regulación sectorial o estacionalidad real requiere re-ejecución.\n\n"
             f"**Firma del Analista Responsable:** {sig or 'PENDIENTE DE FIRMA'} (`{datetime.now(timezone.utc).strftime('%Y-%m-%d')}`)\n"
