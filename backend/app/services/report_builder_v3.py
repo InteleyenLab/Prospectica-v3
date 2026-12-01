@@ -928,7 +928,11 @@ class ReportBuilderV3:
                 f"declarado (*{problem_stmt[:140]}*) bajo el esquema `{pay_mech}`. Cada cifra reportada conserva su etiqueta de procedencia hasta los "
                 f"tableros de decisión de **{pname}**: toda hipótesis conductual marcada como `{synth_tag}` (hoy con `{audit.get('surveys_analyzed', 0)}` "
                 f"encuestas y `{audit.get('events_analyzed', 0)}` eventos al óptimo `COP {int(opt_p):,}`) permanece condicionada al gate `{cal.get('gate', 'NO_EJECUTADO')}` "
-                f"y al contraste real en campo del Anexo K antes de comprometer acuerdos bajo `{pay_mech}`."
+                f"y al contraste real en campo del Anexo K antes de comprometer acuerdos bajo `{pay_mech}`. "
+                f"Específicamente en `{geo}`, el registro de `{pname}` distingue entre datos aportados del cliente (`{pay_mech}`, señales `{', '.join(str(t) for t in trust_sigs[:2])}`), "
+                f"parámetros calculados (`LTV/CAC {ltv_cac:.2f}x`, payback `{payback_m:.1f}` meses, caja `P50 COP {int(cash_p50):,}`) y alertas operativas sobre "
+                f"`{', '.join(str(r) for r in risks_dom[:2])}` frente a `{comp_names}`. "
+                f"Esta trazabilidad impide que decisiones de inversión sobre `{pname}` confundan simulaciones de `{best_channel.get('channel_name')}` con evidencia primaria de compra en `{geo}`."
             ),
             1: (
                 f"#### Implicaciones Estratégicas del Veredicto Multi-Criterio para {pname}\n"
@@ -936,93 +940,148 @@ class ReportBuilderV3:
                 f"eficiencia `LTV/CAC {ltv_cac:.2f}x`, recuperación en `{payback_m:.1f}` meses, resiliencia Monte Carlo (`P10 COP {int(cash_p10):,}`, déficit `{prob_neg:.1f}%`) "
                 f"y `NPS neto {nps_val}` frente a un óptimo de `COP {int(opt_p):,}`. Para **{pname}**, priorizar `{trust_sigs[0]}` frente a los riesgos "
                 f"`{', '.join(str(r) for r in risks_dom[:2])}` y contener la objeción `{top_cb.get('label')}` bajo `{pay_mech}` determina si conviene escalar "
-                f"adquisición o ejecutar primero los pilotos acotados en `{geo}`."
+                f"adquisición o ejecutar primero los pilotos acotados en `{geo}`. "
+                f"Mientras el canal `{best_channel.get('channel_name')}` registra fricción de `{float(best_channel.get('friction_rate', 0.25))*100:.1f}%` "
+                f"para `{offer_summary[:95]}`, el cuello observado en `{worst_channel.get('channel_name')}` (`{float(worst_channel.get('friction_rate', 0.55))*100:.1f}%`) "
+                f"demuestra que **{pname}** debe validar conversión real a `COP {int(opt_p):,}` antes de competir frontalmente contra `{comp_names}`. "
+                f"En consecuencia, cualquier ampliación de capital de **{pname}** hacia `{sector}` requiere corroborar retención y cobro efectivo bajo `{pay_mech}`."
             ),
             2: (
                 f"#### Discusión de Hipótesis Falsables y Cobertura de Evidencia Secundaria para {pname}\n"
                 f"Las hipótesis `H1`–`H4` articulan la tesis comercial de **{pname}** (`{sector}`, `{geo}`) contrastando `{sec.get('verified_sources_count', 0)}` "
                 f"fuentes capturadas contra el panel sintético (`NPS {nps_val}`, adopción `{adopt_pct:.2f}%`). Si la hipótesis de precio (`COP {int(opt_p):,}`) "
                 f"o la fricción en `{top_cb.get('label')}` muestran debilidad para `{offer_summary[:100]}`, el equipo debe ajustar `{pay_mech}` y validar "
-                f"`{trust_sigs[0]}` en los experimentos reales E1–E4 antes de ampliar presupuesto en `{best_channel.get('channel_name')}`."
+                f"`{trust_sigs[0]}` en los experimentos reales E1–E4 antes de ampliar presupuesto en `{best_channel.get('channel_name')}`. "
+                f"En concreto, la hipótesis operativa de **{pname}** frente al dolor *{problem_stmt[:100]}* exige observar qué proporción de usuarios en `{geo}` "
+                f"acepta `{pay_mech}` sin desertar por `{second_cb.get('label')}` o `{risks_dom[0]}`, contrastando el margen unitario actual contra `COP {int(opt_p):,}` "
+                f"y la oferta alternativa de `{comp_names}`. "
+                f"Solo cuando esas pruebas refuten o confirmen la sensibilidad alrededor de `COP {int(vw.get('pmc', 0)):,}`–`COP {int(vw.get('pme', 0)):,}` podrá **{pname}** ajustar sus metas."
             ),
             3: (
                 f"#### Criterios de Inclusión, Exclusión y Auditabilidad de Fuentes para {pname} ({sector})\n"
                 f"La matriz de fuentes de **{pname}** en `{geo}` separa las `{sec.get('verified_sources_count', 0)}` capturas verificadas con hash `sha256` "
                 f"de las referencias de `{sector}` marcadas como `[SUPUESTO]` (grado `{kw['conf'].get('grade', 'C')}`). Contrastar tarifas reales y regulación "
-                f"frente a `{comp_names}` alrededor de `COP {int(opt_p):,}` fortalece directamente el caso de negocio de **{pname}** sin extrapolar cifras sin respaldo."
+                f"frente a `{comp_names}` alrededor de `COP {int(opt_p):,}` fortalece directamente el caso de negocio de **{pname}** sin extrapolar cifras sin respaldo. "
+                f"Para documentar la operación de `{offer_summary[:90]}` bajo `{pay_mech}`, conviene priorizar fuentes primarias de `{geo}` sobre hábitos asociados a "
+                f"`{problem_stmt[:90]}` y costos verificables frente a `{top_cb.get('label')}` y `{risks_dom[0]}`. "
+                f"Cualquier nueva fuente externa incorporada al expediente de **{pname}** deberá conservar URL exacta, fecha de consulta e integridad criptográfica antes de recalcular indicadores."
             ),
             4: (
                 f"#### Interpretación Operativa de la Captura Realista (TAM / SAM / SOM) de {pname}\n"
                 f"Dimensionar **{pname}** (`{sector}`, `{geo}`) exige aterrizar el `SOM` desde la capacidad real de adquisición bajo `{pay_mech}` y "
                 f"conversión `{adopt_pct:.2f}%`, atendiendo objeciones sobre `{top_cb.get('label')}`. La captura estimada a 24 meses (`{int(m24.get('cases_a', 0))}` "
-                f"unidades base a `COP {int(opt_p):,}`) acota el presupuesto comercial realizable frente a `{comp_names}`."
+                f"unidades base a `COP {int(opt_p):,}`) acota el presupuesto comercial realizable frente a `{comp_names}`. "
+                f"Con un ingreso mensual base de `COP {int(m24.get('revenue', 0)):,}` en el mes 24 para `{offer_summary[:90]}` y caja acumulada `P50 COP {int(cash_p50):,}`, "
+                f"el techo alcanzable de **{pname}** en `{geo}` depende de mantener el ritmo de `{best_channel.get('channel_name')}` y contener la fuga de "
+                f"`{worst_channel.get('channel_name')}` frente a `{second_cb.get('label')}`. "
+                f"Asimismo, contrastar este volumen `SOM` de **{pname}** contra la capacidad operativa de entrega evitará cuellos de atención al cliente desde el primer trimestre."
             ),
             5: (
                 f"#### Dinámica Competitiva y Diferenciación de {pname} frente a {comp_names}\n"
                 f"Frente a `{comp_names}` en `{sector}` ({geo}), la propuesta de **{pname}** (`{offer_summary[:110]}`) debe resolver `{problem_stmt[:110]}` "
                 f"activando `{', '.join(str(t) for t in trust_sigs[:3])}` y operando por `{best_channel.get('channel_name')}` "
-                f"(fricción `{float(best_channel.get('friction_rate', 0.25))*100:.1f}%`) alrededor de `COP {int(opt_p):,}`."
+                f"(fricción `{float(best_channel.get('friction_rate', 0.25))*100:.1f}%`) alrededor de `COP {int(opt_p):,}`. "
+                f"A diferencia de `{comp_names}`, la posición competitiva de **{pname}** bajo `{pay_mech}` debe responder desde el primer contacto a "
+                f"`{top_cb.get('label')}` (`{top_cb.get('share_of_corpus_pct', 0)}%`) y `{risks_dom[0]}`, protegiendo un payback de `{payback_m:.1f}` meses "
+                f"y `NPS {nps_val}` sin caer en descuentos debajo de `COP {int(vw.get('pmc') or 0):,}`. "
+                f"Esa claridad comparativa permite a **{pname}** justificar su propuesta de valor en `{geo}` sin mimetizarse con soluciones genéricas de `{sector}`."
             ),
             6: (
                 f"#### Lectura Estadística de Heterogeneidad y Control de Riesgos para {pname}\n"
                 f"El intervalo de Wilson 95% de **{pname}** (`[{wilson.get('ci_low', 0)*100:.1f}%, {wilson.get('ci_high', 0)*100:.1f}%]`, `n={wilson.get('n', 0)}`) "
                 f"y los contrastes por `{top_seg.get('segment', 'segmentos prioritarios')}` en `{geo}` (`{sector}`, `{synth_tag}`) muestran que **{pname}** "
-                f"debe focalizar mensajes en torno a `{trust_sigs[0]}` y `{top_cb.get('label')}` durante las entrevistas reales del Experimento E2."
+                f"debe focalizar mensajes en torno a `{trust_sigs[0]}` y `{top_cb.get('label')}` durante las entrevistas reales del Experimento E2. "
+                f"Con `{audit.get('surveys_analyzed', 0)}` encuestas válidas y `{audit.get('events_analyzed', 0)}` interacciones sobre `{offer_summary[:85]}`, "
+                f"la dispersión entre segmentos ante `COP {int(opt_p):,}` y `{pay_mech}` confirma si `{top_seg.get('segment', 'segmento líder')}` lidera la tracción de `{pname}`. "
+                f"Vigilar la amplitud del intervalo en **{pname}** evita interpretar diferencias muestrales pequeñas dentro de `{sector}` como certezas comerciales."
             ),
             7: (
                 f"#### Arquitectura Psicográfica y Priorización de Segmentos para {pname}\n"
                 f"Frente a `{problem_stmt[:110]}` en `{sector}` ({geo}), el segmento `{top_seg.get('segment', 'principal')}` (`{top_seg.get('share_pct', 0)}%` "
-                f"del panel de **{pname}**) responde mejor cuando `{offer_summary[:95]}` destaca `{trust_sigs[0]}` bajo `{pay_mech}` al precio `COP {int(opt_p):,}`."
+                f"del panel de **{pname}**) responde mejor cuando `{offer_summary[:95]}` destaca `{trust_sigs[0]}` bajo `{pay_mech}` al precio `COP {int(opt_p):,}`. "
+                f"En contraste, los subgrupos más sensibles a `{top_cb.get('label')}` y `{second_cb.get('label')}` en `{geo}` exigen validación presencial o pruebas "
+                f"guiadas por `{best_channel.get('channel_name')}` antes de asumir adopción orgánica en `{pname}`. "
+                f"Secuenciar los pilotos comerciales de **{pname}** empezando por `{top_seg.get('segment', 'segmento líder')}` optimiza el costo de adquisición y reduce fricción inicial."
             ),
             8: (
                 f"#### Profundización en Experiencia Esperada, Fricciones y Retención de {pname}\n"
                 f"El `NPS neto {nps_val}` de **{pname}** (`{sector}`, `{geo}`) refleja tensiones en `{offer_summary[:100]}` y `{pay_mech}` asociadas a "
-                f"`{', '.join(str(r) for r in risks_dom[:2])}`. Mitigar `{top_cb.get('label')}` vía `{best_channel.get('channel_name')}` protege `LTV/CAC ({ltv_cac:.2f}x)`."
+                f"`{', '.join(str(r) for r in risks_dom[:2])}`. Mitigar `{top_cb.get('label')}` vía `{best_channel.get('channel_name')}` protege `LTV/CAC ({ltv_cac:.2f}x)`. "
+                f"Además, reducir los puntos de abandono en `{worst_channel.get('channel_name')}` (`{float(worst_channel.get('friction_rate', 0.55))*100:.1f}%`) "
+                f"y evidenciar `{trust_sigs[0]}` tras el cobro a `COP {int(opt_p):,}` mejora la recompra y acorta el payback de `{payback_m:.1f}` meses en **{pname}**. "
+                f"Medir cada hito de experiencia temprana en **{pname}** asegurará que las promesas de onboarding coincidan con el servicio real en `{geo}`."
             ),
             9: (
                 f"#### Estrategia de Monetización y Defensabilidad del Precio de {pname}\n"
                 f"El óptimo sintético de **{pname}** en `COP {int(opt_p):,}` (rango `COP {int(vw.get('pmc', 0)):,}`–`COP {int(vw.get('pme', 0)):,}` en `{sector}`) "
-                f"exige respaldar el valor percibido mediante `{trust_sigs[0]}` y `{pay_mech}` para neutralizar la objeción `{top_cb.get('label')}` en `{geo}`."
+                f"exige respaldar el valor percibido mediante `{trust_sigs[0]}` y `{pay_mech}` para neutralizar la objeción `{top_cb.get('label')}` en `{geo}`. "
+                f"Frente a la estructura de costos y alternativas de `{comp_names}`, sostener `COP {int(opt_p):,}` con oferta clara de `{offer_summary[:90]}` "
+                f"protege el margen unitario (`LTV/CAC {ltv_cac:.2f}x`) sin sacrificar la tasa de adopción `{adopt_pct:.2f}%` de **{pname}**. "
+                f"Los experimentos de cobro real sobre `{pname}` determinarán si conviene mantener tarifa única o escalonar planes dentro de `{sector}`."
             ),
             10: (
                 f"#### Ingeniería de Conversión en el Embudo AIDA de {pname} ({best_channel.get('channel_name')} vs. {worst_channel.get('channel_name')})\n"
                 f"Con adopción neta `{adopt_pct:.2f}%` en **{pname}** (`{sector}`), priorizar `{best_channel.get('channel_name')}` (`{float(best_channel.get('friction_rate', 0.25))*100:.1f}%` fricción) "
-                f"sobre `{worst_channel.get('channel_name')}` (`{float(worst_channel.get('friction_rate', 0.55))*100:.1f}%`) reduce dudas sobre `{top_cb.get('label')}` antes de cobrar bajo `{pay_mech}`."
+                f"sobre `{worst_channel.get('channel_name')}` (`{float(worst_channel.get('friction_rate', 0.55))*100:.1f}%`) reduce dudas sobre `{top_cb.get('label')}` antes de cobrar bajo `{pay_mech}`. "
+                f"Cada mejora en la transición hacia prueba paga a `COP {int(opt_p):,}` para `{offer_summary[:90]}` en `{geo}` impacta directamente el flujo acumulado "
+                f"(`P50 COP {int(cash_p50):,}`) y atenúa el riesgo de `{second_cb.get('label')}` en **{pname}**. "
+                f"Instrumentar eventos reales en cada etapa del embudo de **{pname}** permitirá auditar exactamente dónde desertan los prospectos de `{geo}`."
             ),
             11: (
                 f"#### Sostenibilidad del Flujo de Caja a 24 Meses de {pname}\n"
                 f"En el mes 24 base de **{pname}** (`{sector}`), el ingreso alcanza `COP {int(m24.get('revenue', 0)):,}` (EBITDA `COP {int(m24.get('ebitda', 0)):,}`, "
-                f"caja acumulada `COP {int(m24.get('cumulative_cash', 0)):,}`) a `COP {int(opt_p):,}` bajo `{pay_mech}`, exigiendo control estricto de pauta en `{geo}`."
+                f"caja acumulada `COP {int(m24.get('cumulative_cash', 0)):,}`) a `COP {int(opt_p):,}` bajo `{pay_mech}`, exigiendo control estricto de pauta en `{geo}`. "
+                f"Cuidar los desembolsos fijos mientras `{best_channel.get('channel_name')}` consolida tracción a `{adopt_pct:.2f}%` previene tensiones de liquidez si "
+                f"`{top_cb.get('label')}` o `{risks_dom[0]}` desaceleran la captación temprana de **{pname}**. "
+                f"Revisar mensualmente la caja real de **{pname}** frente al escenario `P10` (`COP {int(cash_p10):,}`) activará frenos oportunos sobre gastos no esenciales."
             ),
             12: (
                 f"#### Lectura Gerencial LTV/CAC y Payback de {pname}\n"
                 f"Con `LTV/CAC {ltv_cac:.2f}x` y payback de `{payback_m:.1f}` meses en `{geo}`, la economía unitaria de **{pname}** (`{sector}`, `{pay_mech}`) "
-                f"depende de sostener la conversión de `{best_channel.get('channel_name')}` y entregar `{offer_summary[:95]}` evitando churn por `{top_cb.get('label')}`."
+                f"depende de sostener la conversión de `{best_channel.get('channel_name')}` y entregar `{offer_summary[:95]}` evitando churn por `{top_cb.get('label')}`. "
+                f"Elevar la retención alrededor de `COP {int(opt_p):,}` respaldado en `{trust_sigs[0]}` frente a `{comp_names}` permite mejorar el margen neto de "
+                f"**{pname}** sin depender de recortes agresivos en precio ni sobreinversión en `{worst_channel.get('channel_name')}`. "
+                f"Cuando el costo de adquisición real de **{pname}** en `{geo}` baje del umbral proyectado, el retorno por cohorte consolidará sostenibilidad operativa."
             ),
             13: (
                 f"#### Gestión Probabilística Monte Carlo ({mc.get('runs', 5000)} escenarios) para {pname}\n"
                 f"Las `{mc.get('runs', 5000)}` trayectorias de **{pname}** (`{sector}`, `{geo}`) proyectan `P10 COP {int(cash_p10):,}`, `P50 COP {int(cash_p50):,}` "
-                f"y `P90 COP {int(cash_p90):,}` con probabilidad de caja negativa `{prob_neg:.1f}%` alrededor de `COP {int(opt_p):,}` bajo `{pay_mech}`."
+                f"y `P90 COP {int(cash_p90):,}` con probabilidad de caja negativa `{prob_neg:.1f}%` alrededor de `COP {int(opt_p):,}` bajo `{pay_mech}`. "
+                f"Este abanico cuantifica cómo la volatilidad simultánea de adquisición en `{best_channel.get('channel_name')}`, sensibilidad a `{top_cb.get('label')}` "
+                f"y riesgo operativo `{risks_dom[0]}` condiciona el colchón de caja necesario para operar **{pname}** con prudencia. "
+                f"Reservar capital acorde con la cola adversa de **{pname}** evita quedar expuesto a variaciones bruscas de demanda en `{geo}`."
             ),
             14: (
                 f"#### Síntesis Discursiva de Objeciones de {pname} y Contramedidas\n"
                 f"Las objeciones `{top_cb.get('label')}` (`{top_cb.get('share_of_corpus_pct', 0)}%`) y `{second_cb.get('label')}` (`{second_cb.get('share_of_corpus_pct', 0)}%`) "
-                f"en **{pname}** (`{sector}`) exigen mostrar `{trust_sigs[0]}` y soporte por `{best_channel.get('channel_name')}` para resolver `{problem_stmt[:95]}` bajo `{pay_mech}`."
+                f"en **{pname}** (`{sector}`) exigen mostrar `{trust_sigs[0]}` y soporte por `{best_channel.get('channel_name')}` para resolver `{problem_stmt[:95]}` bajo `{pay_mech}`. "
+                f"Convertir cada reparo del corpus (`{audit.get('events_analyzed', 0)}` eventos) en ajustes explícitos de onboarding a `COP {int(opt_p):,}` en `{geo}` "
+                f"reduce la fricción percibida frente a `{comp_names}` y acelera el cierre comercial de **{pname}**. "
+                f"Validar estas respuestas en guiones de venta reales de **{pname}** permitirá comprobar cuáles disuelven efectivamente el escepticismo en `{sector}`."
             ),
             15: (
                 f"#### Implementación Práctica del Cumplimiento Legal de {pname} ({sector})\n"
                 f"En `{geo}`, el marco legal de **{pname}** bajo `{pay_mech}` debe cubrir habeas data y riesgos propios (`{', '.join(str(r) for r in risks_dom[:2])}`) "
-                f"para sostener legalmente la oferta `{offer_summary[:95]}` ante usuarios y aliados de `{sector}`."
+                f"para sostener legalmente la oferta `{offer_summary[:95]}` ante usuarios y aliados de `{sector}`. "
+                f"Documentar autorización de datos, condiciones claras para el precio `COP {int(opt_p):,}` y protocolos ante `{top_cb.get('label')}` resguarda la operación "
+                f"de **{pname}** desde el piloto inicial frente a incumplimientos normativos o reclamos de consumo. "
+                f"Toda transferencia hacia terceros proveedores utilizados por **{pname}** deberá quedar formalizada con cláusulas explícitas de confidencialidad y propósito limitado."
             ),
             16: (
                 f"#### De la Matriz DOFA a Decisiones de Posicionamiento para {pname}\n"
                 f"Frente a `{comp_names}` en `{sector}`, **{pname}** debe alinear `{trust_sigs[0]}` con la adopción `{adopt_pct:.2f}%` en `{best_channel.get('channel_name')}`, "
-                f"evitando escalar en `{worst_channel.get('channel_name')}` hasta mitigar `{top_cb.get('label')}` y validar `COP {int(opt_p):,}`."
+                f"evitando escalar en `{worst_channel.get('channel_name')}` hasta mitigar `{top_cb.get('label')}` y validar `COP {int(opt_p):,}`. "
+                f"Proteger el flujo `P10 COP {int(cash_p10):,}` mientras se resuelve `{problem_stmt[:90]}` bajo `{pay_mech}` en `{geo}` convierte la matriz DOFA "
+                f"en prioridades operativas auditables semana a semana para **{pname}**. "
+                f"Cada quincena el liderazgo de **{pname}** deberá revisar si las amenazas identificadas frente a `{comp_names}` cambiaron de probabilidad o impacto."
             ),
             17: (
                 f"#### Disciplina de Validación en Campo y Recalibración de {pname}\n"
                 f"Los experimentos E1–E4 de **{pname}** (`{sector}`, `{geo}`) validarán en usuarios reales la tasa `{adopt_pct:.2f}%` y tarifa `COP {int(opt_p):,}` "
-                f"bajo `{pay_mech}`, permitiendo recalibrar vía `/api/real-data/upload` el modelo `{bundle.get('generation_mode', 'rules_domain')}`."
+                f"bajo `{pay_mech}`, permitiendo recalibrar vía `/api/real-data/upload` el modelo `{bundle.get('generation_mode', 'rules_domain')}`. "
+                f"Contrastar en campo las objeciones `{top_cb.get('label')}` y `{second_cb.get('label')}` junto al respaldo `{trust_sigs[0]}` frente a `{comp_names}` "
+                f"cerrará la brecha entre comportamiento sintético (`NPS {nps_val}`) y disposición real a pagar en **{pname}**. "
+                f"Con esa evidencia acumulada, **{pname}** podrá comparar su pronóstico inicial frente a cohortes reales antes de autorizar expansión regional."
             ),
         }
         return analyses.get(ch, "")
