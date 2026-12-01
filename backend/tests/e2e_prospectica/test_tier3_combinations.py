@@ -69,7 +69,8 @@ def test_t3_03_fa1_x_fa4_custom_micro_prices_flow_into_gabor_granger_table(run_p
 
     sc = res.study_context
     assert sc is not None
-    rows = parse_gabor_granger_table(res.chapters[6]["content_markdown"])
+    gg_ch = 9 if 9 in res.chapters else 6
+    rows = parse_gabor_granger_table(res.chapters[gg_ch]["content_markdown"])
     assert len(rows) == len(sc["price_ladder_cop"])
     assert [p for p, _, _ in rows] == [int(x) for x in sc["price_ladder_cop"]]
     assert any(acc > 0.0 and rev > 0 for _, acc, rev in rows)
@@ -96,7 +97,8 @@ def test_t3_05_fa1_x_fa6_domain_codebook_and_clean_ch10_ch12(run_pipeline):
     assert "Servicio B" not in joined
     assert "casos/mes" not in joined.lower()
     assert "Decreto 196/1971" not in joined
-    quotes = extract_ch8_quotes(res.chapters[8]["content_markdown"])
+    qual_ch = 11 if 11 in res.chapters else 8
+    quotes = extract_ch8_quotes(res.chapters[qual_ch]["content_markdown"])
     assert len(quotes) == len({q for _, q in quotes})
 
 
@@ -291,6 +293,7 @@ def test_t3_15_fa5_x_fa6_mixed_friction_feeds_ch8_drivers_and_objections_uniquel
     loops = res.analytics_bundle["funnel_and_cdj"]["cdj_channel_loops"]
     assert any(c["friction_rate"] < 1.0 for c in loops)
     assert res.analytics_bundle["qualitative_coding"]["corpus_coverage_pct"] == 100.0
-    quotes = extract_ch8_quotes(res.chapters[8]["content_markdown"])
+    qual_ch = 11 if 11 in res.chapters else 8
+    quotes = extract_ch8_quotes(res.chapters[qual_ch]["content_markdown"])
     assert len(quotes) >= 2
     assert Counter(q for _, q in quotes).most_common(1)[0][1] == 1

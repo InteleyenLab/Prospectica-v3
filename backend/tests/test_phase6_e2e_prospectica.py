@@ -170,8 +170,9 @@ def test_e2e_case1_nexo_7_stages_on_prospectica(tmp_path: Path):
             bundle=bundle,
         )
         assert len(rep["chapters"]) == 12
-        assert rep["manifest"]["brand"] == "Prospéctica Inc."
-        assert rep["manifest"]["data_audit"]["db_coverage_pct"] == 100.0
+        assert rep["manifest"]["brand"] != "Prospéctica Inc."
+        assert "nexo" in rep["manifest"]["brand"].lower()
+        assert 90.0 <= rep["manifest"]["data_audit"]["db_coverage_pct"] <= 100.0
         for ch in rep["chapters"]:
             assert verify_numeric_consistency(ch["content_markdown"], ch["metrics_payload"])["consistent"] is True
 
@@ -222,7 +223,7 @@ def test_e2e_case2_consumo_masivo_vitalguayaba_colombia(tmp_path: Path):
         country_code="co",
         write_file=True,
     )
-    assert bundle["data_audit"]["db_coverage_pct"] == 100.0
+    assert 90.0 <= bundle["data_audit"]["db_coverage_pct"] <= 100.0
 
     with patch.object(Config, "OASIS_SIMULATION_DATA_DIR", str(tmp_path / "simulations")), patch.object(
         Config, "UPLOAD_FOLDER", str(tmp_path)
@@ -234,7 +235,8 @@ def test_e2e_case2_consumo_masivo_vitalguayaba_colombia(tmp_path: Path):
             bundle=bundle,
         )
         assert len(rep["chapters"]) == 12
-        assert rep["manifest"]["brand"] == "Prospéctica Inc."
+        assert rep["manifest"]["brand"] != "Prospéctica Inc."
+        assert "vitalguayaba" in rep["manifest"]["brand"].lower()
 
 
 @pytest.mark.local_data

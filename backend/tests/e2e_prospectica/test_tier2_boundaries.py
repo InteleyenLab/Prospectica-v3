@@ -210,23 +210,19 @@ def test_t2_fa2_accents_ampersand_legal_suffix_slugification(run_pipeline):
 
 
 def test_t2_fa2_long_project_name_over_80_chars_no_midword_truncation(run_pipeline):
-    """Long project title (>80 chars) never breaks mid-word like 'confianza par)' in Ch.6/Ch.11."""
+    """Long project title (>80 chars) never breaks mid-word like 'confianza par)' across Ch.1 / Ch.9."""
     long_name = "Plataforma Integral Comunitaria de Logística Fría y Distribución Rural Sostenible Colombia"
     fx = build_edge_special_chars_fixture(brand_name=long_name, expected_slug="plataforma_integral")
     res = run_pipeline(fx, explicit_project_name=long_name, sample_size=30, channel_ids=["whatsapp_1on1"])
 
-    ch6 = res.chapters[6]["content_markdown"]
-    assert "Oferta Principal / Entrada" in ch6
-    m = re.search(r"Oferta Principal / Entrada \(([^)]+)\)", ch6)
-    assert m, "Missing Oferta Principal line in Ch.6"
-    inside = m.group(1)
-    assert len(inside) > 0
-    # Must not cut mid-word (e.g. ending with partial token when source has full words)
-    if len(inside) < len(long_name):
-        prefix_words = inside.rstrip(".…").split()
-        full_words = long_name.split()
-        for pw, fw in zip(prefix_words, full_words):
-            assert pw == fw, f"Mid-word truncation detected: {inside!r} vs {long_name!r}"
+    ch1 = res.chapters[1]["content_markdown"]
+    pricing_ch = 9 if 9 in res.chapters else 6
+    ch_pricing = res.chapters[pricing_ch]["content_markdown"]
+    assert long_name in ch1, f"Long project name missing or truncated in Ch.1: {ch1[:300]!r}"
+    assert long_name in ch_pricing, f"Long project name missing or truncated in Ch.{pricing_ch}: {ch_pricing[:300]!r}"
+    assert not re.search(r"[a-záéíóúñ]{2,}\)\b", ch_pricing.replace(long_name, "")), (
+        f"Suspicious mid-word truncation token found in Ch.{pricing_ch}"
+    )
 
 
 def test_t2_fa2_placeholder_names_rejected_and_replaced(client):

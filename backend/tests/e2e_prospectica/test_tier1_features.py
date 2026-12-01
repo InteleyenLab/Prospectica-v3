@@ -364,13 +364,14 @@ def test_t1_fa3_by_simulation_returns_latest_report(client, run_pipeline):
 
 
 def test_t1_fa4_table_values_nonzero_and_match_bundle_points(run_pipeline):
-    """Ch.6 Gabor-Granger table renders non-zero % and COP values matching `gabor_granger.points`."""
+    """Gabor-Granger table (Ch.9 V3) renders non-zero % and COP values matching `gabor_granger.points`."""
     fx = build_clinica_dental_fixture()
     res = run_pipeline(fx, sample_size=60, channel_ids=["whatsapp_1on1", "street_survey"])
 
     gg = res.analytics_bundle["pricing_econometrics"]["gabor_granger"]
     points = gg["points"]
-    rows = parse_gabor_granger_table(res.chapters[6]["content_markdown"])
+    gg_ch = 9 if 9 in res.chapters else 6
+    rows = parse_gabor_granger_table(res.chapters[gg_ch]["content_markdown"])
 
     assert len(rows) == len(points), f"Row count mismatch: table={len(rows)} vs points={len(points)}"
     assert any(acc > 0.0 and rev > 0 for _, acc, rev in rows), (
@@ -380,8 +381,10 @@ def test_t1_fa4_table_values_nonzero_and_match_bundle_points(run_pipeline):
         assert t_price == int(round(pt["price"]))
         expected_acc = round(float(pt["demand_monotonic"]) * 100.0, 1)
         assert abs(t_acc - expected_acc) <= 0.2, f"Acceptance mismatch at {t_price}: {t_acc} vs {expected_acc}"
-        expected_rev = int(round(float(pt["expected_revenue"]) * 100.0))
-        assert abs(t_rev - expected_rev) <= 100, f"Revenue/100 mismatch at {t_price}: {t_rev} vs {expected_rev}"
+        raw_rev = float(pt.get("revenue_index", pt["expected_revenue"]))
+        expected_rev = int(round(raw_rev if gg_ch == 9 else raw_rev * 100.0))
+        tol = max(100.0, expected_rev * 0.005)
+        assert abs(t_rev - expected_rev) <= tol, f"Revenue index mismatch at {t_price}: {t_rev} vs {expected_rev}"
 
 
 def test_t1_fa4_optimal_price_maximizes_expected_revenue_in_table(run_pipeline):
@@ -391,8 +394,9 @@ def test_t1_fa4_optimal_price_maximizes_expected_revenue_in_table(run_pipeline):
 
     gg = res.analytics_bundle["pricing_econometrics"]["gabor_granger"]
     opt_price = int(round(gg["optimal_price"]))
-    rows = parse_gabor_granger_table(res.chapters[6]["content_markdown"])
-    assert rows, "Ch.6 Gabor-Granger table is empty"
+    gg_ch = 9 if 9 in res.chapters else 6
+    rows = parse_gabor_granger_table(res.chapters[gg_ch]["content_markdown"])
+    assert rows, "Gabor-Granger table is empty"
 
     max_rev = max(rev for _, _, rev in rows)
     assert max_rev > 0, f"Gabor-Granger table expected revenues are all zero: {rows}"
@@ -402,30 +406,32 @@ def test_t1_fa4_optimal_price_maximizes_expected_revenue_in_table(run_pipeline):
 
 
 def test_t1_fa4_demand_curve_is_monotonically_non_increasing(run_pipeline):
-    """Acceptance % in both bundle and Ch.6 table is monotonically non-increasing across ascending prices."""
+    """Acceptance % in both bundle and Gabor-Granger table is monotonically non-increasing across ascending prices."""
     fx = build_rutafacil_saas_fixture()
     res = run_pipeline(fx, sample_size=60, channel_ids=["whatsapp_1on1"])
 
-    rows = parse_gabor_granger_table(res.chapters[6]["content_markdown"])
+    gg_ch = 9 if 9 in res.chapters else 6
+    rows = parse_gabor_granger_table(res.chapters[gg_ch]["content_markdown"])
     assert len(rows) >= 3
     assert any(acc > 0.0 for _, acc, _ in rows), f"Acceptance curve collapsed to 0.0% across all rows: {rows}"
     for i in range(len(rows) - 1):
         assert rows[i][0] < rows[i + 1][0], "Prices must be ascending"
         assert rows[i][1] >= rows[i + 1][1] - 0.1, (
-            f"Non-monotonic demand in Ch.6 table: {rows[i]} -> {rows[i + 1]}"
+            f"Non-monotonic demand in Ch.{gg_ch} table: {rows[i]} -> {rows[i + 1]}"
         )
 
 
 def test_t1_fa4_expected_revenue_equals_price_times_acceptance(run_pipeline):
-    """For every row `(P, acc_pct, rev_cop)` in Ch.6 table, `rev_cop` ≈ `P * acc_pct / 100` * 100 = `P * acc_pct`."""
+    """For every row `(P, acc_pct, rev_cop)` in Gabor-Granger table, `rev_cop` matches `P * acc_pct / 100` (or *100 in V2)."""
     fx = build_miscelanea_esperanza_fixture()
     res = run_pipeline(fx, sample_size=60, channel_ids=["street_survey"])
 
-    rows = parse_gabor_granger_table(res.chapters[6]["content_markdown"])
+    gg_ch = 9 if 9 in res.chapters else 6
+    rows = parse_gabor_granger_table(res.chapters[gg_ch]["content_markdown"])
     assert rows
     assert any(rev > 0 for _, _, rev in rows), f"All table revenues are zero: {rows}"
     for price, acc_pct, rev_cop in rows:
-        expected = price * acc_pct  # (price * (acc_pct / 100)) * 100 prospects
+        expected = price * (acc_pct / 100.0) if gg_ch == 9 else price * acc_pct
         tol = max(150.0, expected * 0.015)
         assert abs(rev_cop - expected) <= tol, (
             f"Row math inconsistent: P={price}, acc={acc_pct}%, rev={rev_cop}, expected≈{expected:.1f}"
@@ -433,18 +439,19 @@ def test_t1_fa4_expected_revenue_equals_price_times_acceptance(run_pipeline):
 
 
 def test_t1_fa4_optimal_price_matches_kpi_tables_across_ch1_ch6_ch11(run_pipeline):
-    """Declared optimal price matches across Ch.1, Ch.6, Ch.11 and passes `verify_numeric_consistency`."""
+    """Declared optimal price matches across executive, pricing, and finance chapters and passes `verify_numeric_consistency`."""
     fx = build_clinica_dental_fixture()
     res = run_pipeline(fx, sample_size=60, channel_ids=["whatsapp_1on1"])
 
     opt_price = int(round(res.analytics_bundle["pricing_econometrics"]["gabor_granger"]["optimal_price"]))
     formatted = f"{opt_price:,}"
-    for ch_num in (1, 6, 11):
+    target_chs = (1, 9, 12) if 9 in res.chapters else (1, 6, 11)
+    for ch_num in target_chs:
         md = res.chapters[ch_num]["content_markdown"]
         assert formatted in md or str(opt_price) in md, (
             f"Ch.{ch_num} missing optimal price {formatted}"
         )
-        check = verify_numeric_consistency(md, res.chapters[ch_num]["metrics_payload"])
+        check = verify_numeric_consistency(md, res.chapters[ch_num].get("metrics_payload") or {})
         assert check["consistent"] is True, f"Ch.{ch_num} numeric mismatch: {check['mismatches']}"
 
 
@@ -523,7 +530,8 @@ def test_t1_fa5_friction_rate_equals_friction_events_over_touchpoints(run_pipeli
         assert 0 <= fe <= tp
         assert abs(c["friction_rate"] - round(fe / max(1, tp), 4)) <= 1e-4
 
-    table_rows = parse_ch7_friction_table(res.chapters[7]["content_markdown"])
+    cdj_ch = 10 if 10 in res.chapters else 7
+    table_rows = parse_ch7_friction_table(res.chapters[cdj_ch]["content_markdown"])
     assert len(table_rows) == len(loops)
     for tr in table_rows:
         expected_pct = round((tr["friction_events"] / max(1, tr["touchpoints"])) * 100.0, 1)
@@ -570,8 +578,9 @@ def test_t1_fa6_ch8_no_verbatim_quote_repeated_three_times(run_pipeline, tmp_pat
     fx = load_cofre_fixture(tmp_path)
     res = run_pipeline(fx, sample_size=50, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=2)
 
-    quotes = extract_ch8_quotes(res.chapters[8]["content_markdown"])
-    assert len(quotes) >= 2, "Ch.8 must include traceable verbatim quotes"
+    qual_ch = 11 if 11 in res.chapters else 8
+    quotes = extract_ch8_quotes(res.chapters[qual_ch]["content_markdown"])
+    assert len(quotes) >= 2, "Qualitative chapter must include traceable verbatim quotes"
 
     quote_texts = [q for _, q in quotes]
     citation_tags = [tag for tag, _ in quotes]
@@ -585,14 +594,15 @@ def test_t1_fa6_ch8_no_verbatim_quote_repeated_three_times(run_pipeline, tmp_pat
 
 
 def test_t1_fa6_ch8_quotes_drawn_from_multiple_distinct_codes_and_actors(run_pipeline):
-    """Ch.8 draws diverse quotes across multiple respondents/channels, not cloning 2 quotes across codes."""
+    """Qualitative chapter draws diverse quotes across multiple respondents/channels, not cloning 2 quotes across codes."""
     fx = build_clinica_dental_fixture()
     res = run_pipeline(fx, sample_size=60, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=2)
 
-    quotes = extract_ch8_quotes(res.chapters[8]["content_markdown"])
+    qual_ch = 11 if 11 in res.chapters else 8
+    quotes = extract_ch8_quotes(res.chapters[qual_ch]["content_markdown"])
     assert len(quotes) >= 4
     unique_texts = {q for _, q in quotes}
-    assert len(unique_texts) == len(quotes), "Ch.8 quotes must all be unique"
+    assert len(unique_texts) == len(quotes), "Qualitative quotes must all be unique"
 
 
 def test_t1_fa6_ch8_filters_prompt_boilerplate_from_quotes(tmp_path):

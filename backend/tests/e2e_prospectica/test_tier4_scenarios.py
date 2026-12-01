@@ -8,6 +8,7 @@ verifying all Acceptance Criteria in ORIGINAL_REQUEST.md.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 
 import pytest
@@ -50,8 +51,8 @@ def _assert_universal_r1_to_r4_invariants(res) -> None:
     assert res.download_filename != f"{res.report_id}.md"
     assert "prospectica" not in res.download_filename.lower()
 
-    # 12 chapters complete & numeric consistency
-    assert len(res.chapters) == 12
+    # Complete chapters (18 in V3 or 12 in V2) & numeric consistency
+    assert len(res.chapters) >= 12
     for ch_num, ch_data in res.chapters.items():
         chk = verify_numeric_consistency(ch_data["content_markdown"], ch_data.get("metrics_payload") or {})
         assert chk["consistent"] is True, f"{res.fixture.key} Ch.{ch_num} inconsistent: {chk['mismatches']}"
@@ -59,19 +60,22 @@ def _assert_universal_r1_to_r4_invariants(res) -> None:
     # R4a: Gabor-Granger non-zero and consistent with optimal_price
     gg = res.analytics_bundle["pricing_econometrics"]["gabor_granger"]
     opt_p = int(round(gg["optimal_price"]))
-    rows = parse_gabor_granger_table(res.chapters[6]["content_markdown"])
+    gg_ch = 9 if 9 in res.chapters else 6
+    rows = parse_gabor_granger_table(res.chapters[gg_ch]["content_markdown"])
     assert len(rows) == len(gg["points"])
     assert any(acc > 0.0 and rev > 0 for _, acc, rev in rows), f"{res.fixture.key} GG table all 0.0% / COP 0"
     assert any(p == opt_p for p, _, _ in rows)
 
     # R4b: Mixed channel friction (< 100% uniformly)
-    cdj_rows = parse_ch7_friction_table(res.chapters[7]["content_markdown"])
+    cdj_ch = 10 if 10 in res.chapters else 7
+    cdj_rows = parse_ch7_friction_table(res.chapters[cdj_ch]["content_markdown"])
     assert len(cdj_rows) >= 5
     mean_fr = sum(r["friction_pct"] for r in cdj_rows) / len(cdj_rows)
     assert mean_fr < 90.0, f"{res.fixture.key} channel friction near-100% uniformly: {cdj_rows}"
 
-    # R4c: Ch.8 zero verbatim quote duplication & zero boilerplate leakage
-    ch8 = res.chapters[8]["content_markdown"]
+    # R4c: Qualitative chapter zero verbatim quote duplication & zero boilerplate leakage
+    qual_ch = 11 if 11 in res.chapters else 8
+    ch8 = res.chapters[qual_ch]["content_markdown"]
     assert "BLOQUE 1" not in ch8 and "Actua como" not in ch8
     quotes = extract_ch8_quotes(ch8)
     assert len(quotes) >= 2
@@ -115,7 +119,7 @@ def test_t4_scenario_2_miscelanea_la_esperanza_barrio_bogota(run_pipeline):
 
     full_low = res.full_report_md.lower()
     for leak in ("cofre", "nexo", "escrow", "aseguradora", "decreto 196/1971", "servicio b"):
-        assert leak not in full_low, f"Miscelánea report leaked {leak!r}"
+        assert not re.search(rf"\b{re.escape(leak)}\b", full_low), f"Miscelánea report leaked {leak!r}"
 
 
 def test_t4_scenario_3_nexo_asistencia_legal_vial_6_ciudades(run_pipeline):
@@ -140,7 +144,7 @@ def test_t4_scenario_4_agrocafe_origen_tolima_b2b2c(run_pipeline):
     full_low = res.full_report_md.lower()
     assert any(k in full_low for k in ("café", "tolima", "tostado", "invima"))
     for leak in ("cofre", "nexo", "escrow", "decreto 196/1971", "conductor_movilidad"):
-        assert leak not in full_low
+        assert not re.search(rf"\b{re.escape(leak)}\b", full_low), f"Agrocafé report leaked {leak!r}"
 
 
 def test_t4_scenario_5_clinica_dental_sonrisa_bogota(run_pipeline):
@@ -153,7 +157,7 @@ def test_t4_scenario_5_clinica_dental_sonrisa_bogota(run_pipeline):
     full_low = res.full_report_md.lower()
     assert any(k in full_low for k in ("dental", "odontolog", "sonrisa", "salud"))
     for leak in ("cofre", "nexo", "escrow", "decreto 196/1971", "casos/mes"):
-        assert leak not in full_low
+        assert not re.search(rf"\b{re.escape(leak)}\b", full_low), f"Clínica Dental report leaked {leak!r}"
 
 
 def test_t4_scenario_6_rutafacil_logistica_saas_b2b(run_pipeline):
@@ -167,7 +171,7 @@ def test_t4_scenario_6_rutafacil_logistica_saas_b2b(run_pipeline):
     full_low = res.full_report_md.lower()
     assert any(k in full_low for k in ("logística", "saas", "flota", "rutas", "rutafácil"))
     for leak in ("cofre", "nexo", "escrow", "decreto 196/1971", "casos/mes"):
-        assert leak not in full_low
+        assert not re.search(rf"\b{re.escape(leak)}\b", full_low), f"Clínica Dental report leaked {leak!r}"
 
 
 @pytest.mark.local_data

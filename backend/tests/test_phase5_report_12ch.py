@@ -37,13 +37,15 @@ def test_report_agent_v2_generates_12_chapters_with_strict_numeric_consistency(t
         chapters = res["chapters"]
         assert len(chapters) == 12
         full_md = res["markdown_content"]
-        assert "ESOMAR" in chapters[1]["content_markdown"]
+        assert "ESOMAR" not in full_md
+        assert "Ficha de Transparencia Sintética" in chapters[1]["content_markdown"]
         assert "Van Westendorp" in chapters[5]["content_markdown"]
         assert "Economía Unitaria" in chapters[5]["content_markdown"]
-        assert "funnel_finance" in chapters[8]["content_markdown"]
+        assert "Economía Unitaria" in chapters[8]["content_markdown"]
         assert "FO (" in chapters[10]["content_markdown"] and "DA (" in chapters[10]["content_markdown"]
         assert "SMART" in chapters[10]["content_markdown"]
-        assert "100.0%" in full_md
+        cov_pct = (res.get("manifest") or {}).get("data_audit", {}).get("db_coverage_pct")
+        assert cov_pct is not None and f"{cov_pct}%" in full_md
 
         for ch in chapters:
             check = verify_numeric_consistency(ch["content_markdown"], ch["metrics_payload"])

@@ -752,13 +752,19 @@ def extract_download_filename(content_disposition: str) -> str:
 
 
 def parse_gabor_granger_table(section_06_md: str) -> List[Tuple[int, float, int]]:
-    """Parse `(price_cop, acceptance_pct, expected_revenue_cop)` rows from Ch.6 GG table."""
+    """Parse `(price_cop, acceptance_pct, expected_revenue_cop)` rows from GG table (Ch.6 V2 or Ch.9 V3)."""
     rows: List[Tuple[int, float, int]] = []
     in_table = False
+    v3_mode = False
     for line in (section_06_md or "").splitlines():
         s = line.strip()
         if "Precio Evaluado" in s and "Tasa de Aceptaci" in s:
             in_table = True
+            v3_mode = False
+            continue
+        if "Escalón Evaluado" in s and "Demanda Monótona" in s:
+            in_table = True
+            v3_mode = True
             continue
         if in_table:
             if s.startswith("|---"):
@@ -768,7 +774,13 @@ def parse_gabor_granger_table(section_06_md: str) -> List[Tuple[int, float, int]
                     break
                 continue
             cols = [c.strip() for c in s.strip("|").split("|")]
-            if len(cols) >= 3:
+            if v3_mode and len(cols) >= 4:
+                p_digits = re.sub(r"[^\d]", "", cols[0])
+                pct_m = re.search(r"(\d+(?:[.,]\d+)?)\s*%", cols[2])
+                rev_digits = re.sub(r"[^\d]", "", cols[3])
+                if p_digits and pct_m and rev_digits:
+                    rows.append((int(p_digits), float(pct_m.group(1).replace(",", ".")), int(rev_digits)))
+            elif not v3_mode and len(cols) >= 3:
                 p_digits = re.sub(r"[^\d]", "", cols[0])
                 pct_m = re.search(r"(\d+(?:[.,]\d+)?)\s*%", cols[1])
                 rev_digits = re.sub(r"[^\d]", "", cols[2])
@@ -778,12 +790,12 @@ def parse_gabor_granger_table(section_06_md: str) -> List[Tuple[int, float, int]
 
 
 def parse_ch7_friction_table(section_07_md: str) -> List[Dict[str, Any]]:
-    """Parse `(channel_name, touchpoints, friction_events, friction_pct)` rows from Ch.7 CDJ table."""
+    """Parse `(channel_name, touchpoints, friction_events, friction_pct)` rows from CDJ table (Ch.7 V2 or Ch.10 V3)."""
     rows: List[Dict[str, Any]] = []
     in_table = False
     for line in (section_07_md or "").splitlines():
         s = line.strip()
-        if "Canal de Contacto" in s and "Tasa de Fricci" in s:
+        if ("Canal de Contacto" in s or s.startswith("| Canal |")) and "Tasa de Fricci" in s:
             in_table = True
             continue
         if in_table:
@@ -809,7 +821,7 @@ def parse_ch7_friction_table(section_07_md: str) -> List[Dict[str, Any]]:
 
 
 def extract_ch8_quotes(section_08_md: str) -> List[Tuple[str, str]]:
-    """Return list of `(citation_tag, quote_text)` extracted from Ch.8 verbatim blockquotes."""
+    """Return list of `(citation_tag, quote_text)` extracted from qualitative verbatim blockquotes."""
     out: List[Tuple[str, str]] = []
     for line in (section_08_md or "").splitlines():
         s = line.strip()
@@ -818,6 +830,10 @@ def extract_ch8_quotes(section_08_md: str) -> List[Tuple[str, str]]:
         m = re.match(r'^>\s*(\[[^\]]+\])\s*:\s*"(.+)"\s*$', s)
         if m:
             out.append((m.group(1).strip(), m.group(2).strip()))
+            continue
+        m_v3 = re.match(r'^>\s*(\[[^\]]+\])\s*«(.+?)»(?:\s*\*?\(Código:[^)]+\)\*?)?\s*$', s)
+        if m_v3:
+            out.append((m_v3.group(1).strip(), m_v3.group(2).strip()))
     return out
 
 
@@ -945,7 +961,14 @@ def run_full_pipeline(
     manifest = resp_man.get_json()["data"]
 
     chapters: Dict[int, Dict[str, Any]] = {}
-    for ch_idx in range(1, 13):
+    ch_indices = sorted(
+        {
+            int(ch.get("chapter_number"))
+            for ch in (manifest.get("chapters") or [])
+            if ch.get("chapter_number") is not None
+        }
+    ) or list(range(1, 13))
+    for ch_idx in ch_indices:
         r_ch = client.get(f"/api/report/{report_id}/chapter/{ch_idx}")
         assert r_ch.status_code == 200, f"chapter/{ch_idx} returned {r_ch.status_code}"
         chapters[ch_idx] = r_ch.get_json()["data"]
