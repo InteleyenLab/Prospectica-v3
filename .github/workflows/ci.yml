@@ -1,6 +1,10 @@
 name: Prospectica V3 CI
 
 on:
+  push:
+    branches: [main, "repair/**"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -29,13 +33,13 @@ jobs:
         working-directory: backend
         run: uv sync --frozen --dev
 
-      - name: Run hermetic V3 + M1 test suite
+      - name: Run full non-local_data test suite
         working-directory: backend
         run: |
-          uv run pytest tests/test_m1_study_context_and_isolation.py tests/test_v3_*.py -m "not local_data" -v --tb=short
+          uv run pytest -m "not local_data" -v --tb=short
 
   frontend-build:
-    name: Frontend Build (Node 20)
+    name: Frontend Build & Tests (Node 20)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -50,6 +54,9 @@ jobs:
 
       - name: Install frontend dependencies
         run: npm --prefix frontend ci
+
+      - name: Run frontend unit tests
+        run: npm --prefix frontend test -- --run
 
       - name: Build production bundle
         run: npm --prefix frontend run build
