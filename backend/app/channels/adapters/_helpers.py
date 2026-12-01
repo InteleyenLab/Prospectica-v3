@@ -93,6 +93,8 @@ def evaluate_actor_for_channel(
     is_friction = obj_tag is not None and (
         att in ("critico_hate", "esceptico") or ((af["actor_agent_id"] + slot_index + len(channel_id)) % 5 == 0)
     )
+    if not is_friction:
+        obj_tag = None
     return {
         **af,
         "topic": topic,
@@ -141,12 +143,20 @@ def build_event(
             final_obj = "duda_relacion_precio_beneficio"
     if is_friction_override is not None:
         final_friction = is_friction_override
+    elif af["attitude_segment"] == "promotor":
+        final_friction = False
+    elif af["attitude_segment"] == "neutral":
+        final_friction = final_obj is not None
     else:
         base_fr = CHANNEL_FRICTION_RATE.get(channel_id, 0.36)
-        att_boost = 0.22 if af["attitude_segment"] in ("esceptico", "critico_hate") else (-0.15 if af["attitude_segment"] == "promotor" else 0.0)
+        att_boost = 0.22 if af["attitude_segment"] in ("esceptico", "critico_hate") else 0.0
         eff_prob = max(0.08, min(0.92, base_fr + att_boost))
         bucket = ((af["actor_agent_id"] * 37 + round_num * 13 + len(channel_id) * 7) % 100) / 100.0
         final_friction = bucket < eff_prob
+    if not final_friction:
+        final_obj = None
+    elif final_obj is None:
+        final_obj = default_obj or "duda_relacion_precio_beneficio"
     return ChannelEvent(
         actor_agent_id=af["actor_agent_id"],
         actor_name=af["actor_name"],
