@@ -183,7 +183,7 @@ def test_p0_validators_pass_valid_and_block_mutations():
     )
     assert ok["status"] == "PASS"
     assert ok["can_publish"] is True
-    assert ok["total_rules"] == 45
+    assert ok["total_rules"] == 46
 
     # Mutación V-40: lenguaje prohibido ESOMAR / ISO 20252
     bad_v40 = ReportValidator().validate(

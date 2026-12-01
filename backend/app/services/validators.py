@@ -261,6 +261,24 @@ class ReportValidator:
             "Firma de analista humano verificada (sin valor por defecto)",
         )
 
+        # --- TRAZABILIDAD LLM REAL (V-46 / F-03) ---
+        gen_mode = str(bundle.get("generation_mode") or audit.get("generation_mode") or "").strip().lower()
+        if gen_mode == "llm_agent":
+            models_used = [str(m).strip().lower() for m in (audit.get("models_used") or []) if str(m).strip()]
+            valid_models = [m for m in models_used if m not in ("", "none", "heuristic_baseline")]
+            hashes_ok = bool(audit.get("prompt_hashes_present"))
+            verified_llm_n = int(audit.get("llm_verified_records") or 0)
+            v46_ok = bool(valid_models) and hashes_ok and verified_llm_n > 0
+        else:
+            v46_ok = True
+        add_rule(
+            "V-46",
+            "Trazabilidad",
+            "BLOQUEO",
+            v46_ok,
+            "Si generation_mode=llm_agent, todos los registros deben tener model_name y prompt_hash verificables",
+        )
+
         blockers = [r for r in results if not r["passed"] and r["severity"] == "BLOQUEO"]
         warnings = [r for r in results if not r["passed"] and r["severity"] == "ADVERTENCIA"]
         return {

@@ -106,9 +106,30 @@ class AnalyticsBundleBuilder:
         has_llm_agent = bool(data.survey_responses) and all(
             s.get("generation_mode") == "llm_agent" for s in data.survey_responses
         )
-        gen_mode = "llm_agent" if has_llm_agent else "heuristic"
+        has_rules_domain = bool(data.survey_responses) and all(
+            s.get("generation_mode") == "rules_domain" for s in data.survey_responses
+        )
+        gen_mode = "llm_agent" if has_llm_agent else ("rules_domain" if has_rules_domain else "heuristic")
+        models_used = sorted({
+            str(s.get("model_name") or "").strip()
+            for s in data.survey_responses
+            if str(s.get("model_name") or "").strip() and str(s.get("model_name") or "").strip().lower() != "none"
+        })
+        llm_verified_records = sum(
+            1
+            for s in data.survey_responses
+            if s.get("generation_mode") == "llm_agent"
+            and bool(str(s.get("prompt_hash") or "").strip())
+            and bool(str(s.get("model_name") or "").strip())
+            and str(s.get("model_name") or "").strip().lower() != "none"
+        )
+        prompt_hashes_present = bool(data.survey_responses) and llm_verified_records == len(data.survey_responses)
+
         audit_dict = data.audit.to_dict()
         audit_dict["generation_mode"] = gen_mode
+        audit_dict["models_used"] = models_used or ["none"]
+        audit_dict["prompt_hashes_present"] = prompt_hashes_present
+        audit_dict["llm_verified_records"] = llm_verified_records
 
         core_payload = {
             "simulation_id": simulation_id,
