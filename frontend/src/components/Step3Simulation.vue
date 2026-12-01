@@ -98,13 +98,36 @@
         >
           {{ isRunningChannels ? 'Ejecutando 11 canales...' : 'Simular 11 Canales' }}
         </button>
-        <button
-          class="action-btn secondary"
-          :disabled="isRunningSurvey"
-          @click="handleRunSurvey"
-        >
-          {{ isRunningSurvey ? `Encuesta (${surveyProgress}%)` : 'Encuesta N=300' }}
-        </button>
+        <div class="survey-inline-controls" title="Modo y tamaño de muestra de la encuesta estructurada">
+          <select
+            v-model="surveyMode"
+            class="survey-control-select"
+            :disabled="isRunningSurvey"
+            aria-label="Modo de encuesta"
+          >
+            <option value="llm_agent">Agentes LLM en vivo</option>
+            <option value="rules_domain">Reglas de dominio (V2)</option>
+            <option value="heuristic">Heurístico (demo)</option>
+          </select>
+          <select
+            v-model.number="surveySampleSize"
+            class="survey-control-select"
+            :disabled="isRunningSurvey"
+            aria-label="Tamaño de muestra"
+          >
+            <option :value="30">N=30</option>
+            <option :value="60">N=60</option>
+            <option :value="150">N=150</option>
+            <option :value="300">N=300</option>
+          </select>
+          <button
+            class="action-btn secondary"
+            :disabled="isRunningSurvey"
+            @click="handleRunSurvey"
+          >
+            {{ isRunningSurvey ? `Encuesta (${surveyProgress}%)` : `Encuesta N=${surveySampleSize}` }}
+          </button>
+        </div>
         <button
           v-if="phase === 1 && !runStatus.all_completed"
           class="action-btn stop-btn"
@@ -413,6 +436,8 @@ const isRunningChannels = ref(false)
 const isRunningSurvey = ref(false)
 const surveyProgress = ref(0)
 const surveyResultSummary = ref(null)
+const surveyMode = ref(props.projectData?.study_context?.survey_mode || 'llm_agent')
+const surveySampleSize = ref(Number(props.projectData?.study_context?.survey_sample_size || 60))
 let surveyPollTimer = null
 
 const channelTabs = [
@@ -911,10 +936,16 @@ const handleRunSurvey = () => {
   if (!props.simulationId || isRunningSurvey.value) return Promise.resolve()
   isRunningSurvey.value = true
   surveyProgress.value = 5
-  addLog('Iniciando encuesta estructurada estratificada N=300...')
+  const selectedMode = surveyMode.value || 'llm_agent'
+  const selectedSize = Number(surveySampleSize.value) || 60
+  addLog(`Iniciando encuesta estructurada N=${selectedSize} (${selectedMode})...`)
   return new Promise(async (resolve) => {
     try {
-      const res = await runStructuredSurvey(props.simulationId, { sample_size: 300, mode: 'rules_domain' })
+      const res = await runStructuredSurvey(props.simulationId, {
+        sample_size: selectedSize,
+        mode: selectedMode,
+        live_llm: selectedMode === 'llm_agent'
+      })
       if (res?.success && res.data?.task_id) {
         const tid = res.data.task_id
         surveyPollTimer = setInterval(async () => {
@@ -927,7 +958,7 @@ const handleRunSurvey = () => {
                 surveyPollTimer = null
                 isRunningSurvey.value = false
                 surveyResultSummary.value = st.data.result
-                addLog(`Encuesta completada (${st.data.result?.generation_mode || 'rules_domain'} / motor ${st.data.result?.persona_engine_version || 'v2'}): ${st.data.result?.completed_n || 300} respuestas`)
+                addLog(`Encuesta completada (${st.data.result?.generation_mode || selectedMode} / motor ${st.data.result?.persona_engine_version || 'v2'}): ${st.data.result?.completed_n || selectedSize} respuestas`)
                 await loadMultichannelData()
                 resolve()
               } else if (st.data.status === 'failed') {
@@ -1017,7 +1048,28 @@ onUnmounted(() => {
 .action-controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.survey-inline-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+
+.survey-control-select {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  color: #1E293B;
+  padding: 4px 6px;
+  cursor: pointer;
+  outline: none;
 }
 
 .stop-btn {

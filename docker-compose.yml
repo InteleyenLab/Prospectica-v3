@@ -6,6 +6,9 @@ services:
       - .env
     environment:
       - FLASK_DEBUG=False
+      - LLM_BASE_URL=http://host.docker.internal:3001/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:3000:3000"
       - "127.0.0.1:5001:5001"

@@ -61,28 +61,66 @@ export const chatWithReport = (data, files = []) => {
 }
 
 /**
- * Descarga el archivo Markdown completo del informe.
+ * Descarga el archivo Markdown completo del informe con el nombre real del estudio.
  * @param {string} reportId
+ * @param {string} filenameHint
  */
-export const downloadReportMarkdown = (reportId) => {
-  return downloadReportFormat(reportId, 'md')
+export const downloadReportMarkdown = (reportId, filenameHint = '') => {
+  return downloadReportFormat(reportId, 'md', filenameHint)
 }
 
 /**
- * Descarga el informe en el formato solicitado (md, pdf, pptx, xlsx, zip).
+ * Extrae el filename de Content-Disposition si viene presente en la respuesta.
+ */
+const _extractFilenameFromHeader = (disposition = '') => {
+  if (!disposition) return ''
+  const utfMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i)
+  if (utfMatch && utfMatch[1]) {
+    try { return decodeURIComponent(utfMatch[1].trim()) } catch { /* noop */ }
+  }
+  const plainMatch = disposition.match(/filename="?([^";]+)"?/i)
+  return plainMatch && plainMatch[1] ? plainMatch[1].trim() : ''
+}
+
+const _slugifyHint = (text) => {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48)
+}
+
+/**
+ * Descarga el informe real en el formato solicitado (md, pdf, pptx, xlsx, zip) con el nombre del estudio.
  * @param {string} reportId
  * @param {string} format
+ * @param {string} filenameHint
  */
-export const downloadReportFormat = (reportId, format = 'md') => {
+export const downloadReportFormat = async (reportId, format = 'md', filenameHint = '') => {
   if (!reportId) return
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
   const fmt = String(format || 'md').toLowerCase()
-  const link = document.createElement('a')
-  link.href = `${baseUrl}/api/report/${encodeURIComponent(reportId)}/download?format=${encodeURIComponent(fmt)}`
-  link.download = `${reportId}.${fmt}`
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
+  const resp = await service.get(`/api/report/${encodeURIComponent(reportId)}/download`, {
+    params: { format: fmt },
+    responseType: 'blob',
+    timeout: 60000
+  })
+  const headerName = _extractFilenameFromHeader(resp?.headers?.['content-disposition'])
+  const fallbackSlug = _slugifyHint(filenameHint) || 'estudio'
+  const finalName = headerName || `${fallbackSlug}_${reportId}.${fmt}`
+  const blob = resp?.data instanceof Blob ? resp.data : new Blob([resp?.data || ''])
+  const objectUrl = window.URL.createObjectURL(blob)
+  try {
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = finalName
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  } finally {
+    setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1500)
+  }
 }
 
 /**

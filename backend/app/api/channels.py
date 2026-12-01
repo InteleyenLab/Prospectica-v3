@@ -190,7 +190,13 @@ def run_structured_survey(sim_id: str):
     batch_size = max(1, min(25, int(body.get("batch_size", 10))))
     ctx_info = _load_country_and_targets(sim_id)
     study_ctx = ctx_info.get("study_context") or {}
-    price_ladder = body.get("price_ladder") or study_ctx.get("price_ladder_cop")
+    bmt_ctx = study_ctx.get("business_model_template") or {}
+    if body.get("price_ladder"):
+        price_ladder = body.get("price_ladder")
+    elif bmt_ctx.get("revenue_mechanism") == "comision_pct":
+        price_ladder = bmt_ctx.get("commission_ladder_pct") or [1.5, 2.5, 3.5, 5.0, 7.0]
+    else:
+        price_ladder = study_ctx.get("price_ladder_cop")
     if body.get("study_topic"):
         topic = body["study_topic"]
     elif ctx_info["requirement"] or ctx_info.get("project_name"):

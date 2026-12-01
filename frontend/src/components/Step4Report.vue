@@ -694,21 +694,20 @@ const props = defineProps({
 
 const emit = defineEmits(['add-log', 'update-status'])
 
+const _getReportNameHint = () => {
+  return reportManifest.value?.project_slug || reportManifest.value?.project_name || reportOutline.value?.title || ''
+}
+
 const downloadReportPdf = () => {
-  exportReportToPdf({
-    reportId: props.reportId,
-    outline: reportOutline.value,
-    sections: generatedSections.value,
-    renderMarkdown
-  })
+  return downloadReportFormat(props.reportId, 'pdf', _getReportNameHint())
 }
 
 const downloadReportMd = () => {
-  downloadReportMarkdown(props.reportId)
+  return downloadReportMarkdown(props.reportId, _getReportNameHint())
 }
 
 const downloadFormat = (fmt) => {
-  downloadReportFormat(props.reportId, fmt)
+  return downloadReportFormat(props.reportId, fmt, _getReportNameHint())
 }
 
 // Navigation

@@ -218,6 +218,13 @@ const handleNewProject = async () => {
       }
       formData.append('use_official_sources', cfg.useOfficialSources ? 'true' : 'false')
       formData.append('use_live_web', cfg.useLiveWeb ? 'true' : 'false')
+      if (cfg.cityCap) formData.append('city_cap', String(cfg.cityCap))
+      if (cfg.revenueMechanism) formData.append('revenue_mechanism', cfg.revenueMechanism)
+      if (Array.isArray(cfg.revenueMechanisms) && cfg.revenueMechanisms.length > 0) {
+        formData.append('revenue_mechanisms', JSON.stringify(cfg.revenueMechanisms))
+      }
+      if (cfg.surveyMode) formData.append('survey_mode', cfg.surveyMode)
+      if (cfg.surveySampleSize) formData.append('survey_sample_size', String(cfg.surveySampleSize))
     }
     
     const res = await generateOntology(formData)

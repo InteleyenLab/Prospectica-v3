@@ -139,6 +139,7 @@ class DemographicSampler:
         target_strata: Optional[List[str]] = None,
         entities: Optional[List[Any]] = None,
         seed: int = 42,
+        max_city_share: Optional[float] = 0.35,
     ) -> List[DemographicAllocation]:
         """Construye exactamente `count` asignaciones estratificadas con actitudes derivadas de demografía y psicografía."""
         if count <= 0:
@@ -157,6 +158,7 @@ class DemographicSampler:
             weights=[max(1, c.population_2026 or 100000) for c in cities],
             count=count,
             rng=rng,
+            max_share=max_city_share,
         )
         stratum_slots = self._build_weighted_slots(
             items=strata,
@@ -320,17 +322,82 @@ class DemographicSampler:
         return "promotor"
 
     @staticmethod
-    def _build_weighted_slots(items: List[Any], weights: List[float], count: int, rng: random.Random) -> List[Any]:
+    def _cap_weights(weights: List[float], max_share: float) -> List[float]:
+        """Recorta iterativamente pesos relativos para que ningún ítem supere `max_share` (water-filling)."""
+        n = len(weights)
+        if n <= 1 or max_share >= 1.0:
+            return list(weights)
+        cap = max(float(max_share), 1.0 / n)
+        raw = [max(1e-6, float(w)) for w in weights]
+        total = sum(raw)
+        shares = [w / total for w in raw]
+
+        for _ in range(n):
+            excess = sum(s - cap for s in shares if s > cap)
+            if excess <= 1e-9:
+                break
+            under = [i for i, s in enumerate(shares) if s < cap - 1e-9]
+            if not under:
+                break
+            under_sum = sum(shares[i] for i in under)
+            new_shares = list(shares)
+            for i in range(n):
+                if shares[i] > cap:
+                    new_shares[i] = cap
+                elif under_sum > 0:
+                    new_shares[i] = shares[i] + excess * (shares[i] / under_sum)
+            shares = new_shares
+        return shares
+
+    @classmethod
+    def _build_weighted_slots(
+        cls,
+        items: List[Any],
+        weights: List[float],
+        count: int,
+        rng: random.Random,
+        max_share: Optional[float] = None,
+    ) -> List[Any]:
         if not items:
             return []
         if len(items) == 1:
             return [items[0]] * count
-        chosen = rng.choices(items, weights=weights, k=count)
+
+        eff_weights = list(weights)
+        eff_cap: Optional[float] = None
+        if max_share is not None and 0.0 < float(max_share) < 1.0:
+            eff_cap = max(float(max_share), 1.0 / len(items))
+            eff_weights = cls._cap_weights(eff_weights, eff_cap)
+
+        chosen = rng.choices(items, weights=eff_weights, k=count)
         # Asegurar cobertura mínima de los primeros elementos cuando count >= len(items)
         if count >= len(items):
             for idx, item in enumerate(items):
                 chosen[idx] = item
-            rng.shuffle(chosen)
+
+        # Si hay tope estricto, balancear cualquier excedente hacia ítems por debajo del tope
+        if eff_cap is not None and count >= len(items):
+            max_allowed = max(1, math.floor(count * eff_cap))
+            counts = [0] * len(items)
+            item_indices = []
+            id_to_idx = {id(it): idx for idx, it in enumerate(items)}
+            for ch in chosen:
+                idx = id_to_idx[id(ch)]
+                item_indices.append(idx)
+                counts[idx] += 1
+
+            for pos, idx in enumerate(item_indices):
+                if counts[idx] > max_allowed:
+                    under = [i for i, c in enumerate(counts) if c < max_allowed]
+                    if not under:
+                        break
+                    target = min(under, key=lambda i: counts[i] / max(1e-6, eff_weights[i]))
+                    counts[idx] -= 1
+                    counts[target] += 1
+                    item_indices[pos] = target
+            chosen = [items[i] for i in item_indices]
+
+        rng.shuffle(chosen)
         return chosen
 
     @staticmethod

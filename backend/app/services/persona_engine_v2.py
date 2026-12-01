@@ -408,12 +408,15 @@ class PersonaEngineV2:
     ) -> Dict[str, Any]:
         """Genera una cohorte completa alineada a marginales DANE y métricas de diversidad (§8.6)."""
         rng = random.Random(seed)
+        sctx_dict = study_context if isinstance(study_context, dict) else {}
+        max_city_share = sctx_dict.get("city_cap", 0.35) if "city_cap" in sctx_dict else 0.35
         allocations = self.sampler.sample_allocations(
             count=count,
             country_code=self.country_code,
             target_cities=target_cities,
             target_strata=target_strata,
             seed=seed,
+            max_city_share=max_city_share,
         )
         balanced_genders = self._balanced_gender_pool(count, rng)
         balanced_ages = self._balanced_age_pool(count, rng)

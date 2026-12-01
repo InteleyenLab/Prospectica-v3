@@ -708,6 +708,7 @@ def _build_business_model_template(
         "client_type": business_model,
         "what_is_sold": "Capa de confianza y transacción protegida" if sector == "fintech_escrow" else f"Oferta principal ({sector})",
         "revenue_mechanism": rev_mech,
+        "revenue_mechanisms": [rev_mech],
         "commission_ladder_pct": [1.5, 2.5, 3.5, 5.0, 7.0] if is_comm else [],
         "commission_pct": 0.035 if is_comm else 0.0,
         "avg_gmv_ticket_cop": max(60_000, reference_price_cop * 2) if is_comm else reference_price_cop,
@@ -1326,6 +1327,9 @@ def extract_and_build_study_context(
         "confirmed_by": None,
         "confirmed_at": None,
         "geographic_scope": geographic_scope,
+        "city_cap": 0.35,
+        "survey_mode": "llm_agent",
+        "survey_sample_size": 60,
         "value_proposition": value_proposition,
         "offer_summary": offer_summary,
         "price_ladder_cop": [int(p) for p in price_ladder_cop],
@@ -1400,10 +1404,11 @@ def confirm_study_context(
     if not ctx:
         return None
     if updates:
+        allowed_extra = {"city_cap", "survey_mode", "survey_sample_size"}
         for k, v in updates.items():
             if k == "business_model_template" and isinstance(v, dict):
                 ctx.setdefault("business_model_template", {}).update(v)
-            elif k in ctx:
+            elif k in ctx or k in allowed_extra:
                 ctx[k] = v
         if "project_name" in updates and updates["project_name"]:
             ctx["project_slug"] = slugify_project_name(str(updates["project_name"]))

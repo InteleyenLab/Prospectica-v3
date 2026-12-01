@@ -47,9 +47,17 @@ class ReportValidator:
         crosstabs = (stats.get("crosstabs") or {}).get("city_name") or {}
         total_n = max(1, sum(int(v.get("n", 0)) for v in crosstabs.values()) or int(audit.get("surveys_analyzed", 0)))
         max_city_share = max((int(v.get("n", 0)) / total_n for v in crosstabs.values()), default=0.0)
-        city_cap = float(sctx.get("city_cap") or 0.35)
+        raw_cap = sctx.get("city_cap")
+        if raw_cap is None and "city_cap" in sctx:
+            city_cap = 1.0
+        elif raw_cap is not None:
+            city_cap = float(raw_cap)
+        else:
+            city_cap = 0.35
         add_rule("V-01", "Muestra", "BLOQUEO", total_n > 0, f"Muestra procesada N={total_n}")
-        add_rule("V-02", "Muestra", "BLOQUEO", max_city_share <= city_cap or len(crosstabs) <= 1, f"Participación máxima por ciudad={round(max_city_share*100,1)}% (tope={round(city_cap*100,1)}%)")
+        v02_ok = len(crosstabs) <= 1 or city_cap >= 1.0 or max_city_share <= city_cap + 1e-6
+        cap_label = "sin límite" if city_cap >= 1.0 else f"{round(city_cap*100,1)}%"
+        add_rule("V-02", "Muestra", "BLOQUEO", v02_ok, f"Participación máxima por ciudad={round(max_city_share*100,1)}% (tope={cap_label})")
 
         # --- MÉTRICAS (V-03, V-04) ---
         low_md = (report_markdown or "").lower()
@@ -73,10 +81,16 @@ class ReportValidator:
         add_rule("V-05", "Precios", "BLOQUEO", v05_ok, "Conciliación precio→mix→ingreso→CV→MC consistente y explicada")
         bm_tpl = sctx.get("business_model_template") or sctx.get("business_model") or {}
         rev_mech = bm_tpl.get("revenue_mechanism")
+        rev_mechs = bm_tpl.get("revenue_mechanisms")
+        allowed_mechs = [str(m) for m in rev_mechs if m] if isinstance(rev_mechs, list) else []
+        if rev_mech and str(rev_mech) not in allowed_mechs:
+            allowed_mechs.insert(0, str(rev_mech))
         eval_mech = pricing.get("mechanism_evaluated")
         sctx_confirmed = bool(sctx.get("confirmed") is True)
-        v06_ok = sctx_confirmed and bool(rev_mech) and (eval_mech is not None and str(rev_mech) == str(eval_mech))
-        add_rule("V-06", "Precios", "BLOQUEO", v06_ok, f"Modelo confirmado ({rev_mech}, confirmed={sctx_confirmed}) coincide con evaluado ({eval_mech})")
+        v06_ok = sctx_confirmed and bool(allowed_mechs) and (
+            eval_mech is not None and (str(eval_mech) in allowed_mechs or "mixto" in allowed_mechs)
+        )
+        add_rule("V-06", "Precios", "BLOQUEO", v06_ok, f"Modelo confirmado ({', '.join(allowed_mechs) or rev_mech}, confirmed={sctx_confirmed}) coincide con evaluado ({eval_mech})")
         is_mono = all(float(gg_pts[i].get("demand_monotonic", 0)) >= float(gg_pts[i + 1].get("demand_monotonic", 0)) - 1e-6 for i in range(max(0, len(gg_pts) - 1)))
         add_rule("V-16", "Precios", "ADVERTENCIA", is_mono, "Curva Gabor-Granger monótona no creciente")
         vw_ok = vw.get("status") != "ok" or (

@@ -46,7 +46,7 @@ def create_app(config_class=Config):
     
     # CORS restringido a orígenes explícitos (BK-03)
     allowed_origins = app.config.get('ALLOWED_ORIGINS') or Config.ALLOWED_ORIGINS
-    CORS(app, resources={r"/api/*": {"origins": allowed_origins}})
+    CORS(app, resources={r"/api/*": {"origins": allowed_origins, "expose_headers": ["Content-Disposition"]}})
 
     @app.before_request
     def require_api_key():

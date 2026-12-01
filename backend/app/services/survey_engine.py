@@ -108,8 +108,8 @@ class SurveyEngine:
         if not price_ladder:
             if resolved_sctx:
                 bmt = resolved_sctx.get("business_model_template") or {}
-                if bmt.get("revenue_mechanism") == "comision_pct" and bmt.get("commission_ladder_pct"):
-                    price_ladder = [float(p) for p in bmt["commission_ladder_pct"]]
+                if bmt.get("revenue_mechanism") == "comision_pct":
+                    price_ladder = [float(p) for p in (bmt.get("commission_ladder_pct") or [1.5, 2.5, 3.5, 5.0, 7.0])]
                     is_commission_mode = True
                 elif isinstance(resolved_sctx.get("price_ladder_cop"), list) and resolved_sctx["price_ladder_cop"]:
                     price_ladder = [int(p) for p in resolved_sctx["price_ladder_cop"]]
@@ -124,8 +124,8 @@ class SurveyEngine:
                             if not resolved_sctx:
                                 resolved_sctx = dict(sctx)
                             bmt = sctx.get("business_model_template") or {}
-                            if bmt.get("revenue_mechanism") == "comision_pct" and bmt.get("commission_ladder_pct"):
-                                price_ladder = [float(p) for p in bmt["commission_ladder_pct"]]
+                            if bmt.get("revenue_mechanism") == "comision_pct":
+                                price_ladder = [float(p) for p in (bmt.get("commission_ladder_pct") or [1.5, 2.5, 3.5, 5.0, 7.0])]
                                 is_commission_mode = True
                             elif isinstance(sctx.get("price_ladder_cop"), list) and sctx["price_ladder_cop"]:
                                 price_ladder = [int(p) for p in sctx["price_ladder_cop"]]
@@ -139,12 +139,14 @@ class SurveyEngine:
             if seed is not None
             else (int(hashlib.sha256(f"{simulation_id}:{study_topic}".encode("utf-8")).hexdigest()[:8], 16) % 100000)
         )
+        max_city_share = resolved_sctx.get("city_cap", 0.35) if isinstance(resolved_sctx, dict) else 0.35
         allocations = self.sampler.sample_allocations(
             count=sample_size,
             country_code=self.country_code,
             target_cities=target_cities,
             target_strata=target_strata,
             seed=study_seed + sample_size,
+            max_city_share=max_city_share,
         )
 
         # Dividir en lotes compactos para prevenir HTTP 413 en FreeLLMAPI

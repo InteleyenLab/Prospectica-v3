@@ -44,15 +44,16 @@ class AnalyticsBundleBuilder:
         sim_dir = Path(sim_dir)
         data = DataLoader().load(simulation_id=simulation_id, sim_dir=sim_dir, project_dir=project_dir)
 
-        stats_out = WeightingAndStatsEngine(country_code=country_code).analyze(data.survey_responses)
-        cx_out = CXAndPolarizationEngine().analyze(data.survey_responses, data.channel_events)
-        pricing_out = PricingEconometricsEngine().analyze(data.survey_responses)
-        funnel_out = FunnelAndCDJEngine().analyze(data)
-
         from ..study_context_builder import load_study_context
         from ..secondary_research import SecondaryResearchEngine
         loaded_ctx = load_study_context("", project_dir=project_dir) if project_dir else None
         study_ctx = study_context or loaded_ctx
+
+        stats_out = WeightingAndStatsEngine(country_code=country_code).analyze(data.survey_responses)
+        cx_out = CXAndPolarizationEngine().analyze(data.survey_responses, data.channel_events)
+        pricing_out = PricingEconometricsEngine().analyze(data.survey_responses, study_context=study_ctx)
+        funnel_out = FunnelAndCDJEngine().analyze(data)
+
         secondary_out = SecondaryResearchEngine().run(
             study_context=study_ctx or {"project_name": simulation_id, "sector": "general", "geographic_scope": "Colombia"},
             quant_indicators=data.quant_indicators,
@@ -64,7 +65,13 @@ class AnalyticsBundleBuilder:
         vw_opt = (pricing_out.get("van_westendorp") or {}).get("nms", {}).get("optimal_revenue_price")
         gg_opt = (pricing_out.get("gabor_granger") or {}).get("optimal_price")
         ref_p = (study_ctx or {}).get("reference_price_cop") or 50_000.0
-        opt_price = gg_opt or vw_opt or ref_p
+        raw_opt = gg_opt or vw_opt or ref_p
+        if pricing_out.get("mechanism_evaluated") == "comision_pct" and raw_opt and float(raw_opt) <= 100.0:
+            bm_ctx = (study_ctx or {}).get("business_model_template") or {}
+            avg_gmv = float(bm_ctx.get("avg_gmv_ticket_cop") or ref_p or 60_000.0)
+            opt_price = round(avg_gmv * (float(raw_opt) / 100.0), 2)
+        else:
+            opt_price = raw_opt
         conv_prob = max(0.04, funnel_out.get("overall_awareness_to_adoption") or 0.08)
         finance_out = FunnelFinanceEngine().analyze(
             country_code=country_code,

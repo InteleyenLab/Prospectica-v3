@@ -280,19 +280,60 @@
                   </label>
                 </div>
 
-                <!-- Brief V3: Mecanismo de ingreso y Consentimientos (Anexo A) -->
+                <!-- Tope máximo por ciudad (personalizable / sin tope en ciudad única) -->
+                <div class="chip-group" style="margin-top: 8px;">
+                  <span class="field-label">Tope máx. por ciudad:</span>
+                  <select
+                    v-model="territorial.cityCap"
+                    :disabled="territorial.targetCities.length === 1"
+                    style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px; font-size:12px;"
+                  >
+                    <option value="0.35">35% (Estándar multi-ciudad)</option>
+                    <option value="0.50">50% (Flexible)</option>
+                    <option value="unlimited">Sin límite (personalizado)</option>
+                  </select>
+                  <span v-if="territorial.targetCities.length === 1" style="font-size:11px; color:#047857;">
+                    Ciudad única: aplica 100% sin restricción
+                  </span>
+                </div>
+
+                <!-- Brief V3: Múltiples modelos de ingreso, modo LLM y Consentimientos (Anexo A) -->
                 <div class="v3-brief-box" style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e2e8f0;">
-                  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
-                    <span class="field-label">Modelo de ingreso:</span>
-                    <select v-model="v3Brief.revenueMechanism" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px; font-size:12px;">
-                      <option value="tarifa_fija">Tarifa fija por servicio</option>
-                      <option value="suscripcion">Suscripción mensual/anual</option>
-                      <option value="comision_pct">Comisión % por transacción</option>
-                      <option value="freemium">Freemium</option>
-                      <option value="uso">Por uso / consumo</option>
-                      <option value="exito">Honorario de éxito</option>
-                      <option value="mixto">Mixto</option>
-                    </select>
+                  <div style="margin-bottom:8px;">
+                    <span class="field-label" style="display:block; margin-bottom:6px;">
+                      Modelos de ingreso (puedes elegir 1, 2 o más):
+                    </span>
+                    <div class="chip-group">
+                      <button
+                        v-for="opt in revenueOptions"
+                        :key="opt.value"
+                        type="button"
+                        class="territorial-chip"
+                        :class="{ active: v3Brief.revenueMechanisms.includes(opt.value) }"
+                        @click="toggleRevenueMechanism(opt.value)"
+                      >
+                        {{ opt.label }}
+                      </button>
+                    </div>
+                  </div>
+                  <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+                    <div style="display:flex; gap:6px; align-items:center;">
+                      <span class="field-label">Modo de encuesta:</span>
+                      <select v-model="v3Brief.surveyMode" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px; font-size:12px;">
+                        <option value="llm_agent">Agentes LLM en vivo (recomendado)</option>
+                        <option value="rules_domain">Reglas de dominio (V2)</option>
+                        <option value="heuristic">Heurístico (demo)</option>
+                      </select>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                      <span class="field-label">Muestra:</span>
+                      <select v-model.number="v3Brief.surveySampleSize" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px; font-size:12px;">
+                        <option :value="30">N=30 (rápido)</option>
+                        <option :value="60">N=60 (balanceado)</option>
+                        <option :value="150">N=150</option>
+                        <option :value="300">N=300 (completo)</option>
+                      </select>
+                    </div>
                   </div>
                   <div class="territorial-toggles">
                     <label class="checkbox-label">
@@ -371,7 +412,8 @@ const territorial = ref({
   targetCities: [],
   targetStrata: ['E2', 'E3', 'E4'],
   useOfficialSources: true,
-  useLiveWeb: false
+  useLiveWeb: false,
+  cityCap: '0.35'
 })
 
 const territorialSummary = computed(() => {
@@ -469,11 +511,35 @@ const canSubmit = computed(() => {
   return formData.value.simulationRequirement.trim() !== '' && files.value.length > 0 && v3Brief.value.acceptedSynthetic && v3Brief.value.acceptedPrivacy
 })
 
+const revenueOptions = [
+  { value: 'comision_pct', label: 'Comisión % por transacción' },
+  { value: 'suscripcion', label: 'Suscripción mensual/anual' },
+  { value: 'tarifa_fija', label: 'Tarifa fija por servicio' },
+  { value: 'freemium', label: 'Freemium' },
+  { value: 'uso', label: 'Por uso / consumo' },
+  { value: 'exito', label: 'Honorario de éxito' },
+  { value: 'mixto', label: 'Mixto' }
+]
+
 const v3Brief = ref({
-  revenueMechanism: 'tarifa_fija',
+  revenueMechanisms: ['tarifa_fija'],
+  surveyMode: 'llm_agent',
+  surveySampleSize: 60,
   acceptedSynthetic: true,
   acceptedPrivacy: true,
 })
+
+const toggleRevenueMechanism = (value) => {
+  const list = v3Brief.value.revenueMechanisms
+  const idx = list.indexOf(value)
+  if (idx >= 0) {
+    if (list.length > 1) {
+      list.splice(idx, 1)
+    }
+  } else {
+    list.push(value)
+  }
+}
 
 
 const triggerFileInput = () => {
@@ -541,7 +607,11 @@ const startSimulation = () => {
       targetStrata: [...territorial.value.targetStrata],
       useOfficialSources: territorial.value.useOfficialSources,
       useLiveWeb: territorial.value.useLiveWeb,
-      revenueMechanism: v3Brief.value.revenueMechanism,
+      cityCap: territorial.value.targetCities.length === 1 ? 'unlimited' : territorial.value.cityCap,
+      revenueMechanism: v3Brief.value.revenueMechanisms[0] || 'tarifa_fija',
+      revenueMechanisms: [...v3Brief.value.revenueMechanisms],
+      surveyMode: v3Brief.value.surveyMode,
+      surveySampleSize: v3Brief.value.surveySampleSize,
       acceptedSynthetic: v3Brief.value.acceptedSynthetic,
       acceptedPrivacy: v3Brief.value.acceptedPrivacy
     })

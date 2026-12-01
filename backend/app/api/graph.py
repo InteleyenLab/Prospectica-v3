@@ -23,6 +23,7 @@ from ..services.study_context_builder import (
     extract_real_project_name,
     is_placeholder_project_name,
     load_study_context,
+    save_study_context,
 )
 from ..services.text_processor import TextProcessor
 from ..utils.file_parser import FileParser
@@ -467,6 +468,40 @@ def generate_ontology():
             use_llm=use_llm_study_context,
             project_dir=Path(ProjectManager._get_project_dir(project.project_id)),
             save=True,
+        )
+        # Aplicar preferencias explícitas enviadas desde el Brief inicial (multi-monetización, tope ciudad y encuesta)
+        req_mechs = _parse_list_form_field(request.form.get('revenue_mechanisms'))
+        req_mech_single = (request.form.get('revenue_mechanism') or '').strip()
+        if req_mech_single and req_mech_single not in req_mechs:
+            req_mechs.insert(0, req_mech_single)
+        if req_mechs:
+            bmt = study_context.setdefault("business_model_template", {})
+            bmt["revenue_mechanisms"] = req_mechs
+            bmt["revenue_mechanism"] = req_mechs[0]
+            if "comision_pct" in req_mechs or "mixto" in req_mechs:
+                if not bmt.get("commission_ladder_pct"):
+                    bmt["commission_ladder_pct"] = [1.5, 2.5, 3.5, 5.0, 7.0]
+                if not bmt.get("commission_pct"):
+                    bmt["commission_pct"] = 0.035
+
+        raw_city_cap = request.form.get('city_cap')
+        if raw_city_cap is not None and str(raw_city_cap).strip() != '':
+            low_cap = str(raw_city_cap).strip().lower()
+            study_context["city_cap"] = None if low_cap in ("none", "null", "unlimited") else float(low_cap)
+        elif len(target_cities or []) == 1:
+            study_context["city_cap"] = None
+
+        raw_survey_mode = (request.form.get('survey_mode') or '').strip().lower()
+        if raw_survey_mode in ("llm_agent", "rules_domain", "heuristic"):
+            study_context["survey_mode"] = raw_survey_mode
+        raw_survey_n = request.form.get('survey_sample_size')
+        if raw_survey_n and str(raw_survey_n).isdigit():
+            study_context["survey_sample_size"] = max(10, min(2000, int(raw_survey_n)))
+
+        save_study_context(
+            project.project_id,
+            study_context,
+            project_dir=Path(ProjectManager._get_project_dir(project.project_id)),
         )
         project.name = study_context["project_name"]
 

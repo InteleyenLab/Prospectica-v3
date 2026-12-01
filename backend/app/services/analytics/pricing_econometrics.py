@@ -227,7 +227,11 @@ def compute_gabor_granger(records: List[Dict[str, Any]]) -> Dict[str, Any]:
 class PricingEconometricsEngine:
     """Agrupa análisis Van Westendorp + NMS y Gabor-Granger global y segmentado."""
 
-    def analyze(self, survey_responses: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def analyze(
+        self,
+        survey_responses: List[Dict[str, Any]],
+        study_context: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         completed = [r for r in survey_responses if r.get("status", "completed") == "completed"]
         if not completed:
             return {
@@ -240,7 +244,16 @@ class PricingEconometricsEngine:
         gg_global = compute_gabor_granger(completed)
         pts = gg_global.get("points") or []
         max_p = max((float(pt.get("price", 0)) for pt in pts), default=0.0)
-        mechanism_evaluated = "comision_pct" if (0.0 < max_p <= 100.0) else "tarifa_fija"
+        if 0.0 < max_p <= 100.0:
+            mechanism_evaluated = "comision_pct"
+        else:
+            bmt = ((study_context or {}).get("business_model_template") or {}) if isinstance(study_context, dict) else {}
+            cop_mechs = {"tarifa_fija", "suscripcion", "freemium", "uso", "exito", "mixto"}
+            candidates = [bmt.get("revenue_mechanism")]
+            if isinstance(bmt.get("revenue_mechanisms"), list):
+                candidates.extend(bmt["revenue_mechanisms"])
+            matched = next((str(m) for m in candidates if m and str(m) in cop_mechs), None)
+            mechanism_evaluated = matched or "tarifa_fija"
 
         by_stratum: Dict[str, Any] = {}
         strata_seen = sorted({str(r.get("stratum_code") or "N/D") for r in completed})
