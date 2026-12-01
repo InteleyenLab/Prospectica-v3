@@ -109,7 +109,19 @@ def create_app(config_class=Config):
                 ).strip()
             except Exception:
                 git_commit = 'unknown'
-        engine_version = 'Prospéctica-V3.1-FaseA'
+        engine_version = os.environ.get('ENGINE_VERSION', '').strip()
+        if not engine_version:
+            try:
+                git_desc = subprocess.check_output(
+                    ['git', 'describe', '--tags', '--always'],
+                    cwd=os.path.dirname(__file__),
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=2,
+                ).strip()
+                engine_version = git_desc if git_desc.startswith(('v', 'Prosp')) else f'Prospéctica-V3.1-{git_desc}'
+            except Exception:
+                engine_version = f'Prospéctica-V3.1-{git_commit}' if git_commit != 'unknown' else 'Prospéctica-V3.1'
         build_hash = hashlib.sha256(f"{engine_version}:{git_commit}".encode('utf-8')).hexdigest()[:12]
         return {
             'status': 'ok',
