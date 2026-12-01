@@ -215,8 +215,13 @@ class AgentSurveyRunner:
 
         if self.use_live_llm:
             try:
-                gw = self._llm_gateway or UnifiedLLMGateway.for_multi_family(slot_index=task.slot_index, timeout=35.0)
-                candidate = gw.chat_json(messages=messages, temperature=0.45, max_tokens=700, seed=task.seed)
+                gw = self._llm_gateway or UnifiedLLMGateway.for_multi_family(slot_index=task.slot_index, timeout=60.0)
+                candidate = gw.chat_json(
+                    messages=messages,
+                    temperature=0.45,
+                    max_tokens=1800,
+                    seed=task.seed,
+                )
                 if isinstance(candidate, dict) and {"pain_score", "trust_score", "nps_score"}.issubset(set(candidate.keys())):
                     llm_payload = candidate
                     llm_ok = True

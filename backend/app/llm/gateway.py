@@ -9,6 +9,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -531,25 +532,31 @@ class UnifiedLLMGateway:
 
     @classmethod
     def available_model_specs(cls) -> List[Dict[str, str]]:
-        """Lista los perfiles multi-familia disponibles según .env (NVIDIA NIM + FreeLLMAPI)."""
+        """Lista perfiles disponibles: prioriza el gateway primario configurado en .env."""
         specs: List[Dict[str, str]] = []
-        if Config.NVIDIA_API_KEY:
-            nim_url = Config.NVIDIA_BASE_URL or "https://integrate.api.nvidia.com/v1"
-            fast_m = Config.NVIDIA_MODEL_FAST or "nvidia/nemotron-3.5-lightning-30b-a3b"
-            sec_m = Config.NVIDIA_MODEL_SECONDARY or "minimaxai/minimax-m3.1-flash"
-            prim_m = Config.NVIDIA_MODEL_PRIMARY or "nvidia/nemotron-3-ultra-550b-a55b"
-            specs.append({"provider": "nvidia_nim", "family": "nvidia_nemotron", "base_url": nim_url, "api_key": Config.NVIDIA_API_KEY, "model": fast_m})
-            specs.append({"provider": "nvidia_nim", "family": "minimax", "base_url": nim_url, "api_key": Config.NVIDIA_API_KEY, "model": sec_m})
-            if prim_m != fast_m:
-                specs.append({"provider": "nvidia_nim", "family": "nvidia_nemotron_ultra", "base_url": nim_url, "api_key": Config.NVIDIA_API_KEY, "model": prim_m})
         if Config.LLM_API_KEY:
+            prov, fam = infer_provider_and_family(Config.LLM_MODEL_NAME, Config.LLM_BASE_URL)
             specs.append({
-                "provider": "freellmapi",
-                "family": infer_provider_and_family(Config.LLM_MODEL_NAME, Config.LLM_BASE_URL)[1],
+                "provider": prov,
+                "family": fam,
                 "base_url": Config.LLM_BASE_URL,
                 "api_key": Config.LLM_API_KEY,
                 "model": Config.LLM_MODEL_NAME,
             })
+        include_nim = (not Config.LLM_API_KEY) or (
+            os.environ.get("ENABLE_NVIDIA_MULTI_FAMILY", "").strip().lower() in ("1", "true", "yes")
+        )
+        if include_nim and Config.NVIDIA_API_KEY:
+            nim_url = Config.NVIDIA_BASE_URL or "https://integrate.api.nvidia.com/v1"
+            fast_m = Config.NVIDIA_MODEL_FAST or "nvidia/nemotron-3.5-lightning-30b-a3b"
+            sec_m = Config.NVIDIA_MODEL_SECONDARY or "minimaxai/minimax-m3.1-flash"
+            prim_m = Config.NVIDIA_MODEL_PRIMARY or "nvidia/nemotron-3-ultra-550b-a55b"
+            if fast_m:
+                specs.append({"provider": "nvidia_nim", "family": "nvidia_nemotron", "base_url": nim_url, "api_key": Config.NVIDIA_API_KEY, "model": fast_m})
+            if sec_m and sec_m != fast_m:
+                specs.append({"provider": "nvidia_nim", "family": "minimax", "base_url": nim_url, "api_key": Config.NVIDIA_API_KEY, "model": sec_m})
+            if not fast_m and prim_m:
+                specs.append({"provider": "nvidia_nim", "family": "nvidia_nemotron_ultra", "base_url": nim_url, "api_key": Config.NVIDIA_API_KEY, "model": prim_m})
         return specs
 
     @classmethod
