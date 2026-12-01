@@ -27,3 +27,15 @@ PROCESO:
 10. Al terminar cada fase: ejecuta las pruebas, entrega el walkthrough con evidencia (salidas reales
     de los comandos) y DETENTE. No avances a la siguiente fase sin mi orden.
 11. No instales ni actualices dependencias sin avisar. No uses claves reales; usa .env local.
+15. PROHIBIDO ramificar el comportamiento por palabras clave del nombre o descripción de la idea.
+16. PROHIBIDO etiquetar un registro como "llm_agent" si no hubo una respuesta real de un modelo.
+17. No añadas archivos, dependencias, proveedores ni skills fuera del alcance del ticket.
+18. Antes de dar por terminada una fase, ejecuta la SUITE COMPLETA (no solo las pruebas nuevas) y
+    pega el conteo de pasadas y falladas. Si hay fallos, explica cada uno.
+19. Si cambias autenticación, verifica que el frontend sigue funcionando (compila y envía credenciales).
+15. PROHIBIDO ramificar el comportamiento por palabras clave del nombre o descripción de la idea.
+16. PROHIBIDO etiquetar un registro como "llm_agent" si no hubo una respuesta real de un modelo.
+17. No añadas archivos, dependencias, proveedores ni skills fuera del alcance del ticket.
+18. Antes de dar por terminada una fase, ejecuta la SUITE COMPLETA (no solo las pruebas nuevas) y
+    pega el conteo de pasadas y falladas. Si hay fallos, explica cada uno.
+19. Si cambias autenticación, verifica que el frontend sigue funcionando (compila y envía credenciales).

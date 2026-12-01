@@ -1,7 +1,7 @@
 FROM python:3.11-slim
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends curl nodejs npm git \
+  && apt-get install -y --no-install-recommends curl nodejs npm git nginx gettext-base \
   && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:0.9.26 /uv /uvx /bin/
@@ -24,12 +24,14 @@ ARG GIT_COMMIT=unknown
 ENV GIT_COMMIT=${GIT_COMMIT}
 ENV FLASK_DEBUG=False
 
-RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+RUN chmod +x /app/docker/entrypoint.sh \
+  && useradd -m -u 1000 appuser \
+  && chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 3000 5001
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:5001/health || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+  CMD curl -f http://localhost:3000/ && curl -f http://localhost:3000/health || exit 1
 
-CMD ["sh", "-c", "cd backend && uv run gunicorn -w 2 -b 0.0.0.0:5001 'app:create_app()'"]
+CMD ["/app/docker/entrypoint.sh"]
