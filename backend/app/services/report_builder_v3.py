@@ -496,17 +496,17 @@ class ReportBuilderV3:
                 "| Campo de Transparencia | Detalle |\n|---|---|\n"
                 f"| Proyecto evaluado | **{pname}** `[CLIENTE]` |\n"
                 f"| Alcance y oferta base | {offer_summary} `[CLIENTE]` |\n"
-                f"| Versión del motor | `Prospéctica-V3.2-FaseD` (`{git_commit}`) |\n"
+                f"| Versión del motor | `Prospéctica-V3.1` (`{git_commit}`) |\n"
                 f"| Modo de generación primaria | `{gen_mode}` |\n"
                 f"| Naturaleza de datos simulados | Agentes sintéticos (`{gen_mode}`, no encuestas humanas reales) |\n"
                 f"| Cobertura de Base de Datos | {audit.get('db_coverage_pct', 100.0)}% (`surveys={audit.get('surveys_analyzed', 0)}`, `events={audit.get('events_analyzed', 0)}`) `[CALCULADO]` |\n"
                 f"| Estado Gate de Calibración | `{cal.get('gate', 'NO_EJECUTADO')}` (anclas verificadas: `{cal.get('verified_anchors_count', 0)}`) |\n"
                 f"| Hash SHA-256 de analítica | `{bundle.get('sha256_hash', '')}` |\n\n"
-                "### Alcance Metodológico y Reglas de Lectura\n"
-                "Este documento sirve para identificar hipótesis críticas, dimensionar rangos financieros bajo incertidumbre, "
-                "anticipar barreras de adopción por segmento y diseñar pruebas de campo reales antes de comprometer capital fijo. "
-                "Los resultados numéricos aquí expuestos están condicionados al nivel de confianza indicado en el encabezado y deben "
-                "contrastarse mediante los experimentos definidos en el Capítulo 17."
+                f"### Alcance Metodológico y Reglas de Lectura para {pname}\n"
+                f"Este informe para **{pname}** (`{sctx.get('sector', 'servicios')}` en `{sctx.get('geographic_scope', 'Colombia')}`) "
+                f"permite contrastar la viabilidad de `{offer_summary[:90]}` alrededor de **COP {int(opt_p):,}** bajo `{pay_mech}`, "
+                f"identificando rangos financieros (`LTV/CAC {ltv_cac:.2f}x`, `P50 COP {int(cash_p50):,}`) y barreras como `{top_cb.get('label')}` "
+                f"antes de ejecutar los experimentos reales del Capítulo 17 (grado de confianza `{conf.get('grade', 'D')}`)."
             )
 
         if ch == 1:
@@ -564,11 +564,12 @@ class ReportBuilderV3:
                 f"Se registraron **{len(ev)}** entradas documentales para contextualizar el lanzamiento de **{pname}** en "
                 f"**{sctx.get('geographic_scope', 'Colombia')}**, de las cuales **{sec.get('verified_sources_count', 0)}** cuentan con captura "
                 "local verificada y hash SHA-256 del contenido descargado. Las fuentes sin captura en disco conservan estrictamente la etiqueta `[SUPUESTO]`.\n\n"
-                "| ID | Indicador / Afirmación | Valor | Institución / Fuente | Período | Etiqueta |\n|---|---|---|---|---|---|\n"
+                f"| ID | Indicador / Afirmación | Valor | Institución / Fuente | Período | Etiqueta |\n|---|---|---|---|---|---|\n"
                 f"{rows}\n\n"
-                "### Trazabilidad de Verificación Documental\n"
-                "Para promover cualquier entrada desde el estado de supuesto hasta evidencia primaria verificada, la arquitectura exige descargar o adjuntar la captura oficial "
-                "correspondiente en la carpeta `evidence/` del proyecto y calcular el hash SHA-256 sobre los bytes capturados (reglas V-32, V-33 y V-35)."
+                f"### Trazabilidad de Verificación Documental ({pname})\n"
+                f"Para **{pname}** (`{sctx.get('sector', 'servicios')}`), promover cualquier entrada de `{len(ev)}` registros desde `[SUPUESTO]` "
+                f"hacia evidencia primaria verificada requiere adjuntar la captura oficial de `{sctx.get('geographic_scope', 'Colombia')}` en "
+                f"`evidence/` y calcular su hash SHA-256 sobre bytes capturados (reglas V-32, V-33 y V-35; actualmente `{sec.get('verified_sources_count', 0)}` verificadas)."
             )
 
         if ch == 4:
@@ -616,8 +617,8 @@ class ReportBuilderV3:
             pd_info = bundle.get("persona_diversity") or {}
             return (
                 f"### Diseño de Simulación y Gobernanza Metodológica ({pname})\n"
-                "La población sintética del estudio se construyó mediante el motor estratificado de **7 capas** (`PersonaEngineV2`), "
-                "abandonando rasgos no respaldados y balanceando cuotas por estrato socioeconómico (E1–E6), ciudad DIVIPOLA, rango etario adulto (18–78 años) y sexo.\n\n"
+                f"La población sintética para **{pname}** (`{sctx.get('sector', 'servicios')}` en `{sctx.get('geographic_scope', 'Colombia')}`) "
+                f"se construyó con `PersonaEngineV2` de 7 capas sobre `{audit.get('agents_analyzed', 0)}` agentes, balanceando estrato (E1–E6), ciudad DIVIPOLA, edad y sexo.\n\n"
                 "| Parámetro de Gobernanza | Valor Auditado | Regla / Estándar |\n|---|---|---|\n"
                 f"| Encuestas completadas analizadas | `{audit.get('surveys_analyzed', 0)}` `[CALCULADO]` | V-01 Cobertura muestral |\n"
                 f"| Eventos multicanal indexados | `{audit.get('events_analyzed', 0)}` `[CALCULADO]` | R-10 Corpus multicanal |\n"
@@ -625,10 +626,9 @@ class ReportBuilderV3:
                 f"| Respaldo de microdatos DANE (GEIH/ECV) | `{pd_info.get('microdata_available', False)}` (techo `{pd_info.get('confidence_ceiling', 'C')}`) | R-09 Declaración explícita |\n"
                 f"| Proporción de jerga regional | `{pd_info.get('slang_share', 0.25)}` | V-22 Tope <= 0.45 |\n"
                 "| Imperfecciones humanas modeladas | Aquiescencia, deseabilidad social, umbral de fatiga, inconsistencia | Maestro §8.4 |\n\n"
-                "### Controles Anti-Sesgo y Multi-Familia\n"
-                "Cada unidad agente-idea-precio se evalúa con semilla individual determinística y rotación entre familias de modelos "
-                "para prevenir convergencia artificial, exigiendo variedad de aperturas léxicas (`V-20`), variabilidad de fricción entre canales (`V-21`) "
-                "y exclusión de frases plantilla repetitivas (`V-24`)."
+                f"### Controles Anti-Sesgo para {pname}\n"
+                f"Cada unidad agente-idea-precio de **{pname}** frente al precio de referencia `COP {int(opt_p):,}` y mecanismo `{pay_mech}` "
+                f"se evalúa con semilla determinística auditada, controlando variedad léxica (`V-20`), variabilidad de fricción en `{best_channel.get('channel_name')}`/`{worst_channel.get('channel_name')}` (`V-21`) y ausencia de duplicados (`V-24`)."
             )
 
         if ch == 7:
@@ -666,9 +666,9 @@ class ReportBuilderV3:
             bim = cx.get("bimodality") or {}
             return (
                 f"### Diagnóstico de Experiencia Esperada y Polarización — {pname}\n"
-                f"Se mide de forma separada la recomendación neta (**NPS = {nps.get('nps', 0.0)}** `{synth_tag}`), la distribución de promotores "
-                f"({nps.get('promoters_pct', 0.0)}%), pasivos ({nps.get('passives_pct', 0.0)}%) y detractores ({nps.get('detractors_pct', 0.0)}%), "
-                "evitando colapsar la escala 0–10 en un promedio ambiguo.\n\n"
+                f"Para **{pname}** (`{sctx.get('sector', 'servicios')}`), la recomendación neta sintética es **NPS = {nps.get('nps', 0.0)}** `{synth_tag}`, "
+                f"compuesta por **{nps.get('promoters_pct', 0.0)}%** promotores, **{nps.get('passives_pct', 0.0)}%** pasivos y "
+                f"**{nps.get('detractors_pct', 0.0)}%** detractores en `{sctx.get('geographic_scope', 'Colombia')}`.\n\n"
                 "| Indicador CX / Polarización | Valor | Interpretación |\n|---|---|---|\n"
                 f"| NPS Agregado | `{nps.get('nps', 0.0)}` `{synth_tag}` | Balance entre promotores (9-10) y detractores (0-6) |\n"
                 f"| Promotores / Pasivos / Detractores | `{nps.get('promoters_pct', 0.0)}%` / `{nps.get('passives_pct', 0.0)}%` / `{nps.get('detractors_pct', 0.0)}%` | Distribución en escala Likert 0-10 |\n"
@@ -676,9 +676,9 @@ class ReportBuilderV3:
                 f"| Polarización | `{pol.get('polarization', 0.0)}` `[CALCULADO]` | Intensidad de posturas encontradas en la muestra |\n"
                 f"| Coeficiente de Bimodalidad (BC) | `{bim.get('bc', 0.0)}` (alerta=`{bim.get('bimodal_alert', False)}`) | Detecta si el mercado se divide en dos polos irreconciliables |\n"
                 f"| Alerta anti-complacencia (V-25) | `{bool(cx.get('sycophancy_warning', False))}` | Verifica ausencia de sesgo positivo artificial |\n\n"
-                "### Implicación para Adopción Temprana\n"
-                f"Cuando el porcentaje de detractores supera el 35% o el consenso es inferior a 0.55 para **{pname}**, "
-                "la comunicación inicial debe centrarse en neutralizar la objeción líder antes de ampliar pauta masiva."
+                f"### Implicación para Adopción Temprana de {pname}\n"
+                f"Con `{nps.get('detractors_pct', 0.0)}%` de detractores y consenso `{pol.get('consensus', 0.0)}` para **{pname}**, "
+                f"la comunicación previa a pauta debe responder directamente a `{top_cb.get('label')}` respaldada en `{trust_sigs[0]}`."
             )
 
         if ch == 9:
@@ -717,8 +717,8 @@ class ReportBuilderV3:
             disc = float(funnel.get("hypothetical_bias_discount", 0.50) or 0.50)
             return (
                 f"### Embudo Emergente de 5 Etapas y Recorrido Circular (CDJ) — {pname}\n"
-                f"Las tasas intermedias del embudo se miden a partir de las decisiones individuales de los agentes aplicándoles un factor de descuento "
-                f"por sesgo hipotético de **{disc:.2f}** (para evitar sobreestimar la intención declarada frente a compra efectiva).\n\n"
+                f"El embudo de **{pname}** (`{adopt_pct:.2f}%` de adopción neta bajo `{pay_mech}`) aplica descuento por sesgo hipotético de "
+                f"**{disc:.2f}** sobre decisiones individuales frente al precio óptimo `COP {int(opt_p):,}` en `{sctx.get('geographic_scope', 'Colombia')}`.\n\n"
                 "| Etapa del Embudo | Prospectos | % del Total | Conversión Paso | Caída (Drop-off) |\n|---|---|---|---|---|\n"
                 f"{stage_rows}\n\n"
                 "### Desempeño y Fricción por Canal de Contacto (CDJ)\n"
@@ -740,8 +740,8 @@ class ReportBuilderV3:
             quotes_md = "\n\n".join(quotes_blocks) or f"> Sin citas verbatim registradas para {pname}."
             return (
                 f"### Análisis Cualitativo del 100% del Corpus — {pname}\n"
-                f"Se indexaron **{qual.get('total_texts_indexed', 0)}** textos (`corpus_coverage_pct = {qual.get('corpus_coverage_pct', 100.0)}%`). "
-                "Los códigos emergen directamente de las respuestas y eventos multicanal generados para esta idea.\n\n"
+                f"En **{pname}** (`{sctx.get('sector', 'servicios')}`) se indexaron **{qual.get('total_texts_indexed', 0)}** textos (`corpus_coverage_pct = {qual.get('corpus_coverage_pct', 100.0)}%`), "
+                f"emergiendo **{top_cb.get('label')}** (`{top_cb.get('share_of_corpus_pct', 0)}%`) y **{second_cb.get('label')}** como fricciones dominantes de `{offer_summary[:85]}`.\n\n"
                 "| Código | Categoría Emergente | Menciones | % del Corpus |\n|---|---|---|---|\n"
                 f"{cb_rows}\n\n"
                 "### Citas Verbatim Trazables (Muestra Auditada)\n"
@@ -821,8 +821,8 @@ class ReportBuilderV3:
             )
             return (
                 f"### Marco Legal y Regulatorio Aplicable a {pname} ({sctx.get('sector', 'servicios')})\n"
-                "Las normas listadas corresponden a requisitos aplicables en Colombia para el sector del estudio y requieren validación jurídica "
-                "previa al lanzamiento comercial (regla V-44).\n\n"
+                f"Para **{pname}** en `{sctx.get('geographic_scope', 'Colombia')}` (`{pay_mech}`), las normas abajo resumidas requieren validación jurídica "
+                f"antes de operar frente a `{risks_dom[0]}` (regla V-44).\n\n"
                 "| Norma | Ámbito | Implicación Operativa | Etiqueta |\n|---|---|---|---|\n"
                 f"{reg_rows}"
             )
@@ -830,16 +830,17 @@ class ReportBuilderV3:
         if ch == 16:
             return (
                 f"### Matriz DOFA Cruzada Trazable — {pname}\n"
-                f"Construida exclusivamente a partir de los hallazgos cuantitativos y cualitativos de **{pname}** (sin plantillas genéricas).\n\n"
+                f"Cruce operativo específico de **{pname}** en `{sctx.get('sector', 'servicios')}` (`{sctx.get('geographic_scope', 'Colombia')}`), "
+                f"vinculando `NPS {nps_val:.1f}`, óptimo `COP {int(opt_p):,}` y objeción `{top_cb.get('label')}`.\n\n"
                 "| Cuadrante | Estrategia Específica | Evidencia / Origen Trazable |\n|---|---|---|\n"
                 f"| **FO (Ofensiva)** | Capitalizar `{trust_sigs[0]}` en `{best_channel.get('channel_name')}` impulsando el óptimo **COP {int(opt_p):,}** para el JTBD de {pname}. | Cap. 07 (JTBD), Cap. 09 (Óptimo GG), Cap. 10 ({best_channel.get('channel_name')}) |\n"
                 f"| **FA (Defensiva)** | Neutralizar la objeción **{top_cb.get('label')}** (`{top_cb.get('share_of_corpus_pct', 0)}%`) mediante protocolo explícito de `{trust_sigs[-1]}` y cumplimiento sectorial. | Cap. 11 (Código `{top_cb.get('code')}`), Cap. 15 (Regulación) |\n"
                 f"| **DO (Reorientación)** | Rediseñar la fricción de entrada en `{worst_channel.get('channel_name')}` ({round(float(worst_channel.get('friction_rate', 0))*100, 1)}% fricción) atendiendo `{second_cb.get('label')}`. | Cap. 10 (CDJ `{worst_channel.get('channel_id', 'canal')}`), Cap. 11 |\n"
                 f"| **DA (Supervivencia)** | Ejecutar piloto acotado de bajo costo fijo manteniendo Payback <= 12m (actual `{payback_m:.1f}m`) y protegiendo la caja P10 (`COP {int(cash_p10):,}`). | Cap. 12 (Payback), Cap. 13 (Monte Carlo P10/P50) |\n\n"
-                "### Hoja de Ruta 90 Días (Hitos SMART)\n"
+                f"### Hoja de Ruta 90 Días para {pname} (Hitos SMART)\n"
                 f"1. **Días 1–30:** Implementar mensajes y landing específicos de **{pname}** destacando `{trust_sigs[0]}` y prueba en `{best_channel.get('channel_name')}`.\n"
                 f"2. **Días 31–60:** Medir elasticidad real alrededor de **COP {int(opt_p):,}** y resolver el cuello de **{top_cb.get('label')}**.\n"
-                f"3. **Días 61–90:** Subir lote real `N >= 30` a `/api/real-data/upload` para recalibrar descuento por sesgo hipotético y confirmar `LTV/CAC >= 3.0x`."
+                f"3. **Días 61–90:** Subir lote real `N >= 30` de `{sctx.get('sector', 'servicios')}` (`{pay_mech}`) para recalibrar descuento hipotético y validar `LTV/CAC {ltv_cac:.2f}x`."
             )
 
         # Capítulo 17: Plan de Validación Real (Anexo K) con umbrales ex-ante, autocrítica y firma
@@ -923,169 +924,105 @@ class ReportBuilderV3:
         analyses: Dict[int, str] = {
             0: (
                 f"#### Lectura de Trazabilidad e Integridad Epistémica para {pname}\n"
-                f"En la evaluación de **{pname}** dentro del sector `{sector}` ({geo}), la separación estricta entre evidencia observada, cálculo determinístico "
-                f"y respuesta sintética evita confundir verosimilitud narrativa con validación empírica. La propuesta analizada ({offer_summary[:160]}) responde al dolor "
-                f"central identificado en el brief: *{problem_stmt[:160]}*. Por esta razón, cada cifra reportada arrastra su etiqueta de procedencia hasta los tableros de decisión "
-                f"y exportables. Cualquier afirmación de precio, conversión o retención marcada como `{synth_tag}` debe interpretarse como una hipótesis conductual calibrada sobre "
-                f"arquetipos del dominio `{sector}`, sujeta al contraste en campo establecido en el Anexo K. En particular, la trazabilidad exige revisar si la muestra de "
-                f"`{audit.get('surveys_analyzed', 0)}` encuestas sintéticas y `{audit.get('events_analyzed', 0)}` eventos mantiene cobertura del 100% sobre la base almacenada "
-                f"y conserva un estado de gate `{cal.get('gate', 'NO_EJECUTADO')}` antes de escalar pauta o comprometer acuerdos con terceros bajo el mecanismo `{pay_mech}`."
+                f"En la evaluación de **{pname}** dentro del sector `{sector}` ({geo}), la oferta `{offer_summary[:140]}` busca resolver el dolor "
+                f"declarado (*{problem_stmt[:140]}*) bajo el esquema `{pay_mech}`. Cada cifra reportada conserva su etiqueta de procedencia hasta los "
+                f"tableros de decisión de **{pname}**: toda hipótesis conductual marcada como `{synth_tag}` (hoy con `{audit.get('surveys_analyzed', 0)}` "
+                f"encuestas y `{audit.get('events_analyzed', 0)}` eventos al óptimo `COP {int(opt_p):,}`) permanece condicionada al gate `{cal.get('gate', 'NO_EJECUTADO')}` "
+                f"y al contraste real en campo del Anexo K antes de comprometer acuerdos bajo `{pay_mech}`."
             ),
             1: (
                 f"#### Implicaciones Estratégicas del Veredicto Multi-Criterio para {pname}\n"
-                f"El dictamen **{verdict_info['verdict']}** para **{pname}** sintetiza cinco compuertas independientes: tracción sintética del embudo (`{adopt_pct:.2f}%`), "
-                f"eficiencia de adquisición (`LTV/CAC {ltv_cac:.2f}x` frente al umbral mínimo de `3.0x`), recuperación de inversión comercial (`{payback_m:.1f}` meses), "
-                f"resiliencia de tesorería en simulación Monte Carlo (`P10 COP {int(cash_p10):,}` y riesgo de déficit `{prob_neg:.1f}%`) y validez estadística del diferencial por "
-                f"segmento (`NPS neto {nps_val}`). Cuando un proyecto falla alguna de estas compuertas, la recomendación ejecutiva no es escalar indiscriminadamente la inversión "
-                f"en adquisición, sino aislar qué variable domina el cuello de botella. En el caso particular de {pname}, los mecanismos de confianza propuestos "
-                f"(`{', '.join(str(t) for t in trust_sigs[:2])}`) y los riesgos operativos declarados (`{', '.join(str(r) for r in risks_dom[:2])}`) determinan si la fricción "
-                f"es esencialmente de confianza inicial o de disposición a pagar bajo el esquema `{pay_mech}`. Superar el veredicto hacia un escenario de expansión exige cerrar "
-                f"las brechas documentadas en la tabla de criterios estructurales mediante pilotos acotados en {geo}."
+                f"El dictamen **{verdict_info['verdict']}** para **{pname}** (`{sector}`, `{geo}`) sintetiza la tracción del embudo (`{adopt_pct:.2f}%`), "
+                f"eficiencia `LTV/CAC {ltv_cac:.2f}x`, recuperación en `{payback_m:.1f}` meses, resiliencia Monte Carlo (`P10 COP {int(cash_p10):,}`, déficit `{prob_neg:.1f}%`) "
+                f"y `NPS neto {nps_val}` frente a un óptimo de `COP {int(opt_p):,}`. Para **{pname}**, priorizar `{trust_sigs[0]}` frente a los riesgos "
+                f"`{', '.join(str(r) for r in risks_dom[:2])}` y contener la objeción `{top_cb.get('label')}` bajo `{pay_mech}` determina si conviene escalar "
+                f"adquisición o ejecutar primero los pilotos acotados en `{geo}`."
             ),
             2: (
-                f"#### Discusión de Hipótesis Falsables y Cobertura de Evidencia Secundaria\n"
-                f"Las cuatro hipótesis centrales (`H1`–`H4`) articulan la tesis comercial de **{pname}** frente al comportamiento observado del mercado `{sector}` en {geo}. "
-                f"Una hipótesis se considera direccionalmente respaldada únicamente cuando converge la evidencia documental secundaria (`{sec.get('verified_sources_count', 0)}` fuentes "
-                f"verificadas con captura y hash) con la respuesta cuantitativa de los arquetipos simulados. Cuando la hipótesis de precio (`H2`, anclada en `COP {int(opt_p):,}`) o la "
-                f"hipótesis de objeción principal (`H3`, centrada en `{top_cb.get('label')}`) muestra debilidad o falta de significancia entre subgrupos, el equipo fundador debe "
-                f"replantear el encuadre de la oferta ({offer_summary[:120]}) antes de invertir en desarrollo adicional. Asimismo, la presencia de hipótesis con estado `PENDIENTE_VERIFICAR` "
-                f"o evidencia secundaria parcial indica puntos ciegos donde no existen anclas externas confirmadas. Documentar explícitamente las condiciones de refutación evita sesgos "
-                f"de confirmación durante los experimentos E1–E4 con usuarios reales."
+                f"#### Discusión de Hipótesis Falsables y Cobertura de Evidencia Secundaria para {pname}\n"
+                f"Las hipótesis `H1`–`H4` articulan la tesis comercial de **{pname}** (`{sector}`, `{geo}`) contrastando `{sec.get('verified_sources_count', 0)}` "
+                f"fuentes capturadas contra el panel sintético (`NPS {nps_val}`, adopción `{adopt_pct:.2f}%`). Si la hipótesis de precio (`COP {int(opt_p):,}`) "
+                f"o la fricción en `{top_cb.get('label')}` muestran debilidad para `{offer_summary[:100]}`, el equipo debe ajustar `{pay_mech}` y validar "
+                f"`{trust_sigs[0]}` en los experimentos reales E1–E4 antes de ampliar presupuesto en `{best_channel.get('channel_name')}`."
             ),
             3: (
-                f"#### Criterios de Inclusión, Exclusión y Auditabilidad de Fuentes ({sector})\n"
-                f"La matriz de fuentes secundarias para **{pname}** distingue rigurosamente entre documentos con captura verificada en disco y referencias pendientes de inspección. "
-                f"En estudios de mercado enfocados en `{sector}` dentro de {geo}, los sesgos más frecuentes provienen de extrapolar estadísticas agregadas de otros países o confundir "
-                f"comunicados promocionales con datos auditados de adopción o tarifas. Por ello, cada registro incorpora dominio de origen, título, fecha recuperada y huella criptográfica "
-                f"`sha256` cuando hubo acceso directo al recurso. Si el conteo de fuentes verificadas es inferior al mínimo recomendado por la arquitectura de integridad, la lectura de "
-                f"tamaño de mercado (Capítulo 4) y presión competitiva (Capítulo 5) debe mantenerse en grado de confianza conservador (`{kw['conf'].get('grade', 'C')}`). Para el equipo de "
-                f"{pname}, enriquecer esta matriz con reportes oficiales regulatorios, pliegos públicos o tarifas verificadas de `{comp_names}` eleva directamente la solidez del caso de negocio."
+                f"#### Criterios de Inclusión, Exclusión y Auditabilidad de Fuentes para {pname} ({sector})\n"
+                f"La matriz de fuentes de **{pname}** en `{geo}` separa las `{sec.get('verified_sources_count', 0)}` capturas verificadas con hash `sha256` "
+                f"de las referencias de `{sector}` marcadas como `[SUPUESTO]` (grado `{kw['conf'].get('grade', 'C')}`). Contrastar tarifas reales y regulación "
+                f"frente a `{comp_names}` alrededor de `COP {int(opt_p):,}` fortalece directamente el caso de negocio de **{pname}** sin extrapolar cifras sin respaldo."
             ),
             4: (
                 f"#### Interpretación Operativa de la Captura Realista (TAM / SAM / SOM) de {pname}\n"
-                f"Dimensionar el mercado de **{pname}** exige no detenerse en el universo total teórico (`TAM`), sino aterrizar la capacidad operativa real de captura (`SOM`) en {geo}. "
-                f"Un error recurrente en iniciativas de `{sector}` consiste en proyectar cuotas porcentuales uniformes sobre todo el mercado potencial sin modelar la fricción del canal "
-                f"ni la velocidad de respuesta del soporte comercial bajo `{pay_mech}`. Bajo la estructura de embudo estimada (`{adopt_pct:.2f}%` de conversión de conocimiento a adopción), "
-                f"la porción servible accesible (`SAM`) queda acotada por la disponibilidad de medios de pago compatibles, el nivel de confianza digital de los arquetipos y la capacidad de "
-                f"atender objeciones vinculadas a `{top_cb.get('label')}`. En consecuencia, la captura proyectada en el horizonte de 24 meses (`{int(m24.get('cases_a', 0))}` unidades en escenario "
-                f"base frente a `{int(m24.get('cases_b', 0))}` en el optimista) representa el techo operativo coherente con el presupuesto de adquisición y la elasticidad observada en precios."
+                f"Dimensionar **{pname}** (`{sector}`, `{geo}`) exige aterrizar el `SOM` desde la capacidad real de adquisición bajo `{pay_mech}` y "
+                f"conversión `{adopt_pct:.2f}%`, atendiendo objeciones sobre `{top_cb.get('label')}`. La captura estimada a 24 meses (`{int(m24.get('cases_a', 0))}` "
+                f"unidades base a `COP {int(opt_p):,}`) acota el presupuesto comercial realizable frente a `{comp_names}`."
             ),
             5: (
-                f"#### Dinámica Competitiva y Ventanas de Diferenciación frente a Incumbentes\n"
-                f"El mapa competitivo de **{pname}** frente a `{comp_names}` revela que los usuarios en `{sector}` rara vez comparan soluciones únicamente por precio nominal; evalúan "
-                f"el costo total de cambio, la certidumbre de cumplimiento y la respuesta ante reclamos. Cuando los incumbentes dominan el hábito cotidiano, una propuesta nueva enfocada "
-                f"en `{offer_summary[:120]}` necesita una ventaja percibida clara en al menos dos atributos que resuelvan `{problem_stmt[:120]}`. Sin embargo, replicar guerras de precios contra "
-                f"actores con economías de escala erosiona el margen antes de alcanzar masa crítica. La oportunidad defendible de {pname} reside en activar señales de respaldo concretas "
-                f"(`{', '.join(str(t) for t in trust_sigs[:3])}`) y diseñar una experiencia de ingreso de baja fricción por `{best_channel.get('channel_name')}`, donde la tasa de abandono "
-                f"estimada (`{float(best_channel.get('friction_rate', 0.25))*100:.1f}%`) ofrece mejor retorno sobre esfuerzo comercial que los canales saturados de los competidores."
+                f"#### Dinámica Competitiva y Diferenciación de {pname} frente a {comp_names}\n"
+                f"Frente a `{comp_names}` en `{sector}` ({geo}), la propuesta de **{pname}** (`{offer_summary[:110]}`) debe resolver `{problem_stmt[:110]}` "
+                f"activando `{', '.join(str(t) for t in trust_sigs[:3])}` y operando por `{best_channel.get('channel_name')}` "
+                f"(fricción `{float(best_channel.get('friction_rate', 0.25))*100:.1f}%`) alrededor de `COP {int(opt_p):,}`."
             ),
             6: (
-                f"#### Lectura Estadística de Heterogeneidad y Control de Riesgos Metodológicos\n"
-                f"El análisis inferencial por segmentos para **{pname}** confirma que leer únicamente promedios globales oculta brechas críticas entre perfiles de clientes en {geo}. "
-                f"La tasa de promotores estimada con intervalo de Wilson al 95% (`[{wilson.get('ci_low', 0)*100:.1f}%, {wilson.get('ci_high', 0)*100:.1f}%]` sobre `n={wilson.get('n', 0)}`) "
-                f"delimita el rango razonable de entusiasmo bajo supuestos sintéticos `{synth_tag}`, mientras que las pruebas Kruskal-Wallis, Mann-Whitney U y Chi-cuadrado verifican si "
-                f"las diferencias entre `{top_seg.get('segment', 'segmentos prioritarios')}` y el resto del universo responden a estructura real de preferencias o a varianza muestral. "
-                f"Para decisiones de producto y mensajería, esto implica que {pname} debe segmentar su propuesta de valor y no dirigir un único argumento uniforme a toda la base. Cualquier "
-                f"segmento con p-valor no significativo o muestra sintética reducida exige recolección focalizada durante la fase de entrevistas reales (Experimento E2)."
+                f"#### Lectura Estadística de Heterogeneidad y Control de Riesgos para {pname}\n"
+                f"El intervalo de Wilson 95% de **{pname}** (`[{wilson.get('ci_low', 0)*100:.1f}%, {wilson.get('ci_high', 0)*100:.1f}%]`, `n={wilson.get('n', 0)}`) "
+                f"y los contrastes por `{top_seg.get('segment', 'segmentos prioritarios')}` en `{geo}` (`{sector}`, `{synth_tag}`) muestran que **{pname}** "
+                f"debe focalizar mensajes en torno a `{trust_sigs[0]}` y `{top_cb.get('label')}` durante las entrevistas reales del Experimento E2."
             ),
             7: (
                 f"#### Arquitectura Psicográfica y Priorización de Segmentos para {pname}\n"
-                f"La caracterización psicográfica de los segmentos frente a **{pname}** muestra cómo interactúan las tres dimensiones de trabajo por hacer (JTBD funcional, emocional y social) "
-                f"con los frenos específicos del dominio `{sector}`. Aunque el problema funcional declarado (`{problem_stmt[:120]}`) motiva la exploración inicial de {offer_summary[:100]}, "
-                f"la decisión final de prueba suele estar bloqueada por la dimensión emocional: el temor a perder dinero, exponer datos personales o quedar sin respaldo cuando surge un imprevisto. "
-                f"En la simulación de arquetipos, el segmento `{top_seg.get('segment', 'principal')}` (`{top_seg.get('share_pct', 0)}%` del panel) concentra mayor apertura cuando la promesa de "
-                f"valor enfatiza `{trust_sigs[0]}` y reduce pasos previos al primer uso bajo `{pay_mech}`. Priorizar este subgrupo como cabeza de playa inicial maximiza la velocidad de aprendizaje "
-                f"y protege la tesorería respecto a intentar educar desde el día uno a los segmentos más escépticos."
+                f"Frente a `{problem_stmt[:110]}` en `{sector}` ({geo}), el segmento `{top_seg.get('segment', 'principal')}` (`{top_seg.get('share_pct', 0)}%` "
+                f"del panel de **{pname}**) responde mejor cuando `{offer_summary[:95]}` destaca `{trust_sigs[0]}` bajo `{pay_mech}` al precio `COP {int(opt_p):,}`."
             ),
             8: (
-                f"#### Profundización en Experiencia Esperada, Fricciones de Servicio y Retención\n"
-                f"Los indicadores de experiencia proyectada para **{pname}** (`NPS neto {nps_val}`) deben leerse como un termómetro temprano de fricción entre la expectativa comunicada "
-                f"en el brief y la mecánica operativa real de `{offer_summary[:110]}`. En mercados de `{sector}` en {geo}, la mayor caída de recomendación no ocurre por ausencia de interés inicial, "
-                f"sino por promesas percibidas como ambiguas en tiempos de respuesta, cargos inesperados o pasos engorrosos al operar `{pay_mech}`. Cada cohorte detractora identificada en el panel "
-                f"sintético actúa como alerta temprana sobre riesgos del dominio (`{', '.join(str(r) for r in risks_dom[:2])}`). Corregir estos puntos antes del lanzamiento masivo —por ejemplo, "
-                f"transparentando reglas desde el primer contacto y habilitando canales ágiles como `{best_channel.get('channel_name')}`— tiene un impacto multiplicador superior sobre el valor de "
-                f"vida del cliente (`LTV`) que aumentar el gasto publicitario en etapas tempranas."
+                f"#### Profundización en Experiencia Esperada, Fricciones y Retención de {pname}\n"
+                f"El `NPS neto {nps_val}` de **{pname}** (`{sector}`, `{geo}`) refleja tensiones en `{offer_summary[:100]}` y `{pay_mech}` asociadas a "
+                f"`{', '.join(str(r) for r in risks_dom[:2])}`. Mitigar `{top_cb.get('label')}` vía `{best_channel.get('channel_name')}` protege `LTV/CAC ({ltv_cac:.2f}x)`."
             ),
             9: (
-                f"#### Estrategia de Monetización, Anclaje de Valor y Defensabilidad del Precio\n"
-                f"La econometría conjunta de Van Westendorp y Gabor-Granger sitúa el punto óptimo sintético de **{pname}** en **COP {int(opt_p):,}**, flanqueado por un piso de escepticismo en "
-                f"`COP {int(vw.get('pmc', 0)):,}` y un techo de resistencia en `COP {int(vw.get('pme', 0)):,}`. Fijar una tarifa por debajo del rango aceptable (`COP {int(vw.get('range_low', 0)):,}`) "
-                f"no necesariamente acelera la adopción en `{sector}`: frecuentemente activa sospechas sobre calidad, solvencia o costos ocultos, agravando la objeción `{top_cb.get('label')}`. "
-                f"Por el contrario, acercarse al límite superior (`COP {int(vw.get('range_high', 0)):,}`) exige que la comunicación haga tangible el retorno económico y las garantías de "
-                f"`{trust_sigs[0]}` desde la primera interacción. La elasticidad observada en la curva Gabor-Granger recomienda estructurar una oferta de entrada alineada con `{pay_mech}` en "
-                f"torno a `COP {int(opt_p):,}` e incorporar escalamiento por uso o beneficios verificables solo después de consolidar la primera transacción."
+                f"#### Estrategia de Monetización y Defensabilidad del Precio de {pname}\n"
+                f"El óptimo sintético de **{pname}** en `COP {int(opt_p):,}` (rango `COP {int(vw.get('pmc', 0)):,}`–`COP {int(vw.get('pme', 0)):,}` en `{sector}`) "
+                f"exige respaldar el valor percibido mediante `{trust_sigs[0]}` y `{pay_mech}` para neutralizar la objeción `{top_cb.get('label')}` en `{geo}`."
             ),
             10: (
-                f"#### Ingeniería de Conversión en el Embudo AIDA y Mitigación de Fricción por Canal\n"
-                f"Desagregar el recorrido de conversión de **{pname}** desde la exposición inicial hasta la adopción efectiva (`{adopt_pct:.2f}%`) muestra en qué transición se destruye mayor "
-                f"cantidad de demanda calificada. Mientras los canales de alta confianza o trato directo como `{best_channel.get('channel_name')}` contienen la fricción en "
-                f"`{float(best_channel.get('friction_rate', 0.25))*100:.1f}%`, los puntos de contacto fríos o impersonales como `{worst_channel.get('channel_name')}` elevan el abandono hasta "
-                f"`{float(worst_channel.get('friction_rate', 0.55))*100:.1f}%`. Para optimizar el presupuesto de adquisición en `{sector}` ({geo}), el diseño operativo debe redirigir tráfico desde "
-                f"los canales de mayor caída hacia secuencias conversacionales cortas que resuelvan dudas sobre `{top_cb.get('label')}` antes de solicitar compromisos financieros bajo `{pay_mech}`. "
-                f"Cada punto porcentual recuperado en el paso de consideración a intención reduce proporcionalmente el costo de adquisición (`CAC`) y acerca el payback a la zona meta."
+                f"#### Ingeniería de Conversión en el Embudo AIDA de {pname} ({best_channel.get('channel_name')} vs. {worst_channel.get('channel_name')})\n"
+                f"Con adopción neta `{adopt_pct:.2f}%` en **{pname}** (`{sector}`), priorizar `{best_channel.get('channel_name')}` (`{float(best_channel.get('friction_rate', 0.25))*100:.1f}%` fricción) "
+                f"sobre `{worst_channel.get('channel_name')}` (`{float(worst_channel.get('friction_rate', 0.55))*100:.1f}%`) reduce dudas sobre `{top_cb.get('label')}` antes de cobrar bajo `{pay_mech}`."
             ),
             11: (
-                f"#### Sostenibilidad del Flujo de Caja a 24 Meses y Umbrales de Equilibrio Operativo\n"
-                f"La proyección determinística a 24 meses de **{pname}** evalúa si el ritmo de adquisición esperado logra absorber los costos fijos y variables sin asfixiar la liquidez temprana. "
-                f"Al cierre del mes 24 en el escenario base, el flujo de ingresos mensuales proyectado alcanza `COP {int(m24.get('revenue', 0)):,}` con un EBITDA mensual de `COP {int(m24.get('ebitda', 0)):,}` "
-                f"y caja acumulada de `COP {int(m24.get('cumulative_cash', 0)):,}` bajo la regla de precios `{opt_p:,.0f}` COP. Incluso cuando el resultado final del año dos muestra recuperación, "
-                f"el valle de tesorería durante los primeros trimestres constituye la zona de mayor vulnerabilidad para operaciones de `{sector}` que financian crecimiento con capital propio. "
-                f"Controlar la pauta mensual en proporción estricta al cumplimiento de hitos de conversión reales (y evitar compromisos fijos irreversibles antes de confirmar retención bajo "
-                f"`{pay_mech}`) permite extender la pista de caja y proteger el proyecto frente a demoras en la curva de adopción."
+                f"#### Sostenibilidad del Flujo de Caja a 24 Meses de {pname}\n"
+                f"En el mes 24 base de **{pname}** (`{sector}`), el ingreso alcanza `COP {int(m24.get('revenue', 0)):,}` (EBITDA `COP {int(m24.get('ebitda', 0)):,}`, "
+                f"caja acumulada `COP {int(m24.get('cumulative_cash', 0)):,}`) a `COP {int(opt_p):,}` bajo `{pay_mech}`, exigiendo control estricto de pauta en `{geo}`."
             ),
             12: (
-                f"#### Lectura Gerencial de Economía Unitaria: Sensibilidad LTV/CAC y Payback\n"
-                f"Los indicadores unitarios de **{pname}** (`LTV/CAC probable {ltv_cac:.2f}x` y recuperación de `CAC` en `{payback_m:.1f}` meses) resumen la salud microeconómica de cada cliente "
-                f"incorporado en `{geo}`. Una relación superior a `3.0x` con payback inferior a `12` meses sugiere que cada cohorte adquirida puede autofinanciar la expansión comercial posterior; "
-                f"por debajo de ese umbral, crecer más rápido acelera el consumo de caja en lugar de generar valor. El escenario pesimista resulta especialmente revelador: mide qué ocurre cuando "
-                f"el costo por clic sube, la tasa de cierre en `{best_channel.get('channel_name')}` cae o aumentan las bajas tempranas por objeciones ligadas a `{top_cb.get('label')}`. En consecuencia, "
-                f"las palancas prioritarias de gestión antes de escalar pauta consisten en elevar el margen de contribución neto por usuario, disminuir el abandono del onboarding bajo `{pay_mech}` y "
-                f"reforzar el uso recurrente mediante entregables percibidos de `{offer_summary[:100]}`."
+                f"#### Lectura Gerencial LTV/CAC y Payback de {pname}\n"
+                f"Con `LTV/CAC {ltv_cac:.2f}x` y payback de `{payback_m:.1f}` meses en `{geo}`, la economía unitaria de **{pname}** (`{sector}`, `{pay_mech}`) "
+                f"depende de sostener la conversión de `{best_channel.get('channel_name')}` y entregar `{offer_summary[:95]}` evitando churn por `{top_cb.get('label')}`."
             ),
             13: (
-                f"#### Gestión Probabilística de Riesgo: Interpretación de Percentiles Monte Carlo\n"
-                f"A diferencia de un presupuesto estático de una sola línea, la simulación de `10,000` escenarios Monte Carlo aplicada a **{pname}** captura la interacción simultánea de volatilidad "
-                f"en conversión, elasticidad en tarifas (`COP {int(opt_p):,}`), costo de adquisición y deserción en `{sector}`. El diferencial entre el percentil adverso (`P10 COP {int(cash_p10):,}`), "
-                f"el escenario central (`P50 COP {int(cash_p50):,}`) y el percentil favorable (`P90 COP {int(cash_p90):,}`) cuantifica la amplitud de resultados posibles sin recurrir a falsas promesas de "
-                f"certeza. Una probabilidad de cierre con caja negativa de `{prob_neg:.1f}%` indica el nivel de capital de reserva o línea de contingencia necesaria para no interrumpir operaciones "
-                f"frente a trimestres de menor tracción en {geo}. Si dicha probabilidad supera el umbral prudencial del 20%, el plan de acción exige recortar gastos fijos de arranque y condicionar "
-                f"nuevas contrataciones o inversión tecnológica a la validación empírica previa del Embudo en el Experimento E1."
+                f"#### Gestión Probabilística Monte Carlo ({mc.get('runs', 5000)} escenarios) para {pname}\n"
+                f"Las `{mc.get('runs', 5000)}` trayectorias de **{pname}** (`{sector}`, `{geo}`) proyectan `P10 COP {int(cash_p10):,}`, `P50 COP {int(cash_p50):,}` "
+                f"y `P90 COP {int(cash_p90):,}` con probabilidad de caja negativa `{prob_neg:.1f}%` alrededor de `COP {int(opt_p):,}` bajo `{pay_mech}`."
             ),
             14: (
-                f"#### Síntesis Discursiva de Objeciones y Diseño de Contramedidas de Producto\n"
-                f"La codificación cualitativa del corpus sintético generado para **{pname}** evidencia que las barreras psicológicas y operativas se concentran en torno a `{top_cb.get('label')}` "
-                f"(`{top_cb.get('share_of_corpus_pct', 0)}%` de menciones) y `{second_cb.get('label')}` (`{second_cb.get('share_of_corpus_pct', 0)}%`). Estas objeciones no deben tratarse únicamente como "
-                f"argumentos de venta para responder en un guion comercial; reflejan requisitos de producto y de confianza que el usuario de `{sector}` exige verificar antes de entregar sus datos o "
-                f"realizar un pago mediante `{pay_mech}`. Traducir cada código de objeción en cambios concretos —como demostraciones sin registro previo, políticas explícitas de reverso o "
-                f"acompañamiento humano mediante `{best_channel.get('channel_name')}` apalancado en `{trust_sigs[0]}`— ataca directamente la causa raíz de deserción descrita en el problema base "
-                f"(`{problem_stmt[:100]}`) y reduce la dependencia de descuentos agresivos para cerrar ventas."
+                f"#### Síntesis Discursiva de Objeciones de {pname} y Contramedidas\n"
+                f"Las objeciones `{top_cb.get('label')}` (`{top_cb.get('share_of_corpus_pct', 0)}%`) y `{second_cb.get('label')}` (`{second_cb.get('share_of_corpus_pct', 0)}%`) "
+                f"en **{pname}** (`{sector}`) exigen mostrar `{trust_sigs[0]}` y soporte por `{best_channel.get('channel_name')}` para resolver `{problem_stmt[:95]}` bajo `{pay_mech}`."
             ),
             15: (
-                f"#### Implementación Práctica del Cumplimiento Regulatorio y Riesgos del Dominio\n"
-                f"El encuadre regulatorio específico del sector `{sector}` en `{geo}` no constituye un trámite posterior al lanzamiento de **{pname}**, sino un determinante directo de viabilidad "
-                f"y confianza del usuario final. Tanto el manejo de datos personales (autorización expresa y finalidad específica) como las reglas propias de `{pay_mech}` y la prevención de riesgos "
-                f"sectoriales (`{', '.join(str(r) for r in risks_dom[:2])}`) inciden en la disposición de los clientes y aliados institucionales a operar con la plataforma. Integrar avisos transparentes "
-                f"en el flujo de registro, conservar trazabilidad de consentimientos y auditar la arquitectura técnica —incluyendo control de secretos y permisos mínimos en repositorios— mitiga la "
-                f"exposición a sanciones administrativas o suspensiones operativas. Asimismo, revisar tempranamente los términos de contratación con proveedores tecnológicos y pasarelas garantiza que la "
-                f"promesa descrita en `{offer_summary[:100]}` pueda ejecutarse sin interrupciones legales al escalar el volumen transaccional."
+                f"#### Implementación Práctica del Cumplimiento Legal de {pname} ({sector})\n"
+                f"En `{geo}`, el marco legal de **{pname}** bajo `{pay_mech}` debe cubrir habeas data y riesgos propios (`{', '.join(str(r) for r in risks_dom[:2])}`) "
+                f"para sostener legalmente la oferta `{offer_summary[:95]}` ante usuarios y aliados de `{sector}`."
             ),
             16: (
-                f"#### De la Matriz DOFA a Decisiones Concretas de Ejecución y Posicionamiento\n"
-                f"El cruce de fortalezas internas y vulnerabilidades externas para **{pname}** conecta directamente los hallazgos cuantitativos del embudo y pricing con las tensiones cualitativas "
-                f"observadas frente a `{comp_names}`. Las fortalezas estructurales derivadas de `{offer_summary[:110]}` y las señales de respaldo `{trust_sigs[0]}` solo generan ventaja sostenible si "
-                f"se despliegan en una secuencia disciplinada: primero resolviendo la debilidad asociada a la tasa de adopción inicial (`{adopt_pct:.2f}%`) y a la objeción `{top_cb.get('label')}`, "
-                f"antes de intentar capturar segmentos periféricos de alto costo de adquisición. En paralelo, las amenazas identificadas en `{sector}` —incluyendo reacciones defensivas de incumbentes "
-                f"o cambios normativos en `{geo}`— obligan a mantener flexibilidad en la estructura de costos y evitar amarrarse a canales de alta fricción como `{worst_channel.get('channel_name')}`. "
-                f"Cada cuadrante de la matriz debe traducirse en responsables y entregables medibles durante las próximas ocho semanas."
+                f"#### De la Matriz DOFA a Decisiones de Posicionamiento para {pname}\n"
+                f"Frente a `{comp_names}` en `{sector}`, **{pname}** debe alinear `{trust_sigs[0]}` con la adopción `{adopt_pct:.2f}%` en `{best_channel.get('channel_name')}`, "
+                f"evitando escalar en `{worst_channel.get('channel_name')}` hasta mitigar `{top_cb.get('label')}` y validar `COP {int(opt_p):,}`."
             ),
             17: (
-                f"#### Disciplina de Validación en Campo y Protocolo de Recalibración Continua\n"
-                f"El cierre del ciclo analítico de **{pname}** marca el inicio obligatorio de la verificación con humanos reales en `{geo}`, dado que todo modelo sintético (`{bundle.get('generation_mode', 'llm_agent')}`) "
-                f"puede sobrestimar la intención declarada frente a la fricción real de sacar dinero o compartir información sensible bajo `{pay_mech}`. Fijar los umbrales de éxito y rechazo de los "
-                f"experimentos E1–E4 antes de recolectar la primera respuesta protege al equipo contra racionalizaciones posteriores si la conversión real resulta inferior al `{adopt_pct:.2f}%` simulado. "
-                f"Una vez capturados los lotes piloto con consentimiento verificado y anonimización estricta, su carga en `/api/real-data/upload` ejecutará la actualización bayesiana Beta-Binomial, "
-                f"ajustando automáticamente los priors de sesgo hipotético, sensibilidad al precio (`COP {int(opt_p):,}`) y aquiescencia para el dominio `{sector}`, convirtiendo este informe en un "
-                f"sistema vivo de aprendizaje continuo y no en un documento estático."
+                f"#### Disciplina de Validación en Campo y Recalibración de {pname}\n"
+                f"Los experimentos E1–E4 de **{pname}** (`{sector}`, `{geo}`) validarán en usuarios reales la tasa `{adopt_pct:.2f}%` y tarifa `COP {int(opt_p):,}` "
+                f"bajo `{pay_mech}`, permitiendo recalibrar vía `/api/real-data/upload` el modelo `{bundle.get('generation_mode', 'rules_domain')}`."
             ),
         }
         return analyses.get(ch, "")

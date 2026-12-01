@@ -236,3 +236,114 @@ def test_t23_api_uses_v2_engine(tmp_path: Path):
             assert res["persona_engine_version"] == "v2"
             assert res["generation_mode"] == "rules_domain"
 
+
+def test_t27_report_boilerplate_cap(tmp_path: Path):
+    """T-27 (F-10 / N-08): Dos ideas distintas generan <= 30% de frases largas idénticas tras normalizar el nombre."""
+    import re
+    from app.services.analytics.bundle_builder import AnalyticsBundleBuilder
+    from app.services.report_builder_v3 import ReportBuilderV3
+    from app.services.survey_engine import SurveyEngine
+
+    sctx_a = {
+        "project_id": "proj_t27_a",
+        "project_name": "COFRE",
+        "topic_short": "Plataforma escrow para pagos contraentrega en redes sociales",
+        "sector": "fintech",
+        "geographic_scope": "Bogotá y Medellín",
+        "confirmed": True,
+        "offer_summary": "Custodia digital con liberación tras confirmar guía de entrega física",
+        "problem_statement": "Alto temor a fraude al pagar anticipado en comercios por Instagram",
+        "payment_mechanism": "comisión 4.5% sobre recaudo custodiado",
+        "trust_signals": ["NIT verificado", "reembolso automático 24h"],
+        "domain_risks": ["bloqueo temporal de fondos", "contracargos fraudulentos"],
+        "reference_price_cop": 25000,
+        "monthly_opex_cop": 6500000,
+        "business_model_template": {"revenue_mechanism": "comision_pct", "who_pays": "Vendedor"},
+    }
+    sctx_b = {
+        "project_id": "proj_t27_b",
+        "project_name": "CeramicaViva",
+        "topic_short": "Taller semanal de cerámica artesanal para adultos en Chapinero",
+        "sector": "cultura_y_talleres",
+        "geographic_scope": "Cali y Bucaramanga",
+        "confirmed": True,
+        "offer_summary": "Sesiones presenciales guiadas de torno alfarero con materiales incluidos",
+        "problem_statement": "Escasez de espacios creativos sin contratos semestrales costosos",
+        "payment_mechanism": "tarifa fija por sesión o paquete mensual",
+        "trust_signals": ["horno propio certificado", "clase de prueba reembolsable"],
+        "domain_risks": ["rotura de piezas en cocción", "cupos limitados en horario nocturno"],
+        "reference_price_cop": 65000,
+        "monthly_opex_cop": 4100000,
+        "business_model_template": {"revenue_mechanism": "tarifa_fija", "who_pays": "Alumno"},
+    }
+
+    sim_a = tmp_path / "sim_a"
+    sim_b = tmp_path / "sim_b"
+    sim_a.mkdir(parents=True, exist_ok=True)
+    sim_b.mkdir(parents=True, exist_ok=True)
+
+    SurveyEngine("co").run_survey(
+        "sim_t27_a", sim_a, sample_size=24, price_ladder=[10000, 20000, 35000, 50000],
+        study_topic=sctx_a["topic_short"], study_context=sctx_a, mode="rules_domain", seed=301,
+    )
+    SurveyEngine("co").run_survey(
+        "sim_t27_b", sim_b, sample_size=24, price_ladder=[35000, 55000, 80000, 120000],
+        study_topic=sctx_b["topic_short"], study_context=sctx_b, mode="rules_domain", seed=409,
+    )
+
+    b_a = AnalyticsBundleBuilder().build("sim_t27_a", sim_a, study_context=sctx_a, write_file=False)
+    b_b = AnalyticsBundleBuilder().build("sim_t27_b", sim_b, study_context=sctx_b, write_file=False)
+
+    rep_a = ReportBuilderV3().build_report(
+        "rep_t27_a", "sim_t27_a", b_a, study_context=sctx_a,
+        analyst_signature="Dra. Camila Restrepo", output_dir=tmp_path / "rep_a",
+    )
+    rep_b = ReportBuilderV3().build_report(
+        "rep_t27_b", "sim_t27_b", b_b, study_context=sctx_b,
+        analyst_signature="Dra. Camila Restrepo", output_dir=tmp_path / "rep_b",
+    )
+
+    def _long_sentences(md: str, pname: str) -> set[str]:
+        cleaned = md.replace(pname, "<PROYECTO>")
+        out = set()
+        for line in cleaned.splitlines():
+            s = line.strip()
+            if not s or s.startswith("#") or s.startswith("|") or s.startswith(">"):
+                continue
+            if "Ley 1581" in s or "FICHA DE TRANSPARENCIA" in s.upper():
+                continue
+            for sent in re.split(r"(?<=[.!?])\s+", s):
+                norm = re.sub(r"\s+", " ", sent).strip()
+                if len(norm.split()) >= 8:
+                    out.add(norm)
+        return out
+
+    sa = _long_sentences(rep_a["markdown_content"], "COFRE")
+    sb = _long_sentences(rep_b["markdown_content"], "CeramicaViva")
+    assert len(sa) >= 20 and len(sb) >= 20
+    overlap_ratio = len(sa & sb) / max(1, min(len(sa), len(sb)))
+    assert overlap_ratio <= 0.30, (
+        f"Demasiado boilerplate entre ideas distintas: {len(sa & sb)}/{min(len(sa), len(sb))} ({overlap_ratio:.1%})"
+    )
+
+
+def test_t28_no_foreign_files_clean_env_and_dynamic_version():
+    """T-28 (F-08 / F-09 / N-06 / N-07): Sin skills NVIDIA ajenas, .env.example limpio y engine_version dinámico."""
+    import re
+
+    assert not (REPO_ROOT / ".agents" / "skills").exists(), ".agents/skills no debe existir en el repositorio"
+    assert not (REPO_ROOT / "skills-lock.json").exists(), "skills-lock.json no debe existir en el repositorio"
+
+    env_ex = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
+    assert not re.search(r"[\u4e00-\u9fff]", env_ex), ".env.example no debe contener comentarios en chino"
+    assert "dashscope.aliyuncs.com" not in env_ex, ".env.example no debe traer DashScope por defecto"
+    assert "qwen-plus" not in env_ex
+
+    app = create_app()
+    client = app.test_client()
+    r_ver = client.get("/api/version")
+    assert r_ver.status_code == 200
+    eng_ver = r_ver.get_json()["engine_version"]
+    assert "FaseA" not in eng_ver, f"engine_version fijo heredado: {eng_ver}"
+
+
