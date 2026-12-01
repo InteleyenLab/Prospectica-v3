@@ -3,6 +3,14 @@
     <div class="survey-header">
       <span class="survey-title">Encuesta Estructurada Estratificada ({{ rows.length }} registros)</span>
       <div class="survey-actions">
+        <select v-model="surveyMode" class="mode-select" title="Modo de generación de encuesta">
+          <option value="rules_domain">Reglas de dominio (V2)</option>
+          <option value="llm_agent">Agentes LLM en vivo</option>
+          <option value="heuristic">Heurístico (demo)</option>
+        </select>
+        <span v-if="lastRunMeta" class="mode-badge">
+          {{ lastRunMeta.generation_mode }} · {{ lastRunMeta.persona_engine_version }} (Grado {{ lastRunMeta.confidence_ceiling }})
+        </span>
         <button type="button" class="run-btn" :disabled="running" @click="triggerSurvey">
           {{ running ? 'Recolectando...' : 'Ejecutar N=300' }}
         </button>
@@ -37,6 +45,8 @@ import { getChannelSessions, runStructuredSurvey } from '../../api/simulation'
 const props = defineProps({ simulationId: { type: String, required: true } })
 const rows = ref([])
 const running = ref(false)
+const surveyMode = ref('rules_domain')
+const lastRunMeta = ref(null)
 
 const loadSurvey = async () => {
   if (!props.simulationId) return
@@ -50,7 +60,15 @@ const triggerSurvey = async () => {
   if (!props.simulationId || running.value) return
   running.value = true
   try {
-    await runStructuredSurvey(props.simulationId, { sample_size: 300, use_llm: false, sync: true })
+    const res = await runStructuredSurvey(props.simulationId, {
+      sample_size: 300,
+      mode: surveyMode.value,
+      live_llm: surveyMode.value === 'llm_agent',
+      sync: true
+    })
+    if (res?.data?.result) {
+      lastRunMeta.value = res.data.result
+    }
     await loadSurvey()
   } finally {
     running.value = false
@@ -65,7 +83,9 @@ watch(() => props.simulationId, loadSurvey)
 .survey-tab { border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px; background: #FFF; }
 .survey-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
 .survey-title { font-weight: 700; font-size: 13px; }
-.survey-actions { display: flex; gap: 6px; }
+.survey-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.mode-select { border: 1px solid #CBD5E1; border-radius: 4px; padding: 3px 6px; font-size: 11px; background: #FFF; }
+.mode-badge { background: #1E293B; color: #F8FAFC; border-radius: 4px; padding: 2px 6px; font-size: 10px; font-family: monospace; }
 .run-btn { background: #0F172A; color: #FFF; border: none; border-radius: 4px; padding: 4px 10px; font-size: 11px; cursor: pointer; }
 .refresh-btn { border: 1px solid #CBD5E1; background: #F8FAFC; border-radius: 4px; padding: 4px 8px; font-size: 11px; cursor: pointer; }
 .survey-empty { font-size: 12px; color: #64748B; }

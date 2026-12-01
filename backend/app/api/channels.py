@@ -175,7 +175,17 @@ def run_structured_survey(sim_id: str):
     body = request.get_json(silent=True) or {}
 
     sample_size = max(1, min(2000, int(body.get("sample_size", 300))))
-    use_llm = bool(body.get("use_llm", False))
+    raw_mode = body.get("mode")
+    if raw_mode is not None and str(raw_mode).strip():
+        survey_mode = str(raw_mode).strip().lower()
+    elif body.get("live_llm") or Config.LIVE_LLM_DEFAULT:
+        survey_mode = "llm_agent"
+    elif "use_llm" in body and body.get("use_llm") is False:
+        survey_mode = "heuristic"
+    else:
+        survey_mode = "rules_domain"
+    live_llm = (survey_mode == "llm_agent") or bool(body.get("live_llm", Config.LIVE_LLM_DEFAULT))
+    use_llm = False if survey_mode == "heuristic" else None
     sync_mode = bool(body.get("sync", False))
     batch_size = max(1, min(25, int(body.get("batch_size", 10))))
     ctx_info = _load_country_and_targets(sim_id)
@@ -229,6 +239,9 @@ def run_structured_survey(sim_id: str):
             target_strata=ctx_info["target_strata"],
             study_topic=topic,
             price_ladder=price_ladder,
+            study_context=study_ctx or None,
+            live_llm=live_llm,
+            mode=survey_mode,
             use_llm=use_llm,
             batch_size=batch_size,
             progress_callback=_on_progress,

@@ -100,6 +100,7 @@ class SurveyEngine:
         seed: Optional[int] = None,
         study_context: Optional[Dict[str, Any]] = None,
         live_llm: bool = False,
+        mode: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Ejecuta encuesta estratificada y persiste 100% de registros en `survey_responses`."""
         is_commission_mode = False
@@ -155,10 +156,13 @@ class SurveyEngine:
         llm_recovered_batches = 0
         persona_engine_version = "legacy_sampler"
         microdata_available = False
-        confidence_ceiling = "C"
+        confidence_ceiling = "D"
+        domain_label = "heuristic"
+        normalized_mode = (mode or "").strip().lower()
 
-        # Si use_llm es False explícitamente y no hay study_context ni live_llm -> baseline heurístico legado (T-14 / ablación)
-        if use_llm is False and not study_context and not live_llm:
+        if normalized_mode == "heuristic" or (
+            not normalized_mode and use_llm is False and not study_context and not live_llm
+        ):
             run_mode = "heuristic"
             for b_idx, batch in enumerate(batches):
                 if cancel_checker and cancel_checker():
@@ -167,8 +171,7 @@ class SurveyEngine:
                     all_records.append(self._heuristic_baseline_record(alloc, study_topic, prices, seed_offset=study_seed))
                 if progress_callback:
                     progress_callback(len(all_records), sample_size, f"Lote {b_idx+1}/{len(batches)}")
-        elif study_context is not None or use_llm is None or live_llm:
-            run_mode = "llm_agent"
+        elif normalized_mode in ("rules_domain", "llm_agent", "agents") or study_context is not None or use_llm is None or live_llm:
             if not resolved_sctx:
                 resolved_sctx = {"project_name": study_topic, "topic_short": study_topic}
             from .persona_engine_v2 import PersonaEngineV2
@@ -192,7 +195,8 @@ class SurveyEngine:
                     alloc.age = int(l1.get("age", alloc.age))
                     alloc.gender = str(l1.get("gender", alloc.gender))
 
-            runner = AgentSurveyRunner(use_live_llm=bool(live_llm))
+            use_live_flag = bool(live_llm or normalized_mode == "llm_agent")
+            runner = AgentSurveyRunner(use_live_llm=use_live_flag)
             raw_evals = runner.run_all(
                 allocations=allocations,
                 study_context=resolved_sctx,
@@ -204,6 +208,13 @@ class SurveyEngine:
                 if cancel_checker and cancel_checker():
                     break
                 all_records.append(StructuredSurveyRecord(**item))
+            if all_records and all(r.generation_mode == "llm_agent" for r in all_records):
+                run_mode = "llm_agent"
+            else:
+                run_mode = "rules_domain"
+            domain_label = str(getattr(runner, "last_domain_label", None) or "rules_domain")
+            if getattr(runner, "last_no_domain_model", False) and run_mode != "llm_agent":
+                confidence_ceiling = "D"
             if progress_callback:
                 progress_callback(len(all_records), sample_size, f"Encuestas agente-a-agente: {len(all_records)}/{sample_size}")
         else:
@@ -248,6 +259,7 @@ class SurveyEngine:
             "persona_engine_version": persona_engine_version,
             "microdata_available": microdata_available,
             "confidence_ceiling": confidence_ceiling,
+            "domain_label": domain_label,
             "llm_recovered_batches": llm_recovered_batches,
             "pricing_mode": "comision_pct" if is_commission_mode else "cop",
             "evaluated_ladder": prices,

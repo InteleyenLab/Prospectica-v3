@@ -914,7 +914,7 @@ const handleRunSurvey = () => {
   addLog('Iniciando encuesta estructurada estratificada N=300...')
   return new Promise(async (resolve) => {
     try {
-      const res = await runStructuredSurvey(props.simulationId, { sample_size: 300, use_llm: false })
+      const res = await runStructuredSurvey(props.simulationId, { sample_size: 300, mode: 'rules_domain' })
       if (res?.success && res.data?.task_id) {
         const tid = res.data.task_id
         surveyPollTimer = setInterval(async () => {
@@ -927,7 +927,7 @@ const handleRunSurvey = () => {
                 surveyPollTimer = null
                 isRunningSurvey.value = false
                 surveyResultSummary.value = st.data.result
-                addLog(`Encuesta completada: ${st.data.result?.completed_n || 300} respuestas`)
+                addLog(`Encuesta completada (${st.data.result?.generation_mode || 'rules_domain'} / motor ${st.data.result?.persona_engine_version || 'v2'}): ${st.data.result?.completed_n || 300} respuestas`)
                 await loadMultichannelData()
                 resolve()
               } else if (st.data.status === 'failed') {

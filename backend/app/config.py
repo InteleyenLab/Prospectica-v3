@@ -35,6 +35,7 @@ class Config:
     LLM_API_KEY = os.environ.get('LLM_API_KEY')
     LLM_BASE_URL = os.environ.get('LLM_BASE_URL', 'https://api.openai.com/v1')
     LLM_MODEL_NAME = os.environ.get('LLM_MODEL_NAME', 'gpt-4o-mini')
+    LIVE_LLM_DEFAULT = os.environ.get('LIVE_LLM_DEFAULT', 'False').lower() == 'true'
 
     # NVIDIA Build (NIM API) 配置
     NVIDIA_API_KEY = os.environ.get('NVIDIA_API_KEY')
