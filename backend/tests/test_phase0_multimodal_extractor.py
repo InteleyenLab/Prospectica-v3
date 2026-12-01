@@ -4,6 +4,8 @@ import io
 import zipfile
 from pathlib import Path
 
+import pytest
+
 from app.services.multimodal_extractor import MultimodalExtractor
 from app.utils.file_parser import FileParser
 
@@ -12,6 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 NEXO_FILES_DIR = ROOT_DIR / "backend" / "uploads" / "projects" / "proj_047fbadfa161" / "files"
 
 
+@pytest.mark.local_data
 def test_multimodal_extractor_handles_visual_pdf_da66e131():
     target = NEXO_FILES_DIR / "da66e131.pdf"
     assert target.exists(), f"No se encontró {target}"
@@ -26,6 +29,7 @@ def test_multimodal_extractor_handles_visual_pdf_da66e131():
     assert len(via_file_parser) >= 200
 
 
+@pytest.mark.local_data
 def test_multimodal_extractor_preserves_native_nexo_pdfs():
     for fname in ("fe5cd7ba.pdf", "3973ab26.pdf"):
         target = NEXO_FILES_DIR / fname

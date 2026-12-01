@@ -38,9 +38,10 @@ def test_realtime_endpoints_expose_terminal_failure(tmp_path, monkeypatch):
     app = create_app()
     app.config.update(TESTING=True)
     client = app.test_client()
+    headers = {"X-API-Key": Config.API_KEY}
 
-    config_response = client.get(f"/api/simulation/{simulation_id}/config/realtime")
-    profile_response = client.get(f"/api/simulation/{simulation_id}/profiles/realtime")
+    config_response = client.get(f"/api/simulation/{simulation_id}/config/realtime", headers=headers)
+    profile_response = client.get(f"/api/simulation/{simulation_id}/profiles/realtime", headers=headers)
 
     assert config_response.status_code == 200
     expected_config_state = {

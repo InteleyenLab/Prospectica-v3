@@ -6,6 +6,8 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from app import create_app
 from app.channels import CANONICAL_CHANNEL_IDS
 from app.channels.engine import ChannelSimulationEngine
@@ -93,21 +95,28 @@ def test_full_pipeline_100_percent_coverage_performance_and_api(tmp_path: Path):
     # Verificar endpoints HTTP 200 /api/analytics/<sim_id>/run y /bundle
     app = create_app()
     client = app.test_client()
+    headers = {"X-API-Key": Config.API_KEY}
     with patch.object(Config, "OASIS_SIMULATION_DATA_DIR", str(tmp_path)):
-        r_run = client.post(f"/api/analytics/{sim_id}/run")
+        r_run = client.post(f"/api/analytics/{sim_id}/run", headers=headers)
         assert r_run.status_code == 200
         assert r_run.get_json()["success"] is True
 
-        r_bundle = client.get(f"/api/analytics/{sim_id}/bundle")
+        r_bundle = client.get(f"/api/analytics/{sim_id}/bundle", headers=headers)
         assert r_bundle.status_code == 200
         assert r_bundle.get_json()["data"]["sha256_hash"]
 
-        r_ch09 = client.get(f"/api/analytics/{sim_id}/bundle?chapter=9")
+        r_ch09 = client.get(f"/api/analytics/{sim_id}/bundle?chapter=9", headers=headers)
         assert r_ch09.status_code == 200
         assert "finance" in r_ch09.get_json()["data"]["slice"]
 
+
+@pytest.mark.local_data
+def test_analytics_bundle_legacy_sim_345b78a4490f():
+    app = create_app()
+    client = app.test_client()
+    headers = {"X-API-Key": Config.API_KEY}
     # Modo legado sim_345b78a4490f sin fallar por ausencia de encuestas VW/GG
-    r_leg = client.get("/api/analytics/sim_345b78a4490f/bundle")
+    r_leg = client.get("/api/analytics/sim_345b78a4490f/bundle", headers=headers)
     assert r_leg.status_code == 200
     leg_data = r_leg.get_json()["data"]
     assert leg_data["pricing_econometrics"]["van_westendorp"]["status"] == "not_applicable_legacy"

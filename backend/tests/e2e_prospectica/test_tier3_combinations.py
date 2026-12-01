@@ -11,6 +11,8 @@ import json
 import re
 from collections import Counter
 
+import pytest
+
 from app.channels import CANONICAL_CHANNEL_IDS
 from app.channels.engine import ChannelSimulationEngine
 from app.services.analytics import AnalyticsBundleBuilder
@@ -32,6 +34,7 @@ from .fixtures_colombia import (
 )
 
 
+@pytest.mark.local_data
 def test_t3_01_fa1_x_fa2_5block_cofre_extracts_name_and_fintech_study_context(run_pipeline, tmp_path):
     """FA1 x FA2: 5-block COFRE PDF without explicit project_name extracts 'COFRE' AND builds fintech StudyContext."""
     fx = load_cofre_fixture(tmp_path)
@@ -97,6 +100,7 @@ def test_t3_05_fa1_x_fa6_domain_codebook_and_clean_ch10_ch12(run_pipeline):
     assert len(quotes) == len({q for _, q in quotes})
 
 
+@pytest.mark.local_data
 def test_t3_06_fa2_x_fa3_sequential_projects_keep_distinct_filenames_and_manifests(client, run_pipeline, tmp_path):
     """FA2 x FA3: Project A (COFRE) then Project B (Miscelánea) maintain disjoint download filenames & manifests."""
     res_a = run_pipeline(load_cofre_fixture(tmp_path), sample_size=30, channel_ids=["whatsapp_1on1"])
@@ -112,6 +116,7 @@ def test_t3_06_fa2_x_fa3_sequential_projects_keep_distinct_filenames_and_manifes
     assert by_sim_b["report_id"] == res_b.report_id
 
 
+@pytest.mark.local_data
 def test_t3_07_fa2_x_fa4_extracted_name_in_ch6_alongside_consistent_gg_table(run_pipeline, tmp_path):
     """FA2 x FA4: Clean extracted project name appears untruncated in Ch.6 alongside consistent GG table."""
     fx = load_cofre_fixture(tmp_path)
@@ -136,6 +141,7 @@ def test_t3_08_fa2_x_fa5_clean_brand_in_events_with_mixed_friction(run_pipeline)
     assert sum(c["friction_rate"] for c in loops) / len(loops) < 0.90
 
 
+@pytest.mark.local_data
 def test_t3_09_fa2_x_fa6_real_brand_h1_and_unique_clean_ch8_quotes(run_pipeline, tmp_path):
     """FA2 x FA6: Report uses real brand H1 and Ch.8 quotes have zero prompt fragments and zero duplication."""
     fx = load_cofre_fixture(tmp_path)
@@ -209,6 +215,7 @@ def test_t3_11_fa3_x_fa5_rerun_channels_with_new_actor_mix_updates_friction_with
     assert fr1 > 0.7 and fr2 == 0.0, f"Expected critic->promoter replacement: {fr1} -> {fr2}"
 
 
+@pytest.mark.local_data
 def test_t3_12_fa3_x_fa6_project_b_ch8_has_zero_project_a_quotes_and_zero_duplication(run_pipeline, tmp_path):
     """FA3 x FA6: Project B run after Project A has zero Project A terms in Ch.8 and zero duplicate quotes."""
     res_a = run_pipeline(load_cofre_fixture(tmp_path), sample_size=35, channel_ids=["whatsapp_1on1", "tiktok"])

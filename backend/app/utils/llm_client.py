@@ -62,7 +62,7 @@ class LLMClient:
     ) -> Any:
         """Send one raw Chat Completions request through the compatibility layer with PII redaction."""
         sanitized_messages, redacted = sanitize_messages_pii(list(messages))
-        provider, family = infer_provider_and_family(self.model, self.base_url or "")
+        provider, family = infer_provider_and_family(self.model, getattr(self, "base_url", None) or "")
         self.last_audit_metadata = {
             "provider": provider,
             "model": self.model,

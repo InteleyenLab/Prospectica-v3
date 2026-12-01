@@ -1378,30 +1378,33 @@ def get_report_manifest(report_id: str):
 
 @report_bp.route('/<report_id>/chapter/<int:chapter_num>', methods=['GET'])
 def get_report_chapter(report_id: str, chapter_num: int):
-    """Retorna el capítulo estructurado (`chapters/XX.json`) o fallback desde `section_XX.md`."""
+    """Retorna el capítulo estructurado (`chapters/XX.json` o `chapters/chXX.json`) o fallback desde `section_*.md`."""
     import json
     from pathlib import Path
 
     ch_key = f"{chapter_num:02d}"
+    ch_v3_key = f"ch{chapter_num:02d}"
     report_dir = Path(Config.UPLOAD_FOLDER) / 'reports' / report_id
-    ch_path = report_dir / 'chapters' / f"{ch_key}.json"
-    if ch_path.exists():
-        chapter_data = json.loads(ch_path.read_text(encoding='utf-8'))
-        return jsonify({"success": True, "data": chapter_data})
+    for key_candidate in (ch_key, ch_v3_key):
+        ch_path = report_dir / 'chapters' / f"{key_candidate}.json"
+        if ch_path.exists():
+            chapter_data = json.loads(ch_path.read_text(encoding='utf-8'))
+            return jsonify({"success": True, "data": chapter_data})
 
-    sec_path = report_dir / f"section_{ch_key}.md"
-    if sec_path.exists():
-        content = sec_path.read_text(encoding='utf-8')
-        return jsonify({
-            "success": True,
-            "data": {
-                "chapter_number": chapter_num,
-                "chapter_key": ch_key,
-                "title": f"Sección {ch_key}",
-                "content_markdown": content,
-                "metrics_payload": {},
-                "charts_keys": [],
-            },
-        })
+    for sec_name in (f"section_{ch_key}.md", f"section_{ch_v3_key}.md"):
+        sec_path = report_dir / sec_name
+        if sec_path.exists():
+            content = sec_path.read_text(encoding='utf-8')
+            return jsonify({
+                "success": True,
+                "data": {
+                    "chapter_number": chapter_num,
+                    "chapter_key": ch_key,
+                    "title": f"Sección {ch_key}",
+                    "content_markdown": content,
+                    "metrics_payload": {},
+                    "charts_keys": [],
+                },
+            })
 
     return jsonify({"success": False, "error": t('api.sectionNotFound', index=ch_key)}), 404

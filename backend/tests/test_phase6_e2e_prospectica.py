@@ -8,6 +8,8 @@ import sqlite3
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from app import create_app
 from app.channels import CANONICAL_CHANNEL_IDS
 from app.channels.engine import ChannelSimulationEngine
@@ -40,6 +42,7 @@ def test_brand_migration_and_country_packs_configuration():
     assert get_country_pack("co").currency == "COP"
 
 
+@pytest.mark.local_data
 def test_e2e_case1_nexo_7_stages_on_prospectica(tmp_path: Path):
     # Etapa 1: Extracción de los 3 PDFs reales + fusión territorial 12 ciudades DIVIPOLA
     files_dir = NEXO_PROJECT_DIR / "files"
@@ -234,14 +237,16 @@ def test_e2e_case2_consumo_masivo_vitalguayaba_colombia(tmp_path: Path):
         assert rep["manifest"]["brand"] == "Prospéctica Inc."
 
 
+@pytest.mark.local_data
 def test_historical_artifacts_no_regression_after_brand_migration():
     app = create_app()
     client = app.test_client()
+    headers = {"X-API-Key": Config.API_KEY}
     for path in (
         "/api/graph/project/proj_047fbadfa161",
         "/api/report/report_6d4a2701feb3/manifest",
         "/api/analytics/sim_345b78a4490f/bundle",
         "/api/swarm/sim_345b78a4490f/sessions",
     ):
-        resp = client.get(path)
+        resp = client.get(path, headers=headers)
         assert resp.status_code == 200, f"Fallo en endpoint histórico {path}"

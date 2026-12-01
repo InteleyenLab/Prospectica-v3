@@ -13,6 +13,8 @@ from collections import Counter
 from io import BytesIO
 from pathlib import Path
 
+import pytest
+
 from app.channels import CANONICAL_CHANNEL_IDS
 from app.channels.adapters._helpers import build_event, select_diverse_actors
 from app.channels.engine import ChannelSimulationEngine
@@ -141,6 +143,7 @@ def test_t1_fa1_finance_and_dofa_dynamic(run_pipeline):
 # ===========================================================================
 
 
+@pytest.mark.local_data
 def test_t1_fa2_extracts_cofre_from_5block_prompt_and_pdf(run_pipeline, tmp_path):
     """Real COFRE PDF + 5-block prompt without explicit project_name extracts 'COFRE'."""
     fx = load_cofre_fixture(tmp_path)
@@ -154,6 +157,7 @@ def test_t1_fa2_extracts_cofre_from_5block_prompt_and_pdf(run_pipeline, tmp_path
     assert "bloque" not in res.project_name.lower()
 
 
+@pytest.mark.local_data
 def test_t1_fa2_no_prospectica_inc_in_report_h1_or_headers(run_pipeline, tmp_path):
     """Report H1, manifest title, brand, and header_label replace 'Prospéctica Inc.' with real name."""
     fx = load_cofre_fixture(tmp_path)
@@ -171,6 +175,7 @@ def test_t1_fa2_no_prospectica_inc_in_report_h1_or_headers(run_pipeline, tmp_pat
     assert "COFRE" in str(man.get("project_name") or "").upper()
 
 
+@pytest.mark.local_data
 def test_t1_fa2_download_filename_uses_project_slug(run_pipeline, tmp_path):
     """GET /api/report/<report_id>/download returns `<project_slug>_<report_id>.md`."""
     fx = load_cofre_fixture(tmp_path)
@@ -195,6 +200,7 @@ def test_t1_fa2_explicit_user_project_name_preserved(run_pipeline):
     assert res.download_filename == f"cafe_quindio_directo_{res.report_id}.md"
 
 
+@pytest.mark.local_data
 def test_t1_fa2_no_truncated_prompt_lines_in_ch6_ch11(run_pipeline, tmp_path):
     """Ch.6 'Oferta Principal' and Ch.11 'Matriz DOFA' contain real subject, never truncated prompt lines."""
     fx = load_cofre_fixture(tmp_path)
@@ -214,6 +220,7 @@ def test_t1_fa2_no_truncated_prompt_lines_in_ch6_ch11(run_pipeline, tmp_path):
 # ===========================================================================
 
 
+@pytest.mark.local_data
 def test_t1_fa3_two_projects_zero_entity_and_text_cross_contamination(run_pipeline, tmp_path):
     """Running Project A (COFRE) then Project B (Miscelánea La Esperanza) yields zero cross-bleed."""
     fx_a = load_cofre_fixture(tmp_path)
@@ -234,6 +241,7 @@ def test_t1_fa3_two_projects_zero_entity_and_text_cross_contamination(run_pipeli
     assert "cofre" in res_a.full_report_md.lower()
 
 
+@pytest.mark.local_data
 def test_t1_fa3_artifacts_strictly_separated_by_ids(run_pipeline, tmp_path):
     """Distinct projects use disjoint IDs and `ChannelSQLiteStore` scopes queries by `simulation_id`."""
     fx_a = load_cofre_fixture(tmp_path)
@@ -556,6 +564,7 @@ def test_t1_fa5_friction_events_have_valid_domain_objection_tags(run_pipeline):
 # ===========================================================================
 
 
+@pytest.mark.local_data
 def test_t1_fa6_ch8_no_verbatim_quote_repeated_three_times(run_pipeline, tmp_path):
     """Ch.8 Evidencia Verbatim Trazable has zero duplicated quote texts or citation tags."""
     fx = load_cofre_fixture(tmp_path)

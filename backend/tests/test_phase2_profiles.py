@@ -111,6 +111,7 @@ def test_simulation_config_generator_behavioral_variance_and_bogota_timezone(tmp
     assert statistics.stdev(activities) > 0.10
 
 
+@pytest.mark.local_data
 def test_live_llm_smoke_10_profiles_under_60s():
     """Smoke test en vivo contra FreeLLMAPI (`127.0.0.1:3001/v1`) generando 10 perfiles."""
     entities = _build_nexo_mixed_entities(10)[4:]
@@ -137,9 +138,10 @@ def test_live_llm_smoke_10_profiles_under_60s():
         assert p.bio
 
 
+@pytest.mark.local_data
 def test_historical_simulation_sim_345b78a4490f_still_accessible():
     app = create_app()
     client = app.test_client()
-    r = client.get("/api/simulation/sim_345b78a4490f")
+    r = client.get("/api/simulation/sim_345b78a4490f", headers={"X-API-Key": Config.API_KEY})
     assert r.status_code == 200
     assert r.get_json()["success"] is True

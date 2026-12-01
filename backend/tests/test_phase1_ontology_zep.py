@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from app import create_app
+from app.config import Config
 from app.services.ontology_generator import MAX_ONTOLOGY_TYPES, OntologyGenerator
 from app.services.zep_entity_reader import NON_HUMAN_ENTITY_TYPES, ZepEntityReader
 
@@ -74,6 +75,7 @@ def test_ontology_generator_injects_country_pack_context_and_respects_zep_cap():
 def test_ontology_generate_endpoint_accepts_territorial_fields(tmp_path):
     app = create_app()
     client = app.test_client()
+    headers = {"X-API-Key": Config.API_KEY}
 
     mock_ontology = {
         "entity_types": [
@@ -90,6 +92,7 @@ def test_ontology_generate_endpoint_accepts_territorial_fields(tmp_path):
         mock_gen_cls.return_value.generate.return_value = mock_ontology
         resp = client.post(
             "/api/graph/ontology/generate",
+            headers=headers,
             data={
                 "simulation_requirement": "Estudio de mercado NEXO en Colombia",
                 "project_name": "Test Territorial Fase 1",
@@ -114,4 +117,4 @@ def test_ontology_generate_endpoint_accepts_territorial_fields(tmp_path):
     assert "country_context" in data
 
     # Limpieza de proyecto temporal creado durante la prueba
-    client.delete(f"/api/graph/project/{data['project_id']}")
+    client.delete(f"/api/graph/project/{data['project_id']}", headers=headers)

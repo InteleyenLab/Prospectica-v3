@@ -679,6 +679,20 @@ def flask_app():
 
 @pytest.fixture()
 def client(flask_app):
+    from flask.testing import FlaskClient
+
+    base_client_cls = flask_app.test_client_class or FlaskClient
+
+    class _AuthFlaskClient(base_client_cls):
+        def open(self, *args, **kwargs):
+            headers = dict(kwargs.pop("headers", None) or {})
+            api_key = flask_app.config.get("API_KEY") or Config.API_KEY or ""
+            if api_key and "X-API-Key" not in headers and "x-api-key" not in headers:
+                headers["X-API-Key"] = api_key
+            kwargs["headers"] = headers
+            return super().open(*args, **kwargs)
+
+    flask_app.test_client_class = _AuthFlaskClient
     return flask_app.test_client()
 
 

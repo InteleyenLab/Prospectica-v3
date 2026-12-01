@@ -88,12 +88,14 @@ def test_orkas_parallel_dispatch_without_deadlock_under_global_slots_2_and_hando
     assert turn["replies"][0]["sender_name"] == "Lucía Medellín"
 
 
+@pytest.mark.local_data
 def test_rehydration_post_closure_on_sim_345b78a4490f_and_report_chat_tools():
     app = create_app()
     client = app.test_client()
+    headers = {"X-API-Key": Config.API_KEY}
 
     # 1. Crear sesión y enviar entrevista/mención sobre sim_345b78a4490f aunque OASIS esté detenido
-    r_sess = client.post("/api/swarm/sim_345b78a4490f/sessions", json={})
+    r_sess = client.post("/api/swarm/sim_345b78a4490f/sessions", headers=headers, json={})
     assert r_sess.status_code == 200
     sess_data = r_sess.get_json()["data"]
     sid = sess_data["session"]["session_id"]
@@ -101,13 +103,14 @@ def test_rehydration_post_closure_on_sim_345b78a4490f_and_report_chat_tools():
 
     r_msg = client.post(
         "/api/swarm/sim_345b78a4490f/message",
+        headers=headers,
         json={"session_id": sid, "message": "¿Qué objeciones detectaron en los ciudadanos?"},
     )
     assert r_msg.status_code == 200
     assert len(r_msg.get_json()["data"]["replies"]) >= 1
 
     # Verificar persistencia en channel_transcript.jsonl reabriendo con un cliente fresco
-    r_get = client.get("/api/swarm/sim_345b78a4490f/sessions")
+    r_get = client.get("/api/swarm/sim_345b78a4490f/sessions", headers=headers)
     assert r_get.status_code == 200
     assert any(s["session_id"] == sid for s in r_get.get_json()["data"]["sessions"])
 
@@ -115,6 +118,7 @@ def test_rehydration_post_closure_on_sim_345b78a4490f_and_report_chat_tools():
     with patch("app.services.report_agent.LLMClient.chat", return_value="Respuesta respaldada en evidencia."):
         r_chat = client.post(
             "/api/report/chat",
+            headers=headers,
             json={
                 "simulation_id": "sim_345b78a4490f",
                 "report_id": "report_6d4a2701feb3",

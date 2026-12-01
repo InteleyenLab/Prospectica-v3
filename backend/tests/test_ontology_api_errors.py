@@ -2,6 +2,7 @@ import io
 
 from app import create_app
 from app.api import graph as graph_api
+from app.config import Config
 from app.models.project import ProjectManager, ProjectStatus
 from app.utils.llm_client import LLMResponseError
 
@@ -9,6 +10,7 @@ from app.utils.llm_client import LLMResponseError
 def _post_ontology(client):
     return client.post(
         "/api/graph/ontology/generate",
+        headers={"X-API-Key": Config.API_KEY},
         data={
             "simulation_requirement": "Simulate the discussion.",
             "files": (io.BytesIO(b"A short source document."), "source.md"),

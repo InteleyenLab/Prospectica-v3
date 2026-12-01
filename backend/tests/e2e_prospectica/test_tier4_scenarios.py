@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from collections import Counter
 
+import pytest
+
 from app.channels import CANONICAL_CHANNEL_IDS
 from app.services.report_agent_v2 import verify_numeric_consistency
 
@@ -81,6 +83,7 @@ def _assert_universal_r1_to_r4_invariants(res) -> None:
     assert isinstance(dofa, dict) and "scores" in dofa and "items" in dofa
 
 
+@pytest.mark.local_data
 def test_t4_scenario_1_cofre_fintech_escrow_nacional(run_pipeline, tmp_path):
     """Scenario 1: Real COFRE PDF + 5-block prompt -> national fintech escrow study."""
     fx = load_cofre_fixture(tmp_path)
@@ -167,6 +170,7 @@ def test_t4_scenario_6_rutafacil_logistica_saas_b2b(run_pipeline):
         assert leak not in full_low
 
 
+@pytest.mark.local_data
 def test_t4_comparative_two_project_validation_cofre_vs_miscelanea(run_pipeline, tmp_path):
     """Acceptance Gate: Full comparative validation of COFRE vs Miscelánea La Esperanza."""
     res_cofre = run_pipeline(load_cofre_fixture(tmp_path), sample_size=60, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=2)

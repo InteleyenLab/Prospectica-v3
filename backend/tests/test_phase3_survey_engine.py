@@ -8,6 +8,8 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from app import create_app
 from app.config import Config
 from app.services.survey_engine import SurveyEngine
@@ -16,11 +18,13 @@ from app.services.survey_engine import SurveyEngine
 def test_survey_endpoint_runs_n300_without_timeout_or_413(tmp_path: Path):
     app = create_app()
     client = app.test_client()
+    headers = {"X-API-Key": Config.API_KEY}
     sim_id = "sim_survey_300"
 
     with patch.object(Config, "OASIS_SIMULATION_DATA_DIR", str(tmp_path)):
         resp = client.post(
             f"/api/swarm/{sim_id}/survey/run",
+            headers=headers,
             json={"sample_size": 300, "use_llm": False, "sync": True},
         )
         assert resp.status_code == 200
@@ -30,7 +34,7 @@ def test_survey_endpoint_runs_n300_without_timeout_or_413(tmp_path: Path):
         assert res["completed_n"] == 300
 
         task_id = payload["data"]["task_id"]
-        t_resp = client.get(f"/api/swarm/{sim_id}/tasks/{task_id}")
+        t_resp = client.get(f"/api/swarm/{sim_id}/tasks/{task_id}", headers=headers)
         assert t_resp.status_code == 200
         assert t_resp.get_json()["data"]["status"] == "completed"
 
@@ -49,6 +53,7 @@ def test_survey_endpoint_runs_n300_without_timeout_or_413(tmp_path: Path):
             conn.close()
 
 
+@pytest.mark.local_data
 def test_live_llm_survey_smoke_n30_under_180s(tmp_path: Path):
     """Smoke test real en vivo N=30 contra FreeLLMAPI (`127.0.0.1:3001/v1`) en <180s."""
     sim_id = "sim_survey_smoke_30"

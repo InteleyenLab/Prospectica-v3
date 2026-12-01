@@ -7,6 +7,7 @@ import math
 import pytest
 
 from app import create_app
+from app.config import Config
 from app.models.project import Project
 from country_packs import get_country_pack, list_country_packs
 
@@ -49,25 +50,26 @@ def test_latam_extensibility_includes_planned_mx_pack():
 def test_country_pack_endpoints_http_200():
     app = create_app()
     client = app.test_client()
+    headers = {"X-API-Key": Config.API_KEY}
 
-    r_list = client.get("/api/country-packs")
+    r_list = client.get("/api/country-packs", headers=headers)
     assert r_list.status_code == 200
     assert r_list.get_json()["success"] is True
 
-    r_co = client.get("/api/country-packs/co")
+    r_co = client.get("/api/country-packs/co", headers=headers)
     assert r_co.status_code == 200
     assert len(r_co.get_json()["data"]["cities"]) == 33
 
-    r_cities = client.get("/api/country-packs/co/cities?q=medell")
+    r_cities = client.get("/api/country-packs/co/cities?q=medell", headers=headers)
     assert r_cities.status_code == 200
     assert r_cities.get_json()["count"] == 1
     assert r_cities.get_json()["data"][0]["divipola_code"] == "05001"
 
-    r_strata = client.get("/api/country-packs/co/strata")
+    r_strata = client.get("/api/country-packs/co/strata", headers=headers)
     assert r_strata.status_code == 200
     assert r_strata.get_json()["count"] == 7
 
-    r_404 = client.get("/api/country-packs/zz")
+    r_404 = client.get("/api/country-packs/zz", headers=headers)
     assert r_404.status_code == 404
 
 

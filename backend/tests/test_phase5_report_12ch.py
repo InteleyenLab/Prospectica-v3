@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from app import create_app
 from app.channels import CANONICAL_CHANNEL_IDS
 from app.channels.engine import ChannelSimulationEngine
@@ -50,12 +52,13 @@ def test_report_agent_v2_generates_12_chapters_with_strict_numeric_consistency(t
         # Endpoints REST /manifest y /chapter/<1..12>
         app = create_app()
         client = app.test_client()
-        r_man = client.get(f"/api/report/{report_id}/manifest")
+        headers = {"X-API-Key": Config.API_KEY}
+        r_man = client.get(f"/api/report/{report_id}/manifest", headers=headers)
         assert r_man.status_code == 200
         assert len(r_man.get_json()["data"]["chapters"]) == 12
 
         for num in range(1, 13):
-            r_ch = client.get(f"/api/report/{report_id}/chapter/{num}")
+            r_ch = client.get(f"/api/report/{report_id}/chapter/{num}", headers=headers)
             assert r_ch.status_code == 200
             assert r_ch.get_json()["data"]["chapter_number"] == num
 
@@ -68,10 +71,11 @@ def test_numeric_consistency_detector_flags_contradiction():
     assert len(res["mismatches"]) == 2
 
 
+@pytest.mark.local_data
 def test_historical_report_6d4a2701feb3_manifest_fallback_http_200():
     app = create_app()
     client = app.test_client()
-    r = client.get("/api/report/report_6d4a2701feb3/manifest")
+    r = client.get("/api/report/report_6d4a2701feb3/manifest", headers={"X-API-Key": Config.API_KEY})
     assert r.status_code == 200
     data = r.get_json()["data"]
     assert data["report_id"] == "report_6d4a2701feb3"
