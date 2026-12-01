@@ -235,27 +235,36 @@ class AgentSurveyRunner:
     def evaluate_task(self, task: RespondentTask) -> Dict[str, Any]:
         """Evalúa una unidad agente-idea-precio con trazabilidad y esquema estricto."""
         messages = self.build_agent_prompt(task)
-        prompt_hash = compute_prompt_hash(messages, task.model_name, seed=task.seed)
-
+        prompt_hash: Optional[str] = None
         llm_payload: Optional[Dict[str, Any]] = None
-        mode_used = "llm_agent"
+        llm_ok = False
+
         if self.use_live_llm:
             try:
                 gw = self._llm_gateway or UnifiedLLMGateway.for_multi_family(slot_index=task.slot_index, timeout=35.0)
-                llm_payload = gw.chat_json(messages=messages, temperature=0.45, max_tokens=700, seed=task.seed)
-                meta = gw.last_audit_metadata or {}
-                prompt_hash = str(meta.get("prompt_hash") or prompt_hash)
-                task.model_name = str(meta.get("model") or task.model_name)
-                task.model_family = str(meta.get("model_family") or task.model_family)
+                candidate = gw.chat_json(messages=messages, temperature=0.45, max_tokens=700, seed=task.seed)
+                if isinstance(candidate, dict) and {"pain_score", "trust_score", "nps_score"}.issubset(set(candidate.keys())):
+                    llm_payload = candidate
+                    llm_ok = True
+                    meta = getattr(gw, "last_audit_metadata", None) or {}
+                    prompt_hash = str(meta.get("prompt_hash") or compute_prompt_hash(messages, task.model_name, seed=task.seed))
+                    task.model_name = str(meta.get("model") or task.model_name or "unknown")
+                    task.model_family = str(meta.get("model_family") or task.model_family or "unknown")
             except Exception as exc:  # noqa: BLE001
                 logger.warning(f"Fallback controlado en agente {task.slot_index} ({task.model_name}): {exc}")
+
+        mode_used = "llm_agent" if llm_ok else "rules_domain"
+        if not llm_ok:
+            prompt_hash = None
+            task.model_name = "none"
+            task.model_family = "none"
 
         return self._synthesize_validated_evaluation(task, prompt_hash, mode_used, llm_payload=llm_payload)
 
     @staticmethod
     def _synthesize_validated_evaluation(
         task: RespondentTask,
-        prompt_hash: str,
+        prompt_hash: Optional[str],
         mode_used: str,
         llm_payload: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
@@ -373,7 +382,7 @@ class AgentSurveyRunner:
         else:
             main_objection = objs[(task.slot_index + int(price_sens * 10)) % len(objs)]
 
-        # Aplicar sobreescritura válida si vino de LLM real (BK-20 live)
+        # Aplicar sobreescritura válida si vino de LLM real (BK-20 live / F-02)
         if isinstance(llm_payload, dict) and llm_payload:
             try:
                 if "pain_score" in llm_payload:
@@ -382,8 +391,30 @@ class AgentSurveyRunner:
                     trust_score = max(1, min(10, int(llm_payload["trust_score"])))
                 if "nps_score" in llm_payload:
                     nps_score = max(0, min(10, int(llm_payload["nps_score"])))
+                if "awareness" in llm_payload:
+                    awareness = 1 if int(llm_payload["awareness"]) else 0
+                if "consideration" in llm_payload:
+                    consideration = 1 if int(llm_payload["consideration"]) else 0
                 if "purchase_intent_0_10" in llm_payload:
                     purchase_intent_0_10 = max(0, min(10, int(llm_payload["purchase_intent_0_10"])))
+                if all(k in llm_payload for k in ("vw_too_cheap", "vw_cheap", "vw_expensive", "vw_too_expensive")):
+                    c_tc = float(llm_payload["vw_too_cheap"])
+                    c_c = float(llm_payload["vw_cheap"])
+                    c_e = float(llm_payload["vw_expensive"])
+                    c_te = float(llm_payload["vw_too_expensive"])
+                    if 0 < c_tc <= c_c <= c_e <= c_te:
+                        vw_tc, vw_c, vw_e, vw_te = c_tc, c_c, c_e, c_te
+                if isinstance(llm_payload.get("gg_grid"), dict) and llm_payload["gg_grid"]:
+                    prev_llm_p = 1.0
+                    parsed_gg: Dict[str, float] = {}
+                    for p in prices:
+                        key = str(int(p)) if float(p).is_integer() else str(p)
+                        if key in llm_payload["gg_grid"]:
+                            v = max(0.01, min(prev_llm_p, min(0.99, float(llm_payload["gg_grid"][key]))))
+                            parsed_gg[key] = round(v, 3)
+                            prev_llm_p = v
+                    if len(parsed_gg) == len(prices):
+                        gg_grid = parsed_gg
                 if llm_payload.get("main_objection"):
                     main_objection = str(llm_payload["main_objection"])[:120]
             except (TypeError, ValueError):
