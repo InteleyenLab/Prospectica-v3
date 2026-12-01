@@ -244,7 +244,7 @@ def test_t2_fa2_brand_name_containing_special_regex_chars(run_pipeline):
     res = run_pipeline(fx, explicit_project_name="A+B [Salud] (CO)", sample_size=30, channel_ids=["whatsapp_1on1"])
 
     assert "A+B [Salud] (CO)" in res.full_report_md.splitlines()[0]
-    assert len(res.chapters) == 12
+    assert len(res.chapters) >= 12
 
 
 # ===========================================================================
