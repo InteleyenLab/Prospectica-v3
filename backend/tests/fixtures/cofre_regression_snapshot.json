@@ -1,0 +1,3129 @@
+{
+  "source_freeze_run_id": "FREEZE-COFRE-20261201-sim_3aa3263fbedd",
+  "source_simulation_id": "sim_3aa3263fbedd",
+  "source_sha256_hash": "17e49c1eff9bc54df28645d895c652109070c2056ae27a350a92d50602cb70c2",
+  "frozen_pdf_contradiction_excerpt": "erogeneidad y Control de Riesgos para COFRE\nEl intervalo de Wilson 95% de **COFRE** (`[0.0%, 0.0%]`, `n=0`) y los contrastes por `segmentos\nprioritarios` en `Colombia y LATAM` (`fintech_escrow`, `[SINTÉTICO·DIRECCIONAL]`) muestran que\n**COF\n...\nMercado\nPago`. Con un ingreso mensual base de `COP 0` en el mes 24 para `COFRE organiza cada compra\nhecha por redes sociales en` y caja acumulada `P50 COP -270,478,925`, el techo alcanzable de\n**COFRE** en `Colombia y LATAM` depende de mant\n...\n.4` meses, resiliencia Monte Carlo (`P10 COP -393,672,040`,\ndéficit `0.0%`) y `NPS neto -52.94117647058823` frente a un óptimo de `COP 45,000`. Para\n**COFRE**, priorizar `soporte oportuno` frente a los riesgos `fricción de adopción inicial,",
+  "study_context": {
+    "project_id": "proj_8a3bfc69db31",
+    "project_name": "COFRE",
+    "project_slug": "cofre",
+    "sector": "fintech_escrow",
+    "business_model": "B2B2C",
+    "business_model_template": {
+      "client_type": "B2B2C",
+      "what_is_sold": "Capa de confianza y transacción protegida",
+      "revenue_mechanism": "tarifa_fija",
+      "revenue_mechanisms": [
+        "tarifa_fija",
+        "comision_pct"
+      ],
+      "commission_ladder_pct": [
+        1.5,
+        2.5,
+        3.5,
+        5.0,
+        7.0
+      ],
+      "commission_pct": 0.035,
+      "avg_gmv_ticket_cop": 60000,
+      "who_pays": "Comprador y/o vendedor",
+      "who_uses": "Compradores y vendedores",
+      "economic_unit": "transacciones/mes",
+      "current_alternative": "Nequi",
+      "legal_barriers": [
+        "Superintendencia Financiera de Colombia (SFC) - Custodia de fondos",
+        "UIAF / SARLAFT (Prevención de lavado de activos)",
+        "Ley 1480 de 2011 (Estatuto del Consumidor)",
+        "Ley 1581 de 2012 (Protección de Datos Personales)"
+      ]
+    },
+    "confirmed": false,
+    "survey_mode": "rules_domain",
+    "survey_sample_size": 30,
+    "value_proposition": "COFRE organiza cada compra hecha por redes sociales en",
+    "price_ladder_cop": [
+      5000,
+      12000,
+      25000,
+      45000,
+      80000
+    ],
+    "reference_price_cop": 25000,
+    "unit_var_cost_cop": 6000.0,
+    "monthly_opex_cop": 5400000.0,
+    "unit_label": "transacciones/mes",
+    "upsell_offer": {
+      "name": "Servicios premium",
+      "description": "Oferta complementaria de mayor valor (Servicios premium) identificada en los documentos del estudio.",
+      "estimated_price_cop": 55000,
+      "pricing_model": "upsell_complementario"
+    }
+  },
+  "bundle": {
+    "simulation_id": "sim_3aa3263fbedd",
+    "country_code": "co",
+    "generation_mode": "heuristic",
+    "sha256_hash": "17e49c1eff9bc54df28645d895c652109070c2056ae27a350a92d50602cb70c2",
+    "data_audit": {
+      "total_agents_db": 49,
+      "agents_analyzed": 49,
+      "total_events_db": 136,
+      "events_analyzed": 136,
+      "total_surveys_db": 72,
+      "surveys_analyzed": 68,
+      "total_whatsapp_db": 12,
+      "total_focus_group_db": 16,
+      "total_media_db": 60,
+      "is_legacy": false,
+      "db_coverage_pct": 98.44,
+      "discarded_records_count": 4,
+      "generation_mode": "heuristic",
+      "models_used": [
+        "auto"
+      ],
+      "prompt_hashes_present": false,
+      "llm_verified_records": 60
+    },
+    "weighting_and_stats": {
+      "status": "ok",
+      "n_completed": 68,
+      "wilson_high_nps_rate": {
+        "rate": 0.25,
+        "ci_95_low": 0.1624,
+        "ci_95_high": 0.3644
+      },
+      "weights_summary": {
+        "min_weight": 0.6846,
+        "max_weight": 1.1156,
+        "mean_weight": 1.0
+      },
+      "crosstabs": {
+        "city_name": {
+          "Barranquilla": {
+            "n": 9,
+            "mean_pain": 4.0,
+            "mean_trust": 3.444,
+            "mean_nps": 2.222
+          },
+          "Bogotá, D.C.": {
+            "n": 18,
+            "mean_pain": 4.778,
+            "mean_trust": 2.833,
+            "mean_nps": 4.111
+          },
+          "Bucaramanga": {
+            "n": 3,
+            "mean_pain": 3.333,
+            "mean_trust": 2.667,
+            "mean_nps": 6.667
+          },
+          "Cartagena de Indias": {
+            "n": 7,
+            "mean_pain": 4.714,
+            "mean_trust": 3.286,
+            "mean_nps": 3.0
+          },
+          "Medellín": {
+            "n": 16,
+            "mean_pain": 5.0,
+            "mean_trust": 4.125,
+            "mean_nps": 2.875
+          },
+          "Santiago de Cali": {
+            "n": 15,
+            "mean_pain": 5.133,
+            "mean_trust": 3.2,
+            "mean_nps": 3.133
+          }
+        },
+        "stratum_code": {
+          "E2": {
+            "n": 27,
+            "mean_pain": 4.741,
+            "mean_trust": 2.741,
+            "mean_nps": 1.222
+          },
+          "E3": {
+            "n": 27,
+            "mean_pain": 4.333,
+            "mean_trust": 3.037,
+            "mean_nps": 4.111
+          },
+          "E4": {
+            "n": 14,
+            "mean_pain": 5.5,
+            "mean_trust": 5.071,
+            "mean_nps": 6.0
+          }
+        },
+        "gender": {
+          "female": {
+            "n": 33,
+            "mean_pain": 4.667,
+            "mean_trust": 3.485,
+            "mean_nps": 3.727
+          },
+          "male": {
+            "n": 34,
+            "mean_pain": 4.765,
+            "mean_trust": 3.206,
+            "mean_nps": 3.088
+          },
+          "other": {
+            "n": 1,
+            "mean_pain": 6.0,
+            "mean_trust": 3.0,
+            "mean_nps": 0.0
+          }
+        },
+        "dynamic_study_role": {
+          "CompradorFrecuente_Local": {
+            "n": 11,
+            "mean_pain": 4.0,
+            "mean_trust": 4.182,
+            "mean_nps": 4.455
+          },
+          "ConsumidorFinal": {
+            "n": 10,
+            "mean_pain": 4.0,
+            "mean_trust": 3.6,
+            "mean_nps": 4.7
+          },
+          "CriticoDigital_Esceptico": {
+            "n": 17,
+            "mean_pain": 4.765,
+            "mean_trust": 3.059,
+            "mean_nps": 2.824
+          },
+          "DecisorB2B_Pyme": {
+            "n": 9,
+            "mean_pain": 6.0,
+            "mean_trust": 3.444,
+            "mean_nps": 2.222
+          },
+          "Regulador_Gremio_Opinion": {
+            "n": 11,
+            "mean_pain": 4.455,
+            "mean_trust": 3.273,
+            "mean_nps": 3.182
+          },
+          "Tendero_ComercianteBarrial": {
+            "n": 10,
+            "mean_pain": 5.4,
+            "mean_trust": 2.6,
+            "mean_nps": 2.9
+          }
+        },
+        "attitude_segment": {
+          "critico_hate": {
+            "n": 7,
+            "mean_pain": 5.571,
+            "mean_trust": 2.0,
+            "mean_nps": 0.0
+          },
+          "esceptico": {
+            "n": 28,
+            "mean_pain": 4.536,
+            "mean_trust": 2.893,
+            "mean_nps": 1.464
+          },
+          "neutral": {
+            "n": 22,
+            "mean_pain": 4.409,
+            "mean_trust": 3.909,
+            "mean_nps": 4.364
+          },
+          "outlier": {
+            "n": 3,
+            "mean_pain": 4.333,
+            "mean_trust": 1.667,
+            "mean_nps": 8.333
+          },
+          "promotor": {
+            "n": 8,
+            "mean_pain": 5.75,
+            "mean_trust": 5.125,
+            "mean_nps": 8.25
+          }
+        }
+      },
+      "hypothesis_tests": {
+        "anova_trust_by_stratum": {
+          "parametric_blocked": true,
+          "reason": "Subgrupos por debajo de n=15: {'E4': 14}",
+          "group_sizes": {
+            "E2": 27,
+            "E3": 27,
+            "E4": 14
+          }
+        },
+        "welch_trust_skeptics_vs_rest": {
+          "parametric_blocked": false,
+          "n_a": 35,
+          "n_b": 33,
+          "t_statistic": -2.9495242735387874,
+          "p_value": 0.004455663627381244,
+          "cohens_d": -0.7188333869799035
+        },
+        "chi2_stratum_vs_intent": {
+          "test_used": "chi2",
+          "statistic": 22.330864197530865,
+          "p_value": 2.2948840909856426e-06,
+          "dof": 1,
+          "low_expected_cell_ratio": 0.0,
+          "cramers_v": 0.5730576425878945
+        }
+      }
+    },
+    "cx_and_polarization": {
+      "status": "ok",
+      "nps": {
+        "nps": -52.94117647058823,
+        "promoters_pct": 22.058823529411764,
+        "passives_pct": 2.941176470588235,
+        "detractors_pct": 75.0,
+        "n": 68
+      },
+      "csat_ces": {
+        "csat_top2box_pct": 16.176470588235293,
+        "csat_mean": 2.5,
+        "ces_mean": 4.823529411764706,
+        "ces_top3box_pct": 61.76470588235294
+      },
+      "polarization": {
+        "consensus": 0.7159559691029038,
+        "polarization": 0.2840440308970962,
+        "mean": 3.3382352941176467
+      },
+      "bimodality": {
+        "bc": 0.39255022264642414,
+        "bimodal_alert": false,
+        "skewness": 0.7786831740320623,
+        "excess_kurtosis": 0.9529206139874082
+      },
+      "positive_share": 0.14705882352941177,
+      "sycophancy_warning": false
+    },
+    "pricing_econometrics": {
+      "mechanism_evaluated": "tarifa_fija",
+      "van_westendorp": {
+        "status": "ok",
+        "pmc": 10700.0,
+        "opp": 16700.0,
+        "idp": 18000.0,
+        "pme": 27900.0,
+        "rap": [
+          10700.0,
+          27900.0
+        ],
+        "curves": {
+          "prices": [
+            0.05,
+            0.1,
+            0.2,
+            0.3,
+            0.35,
+            0.4,
+            0.45,
+            0.7,
+            0.88,
+            2.0,
+            3.0,
+            4.0,
+            5.0,
+            6.0,
+            7.0,
+            3200.0,
+            3500.0,
+            3800.0,
+            4000.0,
+            4100.0,
+            4400.0,
+            4500.0,
+            4700.0,
+            4800.0,
+            5000.0,
+            5100.0,
+            5300.0,
+            5500.0,
+            5600.0,
+            5700.0,
+            5800.0,
+            5900.0,
+            6100.0,
+            6200.0,
+            6600.0,
+            6700.0,
+            7100.0,
+            7200.0,
+            7700.0,
+            7800.0,
+            8000.0,
+            8200.0,
+            8400.0,
+            8500.0,
+            8700.0,
+            8900.0,
+            9000.0,
+            9200.0,
+            9300.0,
+            9500.0,
+            9600.0,
+            9700.0,
+            10000.0,
+            10200.0,
+            10300.0,
+            10400.0,
+            10600.0,
+            10700.0,
+            10800.0,
+            10900.0,
+            11100.0,
+            11500.0,
+            11800.0,
+            11900.0,
+            12000.0,
+            12100.0,
+            12300.0,
+            12500.0,
+            12600.0,
+            12900.0,
+            13000.0,
+            13100.0,
+            13200.0,
+            13300.0,
+            13400.0,
+            13700.0,
+            13900.0,
+            14200.0,
+            14300.0,
+            14400.0,
+            14500.0,
+            14800.0,
+            15000.0,
+            15400.0,
+            15500.0,
+            15600.0,
+            15700.0,
+            15900.0,
+            16300.0,
+            16600.0,
+            16700.0,
+            17000.0,
+            17500.0,
+            17700.0,
+            17800.0,
+            18000.0,
+            18100.0,
+            18200.0,
+            18300.0,
+            18400.0,
+            18600.0,
+            18900.0,
+            19200.0,
+            19300.0,
+            19500.0,
+            20000.0,
+            20100.0,
+            20200.0,
+            20500.0,
+            20800.0,
+            21000.0,
+            21100.0,
+            21500.0,
+            21900.0,
+            22000.0,
+            22100.0,
+            22300.0,
+            22500.0,
+            22900.0,
+            23300.0,
+            23500.0,
+            24100.0,
+            24400.0,
+            24900.0,
+            25200.0,
+            25800.0,
+            26200.0,
+            26700.0,
+            26800.0,
+            26900.0,
+            27000.0,
+            27100.0,
+            27900.0,
+            28100.0,
+            28700.0,
+            29700.0,
+            30300.0,
+            31000.0,
+            31400.0,
+            32100.0,
+            32200.0,
+            32400.0,
+            33700.0,
+            33800.0,
+            33900.0,
+            34700.0,
+            35100.0,
+            35400.0,
+            35500.0,
+            35900.0,
+            36200.0,
+            37600.0,
+            38100.0,
+            38500.0,
+            39200.0,
+            39500.0,
+            40400.0,
+            40500.0,
+            41900.0,
+            43700.0,
+            45000.0,
+            45200.0,
+            45700.0,
+            46800.0,
+            46900.0,
+            47000.0,
+            47500.0,
+            47600.0,
+            47700.0,
+            48500.0,
+            48900.0,
+            49700.0,
+            49800.0,
+            50500.0,
+            52900.0,
+            54100.0,
+            54200.0,
+            55400.0,
+            56900.0,
+            57000.0,
+            58900.0,
+            68200.0,
+            69900.0,
+            72200.0,
+            72300.0,
+            72600.0,
+            76200.0,
+            78000.0,
+            80000.0,
+            101600.0,
+            101800.0,
+            102100.0
+          ]
+        }
+      },
+      "gabor_granger": {
+        "status": "ok",
+        "n_respondents": 68,
+        "isotonic_applied": false,
+        "optimal_price": 45000.0,
+        "max_expected_revenue": 12193.676470588236,
+        "points": [
+          {
+            "price": 5000.0,
+            "demand_raw": 0.7474558823529411,
+            "demand_monotonic": 0.7474558823529411,
+            "expected_revenue": 3737.279411764706,
+            "arc_elasticity": null
+          },
+          {
+            "price": 12000.0,
+            "demand_raw": 0.6218088235294118,
+            "demand_monotonic": 0.6218088235294118,
+            "expected_revenue": 7461.705882352941,
+            "arc_elasticity": -0.2228516194363041
+          },
+          {
+            "price": 25000.0,
+            "demand_raw": 0.4326029411764705,
+            "demand_monotonic": 0.4326029411764705,
+            "expected_revenue": 10815.073529411764,
+            "arc_elasticity": -0.5107198798412189
+          },
+          {
+            "price": 45000.0,
+            "demand_raw": 0.27097058823529413,
+            "demand_monotonic": 0.27097058823529413,
+            "expected_revenue": 12193.676470588236,
+            "arc_elasticity": -0.8040570198357123
+          },
+          {
+            "price": 80000.0,
+            "demand_raw": 0.1302058823529412,
+            "demand_monotonic": 0.1302058823529412,
+            "expected_revenue": 10416.470588235296,
+            "arc_elasticity": -1.253142019271051
+          }
+        ]
+      }
+    },
+    "funnel_and_cdj": {
+      "status": "ok",
+      "hypothetical_bias_discount": 0.5,
+      "funnel_stages": [
+        {
+          "stage": "Awareness",
+          "stage_es": "Descubrimiento",
+          "count": 37,
+          "share_of_total_pct": 100.0,
+          "step_conversion_rate": 1.0,
+          "drop_off_rate": 0.0
+        },
+        {
+          "stage": "Consideration",
+          "stage_es": "Consideración",
+          "count": 37,
+          "share_of_total_pct": 100.0,
+          "step_conversion_rate": 1.0,
+          "drop_off_rate": 0.0
+        },
+        {
+          "stage": "Trial_Intent",
+          "stage_es": "Intención de Compra",
+          "count": 4,
+          "share_of_total_pct": 10.81,
+          "step_conversion_rate": 0.1081,
+          "drop_off_rate": 0.8919
+        },
+        {
+          "stage": "Adoption",
+          "stage_es": "Adopción / Conversión",
+          "count": 1,
+          "share_of_total_pct": 2.7,
+          "step_conversion_rate": 0.25,
+          "drop_off_rate": 0.75
+        },
+        {
+          "stage": "Advocacy",
+          "stage_es": "Recomendación / Lealtad",
+          "count": 1,
+          "share_of_total_pct": 2.7,
+          "step_conversion_rate": 1.0,
+          "drop_off_rate": 0.0
+        }
+      ],
+      "overall_awareness_to_adoption": 0.027,
+      "cdj_channel_loops": [
+        {
+          "channel_id": "focus_group",
+          "channel_name": "Focus Group / Sesiones Cualitativas",
+          "touchpoints": 16,
+          "friction_events": 6,
+          "friction_rate": 0.375
+        },
+        {
+          "channel_id": "whatsapp_1on1",
+          "channel_name": "WhatsApp 1-a-1 (Audios y Chat Directo)",
+          "touchpoints": 12,
+          "friction_events": 4,
+          "friction_rate": 0.3333
+        },
+        {
+          "channel_id": "street_survey",
+          "channel_name": "Encuestas en Calle (Vía Pública)",
+          "touchpoints": 12,
+          "friction_events": 4,
+          "friction_rate": 0.3333
+        },
+        {
+          "channel_id": "facebook_groups",
+          "channel_name": "Grupos Comunitarios de Facebook",
+          "touchpoints": 10,
+          "friction_events": 5,
+          "friction_rate": 0.5
+        },
+        {
+          "channel_id": "tiktok",
+          "channel_name": "TikTok (Videos y Comentarios)",
+          "touchpoints": 10,
+          "friction_events": 4,
+          "friction_rate": 0.4
+        },
+        {
+          "channel_id": "instagram",
+          "channel_name": "Instagram Direct y Publicaciones",
+          "touchpoints": 10,
+          "friction_events": 5,
+          "friction_rate": 0.5
+        },
+        {
+          "channel_id": "news_portals",
+          "channel_name": "Portales de Noticias y Foros",
+          "touchpoints": 10,
+          "friction_events": 4,
+          "friction_rate": 0.4
+        },
+        {
+          "channel_id": "colombian_web",
+          "channel_name": "Buscadores y Web Colombia",
+          "touchpoints": 10,
+          "friction_events": 4,
+          "friction_rate": 0.4
+        },
+        {
+          "channel_id": "advertising",
+          "channel_name": "Pauta Digital y Anuncios",
+          "touchpoints": 10,
+          "friction_events": 4,
+          "friction_rate": 0.4
+        },
+        {
+          "channel_id": "tv",
+          "channel_name": "Televisión Nacional y Regional",
+          "touchpoints": 10,
+          "friction_events": 4,
+          "friction_rate": 0.4
+        },
+        {
+          "channel_id": "radio",
+          "channel_name": "Radio y Emisoras Locales",
+          "touchpoints": 10,
+          "friction_events": 5,
+          "friction_rate": 0.5
+        },
+        {
+          "channel_id": "legacy_twitter",
+          "channel_name": "Plaza Pública Digital (Debate Comunitario)",
+          "touchpoints": 8,
+          "friction_events": 4,
+          "friction_rate": 0.5
+        },
+        {
+          "channel_id": "legacy_reddit",
+          "channel_name": "Comunidad Temática de Discusión",
+          "touchpoints": 8,
+          "friction_events": 4,
+          "friction_rate": 0.5
+        }
+      ],
+      "media_mean_recall": 0.7083
+    },
+    "funnel_finance": {
+      "status": "ok",
+      "currency": "COP",
+      "financial_semaphore": "rojo",
+      "cac_exceeds_first_margin": true,
+      "reconciliation_table": {
+        "primary_price_cop": 45000.0,
+        "upsell_attach_rate": 0.18,
+        "upsell_price_cop": 112500.0,
+        "blended_revenue_per_unit_cop": 65250.0,
+        "blended_variable_cost_per_unit_cop": 13087.5,
+        "contribution_margin_cop": 31631.25,
+        "mix_explanation": "Ingreso unitario combinado = oferta principal (COP 45,000) + 18% de adopción en nivel extendido (COP 112,500)."
+      },
+      "unit_economics_ranges": {
+        "cpl": {
+          "min": 4500.0,
+          "probable": 8500.0,
+          "max": 16000.0,
+          "unit": "COP"
+        },
+        "conversion_rate": {
+          "min": 0.022,
+          "probable": 0.04,
+          "max": 0.062,
+          "unit": "ratio"
+        },
+        "cpa": {
+          "min": 72580.65,
+          "probable": 212500.0,
+          "max": 727272.73,
+          "unit": "COP"
+        },
+        "ltv": {
+          "min": 390.0,
+          "probable": 177925.78,
+          "max": 591328.12,
+          "unit": "COP"
+        },
+        "ltv_cac_ratio": {
+          "min": 0.0,
+          "probable": 0.84,
+          "max": 8.15,
+          "unit": "ratio"
+        },
+        "payback_months": {
+          "min": 0.74,
+          "probable": 5.37,
+          "max": 7272.73,
+          "unit": "meses"
+        },
+        "ticket_service_a": {
+          "min": 33750.0,
+          "probable": 45000.0,
+          "max": 63000.0,
+          "unit": "COP"
+        },
+        "variable_cost_service_a": {
+          "min": 3900.0,
+          "probable": 6000.0,
+          "max": 8700.0,
+          "unit": "COP"
+        },
+        "contribution_margin_blended": {
+          "min": 100.0,
+          "probable": 31631.25,
+          "max": 78843.75,
+          "unit": "COP"
+        },
+        "fixed_monthly_opex": {
+          "min": 4320000.0,
+          "probable": 5400000.0,
+          "max": 7290000.0,
+          "unit": "COP"
+        },
+        "break_even_cases": {
+          "min": 55.0,
+          "probable": 171.0,
+          "max": 72900.0,
+          "unit": "transacciones/mes"
+        },
+        "break_even_cases_per_month": {
+          "min": 55.0,
+          "probable": 171.0,
+          "max": 72900.0,
+          "unit": "transacciones/mes"
+        },
+        "break_even_month_base": null
+      },
+      "monte_carlo": {
+        "runs": 5000,
+        "seed": 42,
+        "sampled_variables": [
+          "cpl",
+          "conv_rate",
+          "avg_ticket_cop",
+          "variable_cost_pct",
+          "fixed_opex_monthly_cop",
+          "attach_rate",
+          "monthly_churn",
+          "organic_growth_rate"
+        ],
+        "correlations_applied": {
+          "cpl_vs_conv": -0.35,
+          "ticket_vs_conv": -0.3,
+          "growth_vs_churn": -0.25
+        },
+        "revenue_24m_percentiles": {
+          "p10": 34887508.08,
+          "p50": 58768775.6,
+          "p90": 100483283.64
+        },
+        "ending_cash_percentiles": {
+          "p10": -393672040.34,
+          "p50": -270478925.44,
+          "p90": -200456312.99
+        },
+        "prob_break_even_before_m24": 0.0,
+        "prob_negative_ending_cash": 1.0,
+        "funding_need_cop": 409872040.34,
+        "break_even_thresholds": {
+          "max_viable_cpa_cop": 118617.19,
+          "min_viable_conversion_rate": 0.0717
+        }
+      },
+      "scenarios": [
+        {
+          "scenario": "conservador",
+          "percentile": 10,
+          "probability_pct": 25.0,
+          "total_cases_a_24m": 1616,
+          "total_revenue_24m": 111222438.35,
+          "ending_cumulative_cash": -393659535.67,
+          "break_even_month": null
+        },
+        {
+          "scenario": "base",
+          "percentile": 50,
+          "probability_pct": 50.0,
+          "total_cases_a_24m": 431,
+          "total_revenue_24m": 31476438.8,
+          "ending_cumulative_cash": -270484037.81,
+          "break_even_month": null
+        },
+        {
+          "scenario": "optimista",
+          "percentile": 90,
+          "probability_pct": 25.0,
+          "total_cases_a_24m": 687,
+          "total_revenue_24m": 50135905.45,
+          "ending_cumulative_cash": -200461517.69,
+          "break_even_month": null
+        }
+      ],
+      "scenario_probabilities_sum_pct": 100.0,
+      "projection_24m": {
+        "monthly_m1_m12": [
+          {
+            "month": 1,
+            "leads": 180,
+            "cases_a": 5,
+            "cases_b": 1,
+            "revenue": 396739.43,
+            "marketing_spend": 1693771.88,
+            "ebitda": -8360534.55,
+            "cumulative_cash": -8360534.55
+          },
+          {
+            "month": 2,
+            "leads": 196,
+            "cases_a": 6,
+            "cases_b": 1,
+            "revenue": 453587.32,
+            "marketing_spend": 1844329.38,
+            "ebitda": -8471073.98,
+            "cumulative_cash": -16831608.53
+          },
+          {
+            "month": 3,
+            "leads": 213,
+            "cases_a": 6,
+            "cases_b": 1,
+            "revenue": 453587.32,
+            "marketing_spend": 2004296.73,
+            "ebitda": -8631041.32,
+            "cumulative_cash": -25462649.85
+          },
+          {
+            "month": 4,
+            "leads": 232,
+            "cases_a": 7,
+            "cases_b": 1,
+            "revenue": 510435.2,
+            "marketing_spend": 2183083.76,
+            "ebitda": -8769810.29,
+            "cumulative_cash": -34232460.14
+          },
+          {
+            "month": 5,
+            "leads": 252,
+            "cases_a": 8,
+            "cases_b": 1,
+            "revenue": 567283.09,
+            "marketing_spend": 2371280.63,
+            "ebitda": -8917989.1,
+            "cumulative_cash": -43150449.24
+          },
+          {
+            "month": 6,
+            "leads": 274,
+            "cases_a": 8,
+            "cases_b": 1,
+            "revenue": 567283.09,
+            "marketing_spend": 2578297.2,
+            "ebitda": -9125005.66,
+            "cumulative_cash": -52275454.89
+          },
+          {
+            "month": 7,
+            "leads": 298,
+            "cases_a": 9,
+            "cases_b": 1,
+            "revenue": 624130.97,
+            "marketing_spend": 2804133.45,
+            "ebitda": -9310823.84,
+            "cumulative_cash": -61586278.73
+          },
+          {
+            "month": 8,
+            "leads": 324,
+            "cases_a": 10,
+            "cases_b": 1,
+            "revenue": 680978.86,
+            "marketing_spend": 3048789.38,
+            "ebitda": -9515461.71,
+            "cumulative_cash": -71101740.45
+          },
+          {
+            "month": 9,
+            "leads": 352,
+            "cases_a": 11,
+            "cases_b": 2,
+            "revenue": 850326.74,
+            "marketing_spend": 3312265.01,
+            "ebitda": -9665794.27,
+            "cumulative_cash": -80767534.71
+          },
+          {
+            "month": 10,
+            "leads": 383,
+            "cases_a": 12,
+            "cases_b": 2,
+            "revenue": 907174.63,
+            "marketing_spend": 3603970.17,
+            "ebitda": -9917481.36,
+            "cumulative_cash": -90685016.07
+          },
+          {
+            "month": 11,
+            "leads": 417,
+            "cases_a": 13,
+            "cases_b": 2,
+            "revenue": 964022.52,
+            "marketing_spend": 3923904.86,
+            "ebitda": -10197397.98,
+            "cumulative_cash": -100882414.05
+          },
+          {
+            "month": 12,
+            "leads": 453,
+            "cases_a": 15,
+            "cases_b": 2,
+            "revenue": 1077718.29,
+            "marketing_spend": 4262659.23,
+            "ebitda": -10456116.22,
+            "cumulative_cash": -111338530.26
+          }
+        ],
+        "monthly_m1_m24": [
+          {
+            "month": 1,
+            "leads": 180,
+            "cases_a": 5,
+            "cases_b": 1,
+            "revenue": 396739.43,
+            "marketing_spend": 1693771.88,
+            "ebitda": -8360534.55,
+            "cumulative_cash": -8360534.55
+          },
+          {
+            "month": 2,
+            "leads": 196,
+            "cases_a": 6,
+            "cases_b": 1,
+            "revenue": 453587.32,
+            "marketing_spend": 1844329.38,
+            "ebitda": -8471073.98,
+            "cumulative_cash": -16831608.53
+          },
+          {
+            "month": 3,
+            "leads": 213,
+            "cases_a": 6,
+            "cases_b": 1,
+            "revenue": 453587.32,
+            "marketing_spend": 2004296.73,
+            "ebitda": -8631041.32,
+            "cumulative_cash": -25462649.85
+          },
+          {
+            "month": 4,
+            "leads": 232,
+            "cases_a": 7,
+            "cases_b": 1,
+            "revenue": 510435.2,
+            "marketing_spend": 2183083.76,
+            "ebitda": -8769810.29,
+            "cumulative_cash": -34232460.14
+          },
+          {
+            "month": 5,
+            "leads": 252,
+            "cases_a": 8,
+            "cases_b": 1,
+            "revenue": 567283.09,
+            "marketing_spend": 2371280.63,
+            "ebitda": -8917989.1,
+            "cumulative_cash": -43150449.24
+          },
+          {
+            "month": 6,
+            "leads": 274,
+            "cases_a": 8,
+            "cases_b": 1,
+            "revenue": 567283.09,
+            "marketing_spend": 2578297.2,
+            "ebitda": -9125005.66,
+            "cumulative_cash": -52275454.89
+          },
+          {
+            "month": 7,
+            "leads": 298,
+            "cases_a": 9,
+            "cases_b": 1,
+            "revenue": 624130.97,
+            "marketing_spend": 2804133.45,
+            "ebitda": -9310823.84,
+            "cumulative_cash": -61586278.73
+          },
+          {
+            "month": 8,
+            "leads": 324,
+            "cases_a": 10,
+            "cases_b": 1,
+            "revenue": 680978.86,
+            "marketing_spend": 3048789.38,
+            "ebitda": -9515461.71,
+            "cumulative_cash": -71101740.45
+          },
+          {
+            "month": 9,
+            "leads": 352,
+            "cases_a": 11,
+            "cases_b": 2,
+            "revenue": 850326.74,
+            "marketing_spend": 3312265.01,
+            "ebitda": -9665794.27,
+            "cumulative_cash": -80767534.71
+          },
+          {
+            "month": 10,
+            "leads": 383,
+            "cases_a": 12,
+            "cases_b": 2,
+            "revenue": 907174.63,
+            "marketing_spend": 3603970.17,
+            "ebitda": -9917481.36,
+            "cumulative_cash": -90685016.07
+          },
+          {
+            "month": 11,
+            "leads": 417,
+            "cases_a": 13,
+            "cases_b": 2,
+            "revenue": 964022.52,
+            "marketing_spend": 3923904.86,
+            "ebitda": -10197397.98,
+            "cumulative_cash": -100882414.05
+          },
+          {
+            "month": 12,
+            "leads": 453,
+            "cases_a": 15,
+            "cases_b": 2,
+            "revenue": 1077718.29,
+            "marketing_spend": 4262659.23,
+            "ebitda": -10456116.22,
+            "cumulative_cash": -111338530.26
+          },
+          {
+            "month": 13,
+            "leads": 493,
+            "cases_a": 16,
+            "cases_b": 2,
+            "revenue": 1134566.17,
+            "marketing_spend": 4639052.98,
+            "ebitda": -10792491.9,
+            "cumulative_cash": -122131022.16
+          },
+          {
+            "month": 14,
+            "leads": 536,
+            "cases_a": 17,
+            "cases_b": 2,
+            "revenue": 1191414.06,
+            "marketing_spend": 5043676.27,
+            "ebitda": -11157097.11,
+            "cumulative_cash": -133288119.28
+          },
+          {
+            "month": 15,
+            "leads": 583,
+            "cases_a": 19,
+            "cases_b": 3,
+            "revenue": 1417609.83,
+            "marketing_spend": 5485938.92,
+            "ebitda": -11446198.63,
+            "cumulative_cash": -144734317.91
+          },
+          {
+            "month": 16,
+            "leads": 634,
+            "cases_a": 21,
+            "cases_b": 3,
+            "revenue": 1531305.6,
+            "marketing_spend": 5965840.96,
+            "ebitda": -11846064.53,
+            "cumulative_cash": -156580382.44
+          },
+          {
+            "month": 17,
+            "leads": 690,
+            "cases_a": 23,
+            "cases_b": 3,
+            "revenue": 1645001.37,
+            "marketing_spend": 6492792.21,
+            "ebitda": -12292979.64,
+            "cumulative_cash": -168873362.08
+          },
+          {
+            "month": 18,
+            "leads": 750,
+            "cases_a": 25,
+            "cases_b": 4,
+            "revenue": 1871197.15,
+            "marketing_spend": 7057382.84,
+            "ebitda": -12704409.13,
+            "cumulative_cash": -181577771.22
+          },
+          {
+            "month": 19,
+            "leads": 816,
+            "cases_a": 27,
+            "cases_b": 4,
+            "revenue": 1984892.92,
+            "marketing_spend": 7678432.53,
+            "ebitda": -13245422.69,
+            "cumulative_cash": -194823193.91
+          },
+          {
+            "month": 20,
+            "leads": 887,
+            "cases_a": 29,
+            "cases_b": 4,
+            "revenue": 2098588.69,
+            "marketing_spend": 8346531.43,
+            "ebitda": -13833485.46,
+            "cumulative_cash": -208656679.37
+          },
+          {
+            "month": 21,
+            "leads": 965,
+            "cases_a": 32,
+            "cases_b": 5,
+            "revenue": 2381632.35,
+            "marketing_spend": 9080499.25,
+            "ebitda": -14374274.07,
+            "cumulative_cash": -223030953.43
+          },
+          {
+            "month": 22,
+            "leads": 1049,
+            "cases_a": 34,
+            "cases_b": 5,
+            "revenue": 2495328.12,
+            "marketing_spend": 9870926.13,
+            "ebitda": -15084664.81,
+            "cumulative_cash": -238115618.24
+          },
+          {
+            "month": 23,
+            "leads": 1141,
+            "cases_a": 37,
+            "cases_b": 5,
+            "revenue": 2665871.78,
+            "marketing_spend": 10736631.75,
+            "ebitda": -15830316.23,
+            "cumulative_cash": -253945934.48
+          },
+          {
+            "month": 24,
+            "leads": 1241,
+            "cases_a": 41,
+            "cases_b": 6,
+            "revenue": 3005763.32,
+            "marketing_spend": 11677616.13,
+            "ebitda": -16538103.34,
+            "cumulative_cash": -270484037.81
+          }
+        ],
+        "quarterly_m13_m24": [
+          {
+            "quarter": "Q5 (M13-M15)",
+            "leads": 1612,
+            "cases_a": 52,
+            "cases_b": 7,
+            "revenue": 3743590.06,
+            "marketing_spend": 15168668.17,
+            "ebitda": -33395787.64,
+            "ending_cumulative_cash": -144734317.91
+          },
+          {
+            "quarter": "Q6 (M16-M18)",
+            "leads": 2074,
+            "cases_a": 69,
+            "cases_b": 10,
+            "revenue": 5047504.12,
+            "marketing_spend": 19516016.01,
+            "ebitda": -36843453.3,
+            "ending_cumulative_cash": -181577771.22
+          },
+          {
+            "quarter": "Q7 (M19-M21)",
+            "leads": 2668,
+            "cases_a": 88,
+            "cases_b": 13,
+            "revenue": 6465113.96,
+            "marketing_spend": 25105463.21,
+            "ebitda": -41453182.22,
+            "ending_cumulative_cash": -223030953.43
+          },
+          {
+            "quarter": "Q8 (M22-M24)",
+            "leads": 3431,
+            "cases_a": 112,
+            "cases_b": 16,
+            "revenue": 8166963.22,
+            "marketing_spend": 32285174.01,
+            "ebitda": -47453084.38,
+            "ending_cumulative_cash": -270484037.81
+          }
+        ],
+        "base_ending_cumulative_cash": -270484037.81
+      }
+    },
+    "qualitative_coding": {
+      "total_texts_indexed": 208,
+      "corpus_coverage_pct": 100.0,
+      "codebook": [
+        {
+          "code": "OBJ_DESCONFIANZA_PAGO",
+          "label": "Desconfianza de pago anticipado / temor a estafa",
+          "mentions": 110,
+          "share_of_corpus_pct": 52.88,
+          "sample_quotes": [
+            {
+              "citation_tag": "[13 | Santiago de Cali | E4 | - | WHATSAPP_MESSAGE | whatsapp_1on1 | promotor]",
+              "quote": "Si tuviera que decidir esta semana en Santiago de Cali: sí probaría COFRE si atienden rápido por WhatsApp y cumplen con respaldo verificable usando el esquema de pago propuesto.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | WHATSAPP_MESSAGE | whatsapp_1on1 | esceptico]",
+              "quote": "Evaluando el riesgo y el respaldo en Cartagena de Indias: viendo COFRE, mi principal duda es retencion fondos y liberacion. ¿Qué respaldo real muestran con respaldo verificable?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | WHATSAPP_VOICE_NOTE | whatsapp_1on1 | critico_hate]",
+              "quote": "Si tuviera que decidir esta semana en Bogotá, D.C.: viendo COFRE, mi principal duda es desconfianza custodia digital. ¿Qué respaldo real muestran con respaldo verificable?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[28 | Santiago de Cali | E4 | - | WHATSAPP_VOICE_NOTE | whatsapp_1on1 | promotor]",
+              "quote": "Frente a otras alternativas disponibles en Santiago de Cali: sí probaría COFRE si atienden rápido por WhatsApp y cumplen con respaldo verificable usando el esquema de pago propuesto.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[13 | Santiago de Cali | E4 | - | FOCUS_GROUP_INTERVENTION | focus_group | promotor]",
+              "quote": "Para mí lo decisivo viviendo en Santiago de Cali: escuchando la mesa, COFRE aporta valor real gracias a respaldo verificable.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[5 | Bogotá, D.C. | E3 | - | FOCUS_GROUP_INTERVENTION | focus_group | neutral]",
+              "quote": "Si garantizan cumplimiento y soporte en E3 de Bogotá, D.C.: depende de si la relación costo-beneficio frente a opciones actuales convence.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | FOCUS_GROUP_INTERVENTION | focus_group | esceptico]",
+              "quote": "A este nivel de ingreso en Cartagena de Indias (E2), sobre COFRE me preocupa retencion fondos y liberacion; ¿qué garantía concreta existe?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | FOCUS_GROUP_INTERVENTION | focus_group | critico_hate]",
+              "quote": "Para mí lo decisivo viviendo en Bogotá, D.C. (E2), sobre COFRE me preocupa desconfianza custodia digital; ¿qué garantía concreta existe?",
+              "source_table": "channel_events"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_PRECIO_TARIFA",
+          "label": "Sensibilidad al precio, tarifa o comisión",
+          "mentions": 73,
+          "share_of_corpus_pct": 35.1,
+          "sample_quotes": [
+            {
+              "citation_tag": "[5 | Bogotá, D.C. | E3 | - | WHATSAPP_VOICE_NOTE | whatsapp_1on1 | neutral]",
+              "quote": "Si miro cómo resuelvo esto hoy en Bogotá, D.C.: ¿el valor de COFRE cubre todo lo prometido bajo el esquema de pago propuesto o existen condiciones adicionales?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[36 | Barranquilla | E3 | - | WHATSAPP_MESSAGE | whatsapp_1on1 | outlier]",
+              "quote": "Comparando opciones del día a día en Barranquilla: ¿el valor de COFRE cubre todo lo prometido bajo el esquema de pago propuesto o existen condiciones adicionales?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[13 | Santiago de Cali | E4 | - | FOCUS_GROUP_INTERVENTION | focus_group | promotor]",
+              "quote": "Para mí lo decisivo viviendo en Santiago de Cali: escuchando la mesa, COFRE aporta valor real gracias a respaldo verificable.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[5 | Bogotá, D.C. | E3 | - | FOCUS_GROUP_INTERVENTION | focus_group | neutral]",
+              "quote": "Si garantizan cumplimiento y soporte en E3 de Bogotá, D.C.: depende de si la relación costo-beneficio frente a opciones actuales convence.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[36 | Barranquilla | E3 | - | FOCUS_GROUP_INTERVENTION | focus_group | outlier]",
+              "quote": "Sinceramente, lo primero que reviso desde E3 de Barranquilla: depende de si la relación costo-beneficio frente a opciones actuales convence.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[28 | Santiago de Cali | E4 | - | FOCUS_GROUP_INTERVENTION | focus_group | promotor]",
+              "quote": "Al ponerlo en balanza frente a lo actual en Santiago de Cali: escuchando la mesa, COFRE aporta valor real gracias a respaldo verificable.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[9 | Bogotá, D.C. | E3 | - | FOCUS_GROUP_INTERVENTION | focus_group | neutral]",
+              "quote": "Antes de pagar por algo nuevo en E3 de Bogotá, D.C.: depende de si la relación costo-beneficio frente a opciones actuales convence.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[10 | Medellín | E2 | - | FOCUS_GROUP_INTERVENTION | focus_group | esceptico]",
+              "quote": "De entrada te digo que en Medellín (E2), sobre COFRE me preocupa comision sobre venta; ¿qué garantía concreta existe?",
+              "source_table": "channel_events"
+            }
+          ]
+        },
+        {
+          "code": "CANAL_DIGITAL_PAGO",
+          "label": "Preferencia o fricción en canales y pagos (WhatsApp / Nequi / PSE)",
+          "mentions": 63,
+          "share_of_corpus_pct": 30.29,
+          "sample_quotes": [
+            {
+              "citation_tag": "[13 | Santiago de Cali | E4 | - | WHATSAPP_MESSAGE | whatsapp_1on1 | promotor]",
+              "quote": "Si tuviera que decidir esta semana en Santiago de Cali: sí probaría COFRE si atienden rápido por WhatsApp y cumplen con respaldo verificable usando el esquema de pago propuesto.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[28 | Santiago de Cali | E4 | - | WHATSAPP_VOICE_NOTE | whatsapp_1on1 | promotor]",
+              "quote": "Frente a otras alternativas disponibles en Santiago de Cali: sí probaría COFRE si atienden rápido por WhatsApp y cumplen con respaldo verificable usando el esquema de pago propuesto.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | TIKTOK_COMMENT | tiktok | esceptico]",
+              "quote": "Si tuviera que decidir esta semana en Cartagena de Indias: viendo COFRE en TikTok, ¿responden ante retencion fondos y liberacion o es solo publicidad?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | TIKTOK_COMMENT | tiktok | critico_hate]",
+              "quote": "Pensando en mi presupuesto mensual en Bogotá, D.C.: viendo COFRE en TikTok, ¿responden ante desconfianza custodia digital o es solo publicidad?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[13 | Santiago de Cali | E4 | - | WEB_TRUST_AUDIT | colombian_web | promotor]",
+              "quote": "Si tuviera que decidir esta semana en Santiago de Cali: la web de COFRE muestra respaldo verificable y explica el esquema de pago propuesto sin enredos.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[5 | Bogotá, D.C. | E3 | - | WEB_TRUST_AUDIT | colombian_web | neutral]",
+              "quote": "Si miro cómo resuelvo esto hoy en Bogotá, D.C.: la web de COFRE muestra respaldo verificable y explica el esquema de pago propuesto sin enredos.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | WEB_TRUST_AUDIT | colombian_web | esceptico]",
+              "quote": "Evaluando el riesgo y el respaldo en Cartagena de Indias (E2): revisando la web de COFRE, si no aclaran retencion fondos y liberacion y aviso Ley 1581, cierro la pestaña.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | WEB_TRUST_AUDIT | colombian_web | critico_hate]",
+              "quote": "Si tuviera que decidir esta semana en Bogotá, D.C. (E2): revisando la web de COFRE, si no aclaran desconfianza custodia digital y aviso Ley 1581, cierro la pestaña.",
+              "source_table": "channel_events"
+            }
+          ]
+        },
+        {
+          "code": "DRIVER_PROPUESTA_VALOR",
+          "label": "Valoración de claridad, protección, orden y cumplimiento",
+          "mentions": 42,
+          "share_of_corpus_pct": 20.19,
+          "sample_quotes": [
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | WHATSAPP_VOICE_NOTE | whatsapp_1on1 | critico_hate]",
+              "quote": "Si tuviera que decidir esta semana en Bogotá, D.C.: viendo COFRE, mi principal duda es desconfianza custodia digital. ¿Qué respaldo real muestran con respaldo verificable?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[5 | Bogotá, D.C. | E3 | - | FOCUS_GROUP_INTERVENTION | focus_group | neutral]",
+              "quote": "Si garantizan cumplimiento y soporte en E3 de Bogotá, D.C.: depende de si la relación costo-beneficio frente a opciones actuales convence.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | FOCUS_GROUP_INTERVENTION | focus_group | critico_hate]",
+              "quote": "Para mí lo decisivo viviendo en Bogotá, D.C. (E2), sobre COFRE me preocupa desconfianza custodia digital; ¿qué garantía concreta existe?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[36 | Barranquilla | E3 | - | FOCUS_GROUP_INTERVENTION | focus_group | outlier]",
+              "quote": "Sinceramente, lo primero que reviso desde E3 de Barranquilla: depende de si la relación costo-beneficio frente a opciones actuales convence.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[9 | Bogotá, D.C. | E3 | - | FOCUS_GROUP_INTERVENTION | focus_group | neutral]",
+              "quote": "Antes de pagar por algo nuevo en E3 de Bogotá, D.C.: depende de si la relación costo-beneficio frente a opciones actuales convence.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | FB_GROUP_COMMENT | facebook_groups | critico_hate]",
+              "quote": "Conociendo cómo funciona la calle en Bogotá, D.C.: ¿alguien ya probó COFRE? Preocupa desconfianza custodia digital frente a opciones locales.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | TIKTOK_COMMENT | tiktok | critico_hate]",
+              "quote": "Pensando en mi presupuesto mensual en Bogotá, D.C.: viendo COFRE en TikTok, ¿responden ante desconfianza custodia digital o es solo publicidad?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | IG_STORY_REPLY | instagram | critico_hate]",
+              "quote": "Antes de pagar por algo nuevo en Bogotá, D.C. viendo Stories de COFRE: falta aclarar desconfianza custodia digital antes de escribir.",
+              "source_table": "channel_events"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_RETENCION_FONDOS_Y_LIBERACION",
+          "label": "Retencion fondos y liberacion",
+          "mentions": 36,
+          "share_of_corpus_pct": 17.31,
+          "sample_quotes": [
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | WHATSAPP_MESSAGE | whatsapp_1on1 | esceptico]",
+              "quote": "Evaluando el riesgo y el respaldo en Cartagena de Indias: viendo COFRE, mi principal duda es retencion fondos y liberacion. ¿Qué respaldo real muestran con respaldo verificable?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | FOCUS_GROUP_INTERVENTION | focus_group | esceptico]",
+              "quote": "A este nivel de ingreso en Cartagena de Indias (E2), sobre COFRE me preocupa retencion fondos y liberacion; ¿qué garantía concreta existe?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | STREET_INTERCEPT_COMPLETED | street_survey | esceptico]",
+              "quote": "Sinceramente, lo primero que reviso desde Cartagena de Indias (E2), para COFRE mi mayor reparo es temor bloqueo dinero o reclamo; considero razonable hasta COP 11,100.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | FB_GROUP_COMMENT | facebook_groups | esceptico]",
+              "quote": "Para recomendarlo a un familiar en Cartagena de Indias: ¿alguien ya probó COFRE? Preocupa retencion fondos y liberacion frente a opciones locales.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[36 | Barranquilla | E3 | - | FB_GROUP_COMMENT | facebook_groups | outlier]",
+              "quote": "Haciendo cuentas rápidas desde Barranquilla: en el grupo comentan que COFRE resuelve bien si cumplen con respaldo verificable.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | TIKTOK_COMMENT | tiktok | esceptico]",
+              "quote": "Si tuviera que decidir esta semana en Cartagena de Indias: viendo COFRE en TikTok, ¿responden ante retencion fondos y liberacion o es solo publicidad?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | IG_STORY_REPLY | instagram | esceptico]",
+              "quote": "Lo que más me preocupa acá en Cartagena de Indias viendo Stories de COFRE: falta aclarar retencion fondos y liberacion antes de escribir.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | NEWS_COMMENT | news_portals | esceptico]",
+              "quote": "Revisando si de verdad me ahorra tiempo en Cartagena de Indias leyendo El Heraldo: sobre COFRE preocupa retencion fondos y liberacion y falta supervisión.",
+              "source_table": "channel_events"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_FRICCION_PROCESO",
+          "label": "Fricción operativa, registro o complejidad de uso",
+          "mentions": 20,
+          "share_of_corpus_pct": 9.62,
+          "sample_quotes": [
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | STREET_INTERCEPT_REFUSED | street_survey | critico_hate]",
+              "quote": "Si tuviera que decidir esta semana en Bogotá, D.C. (plaza_mercado): no tengo tiempo para encuestas sobre COFRE, gracias.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | NEWS_COMMENT | news_portals | esceptico]",
+              "quote": "Revisando si de verdad me ahorra tiempo en Cartagena de Indias leyendo El Heraldo: sobre COFRE preocupa retencion fondos y liberacion y falta supervisión.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[36 | Barranquilla | E3 | - | NEWS_COMMENT | news_portals | outlier]",
+              "quote": "Para mí lo decisivo viviendo en Barranquilla (El Tiempo / Portafolio): COFRE destaca por respaldo verificable.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[13 | Santiago de Cali | E4 | - | WEB_TRUST_AUDIT | colombian_web | promotor]",
+              "quote": "Si tuviera que decidir esta semana en Santiago de Cali: la web de COFRE muestra respaldo verificable y explica el esquema de pago propuesto sin enredos.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[5 | Bogotá, D.C. | E3 | - | WEB_TRUST_AUDIT | colombian_web | neutral]",
+              "quote": "Si miro cómo resuelvo esto hoy en Bogotá, D.C.: la web de COFRE muestra respaldo verificable y explica el esquema de pago propuesto sin enredos.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[36 | Barranquilla | E3 | - | WEB_TRUST_AUDIT | colombian_web | outlier]",
+              "quote": "Comparando opciones del día a día en Barranquilla: la web de COFRE muestra respaldo verificable y explica el esquema de pago propuesto sin enredos.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[42 | Santiago de Cali | E3 | - | FOCUS_GROUP_INTERVENTION | focus_group | outlier]",
+              "quote": "Revisando si de verdad me ahorra tiempo en E3 de Santiago de Cali: depende de si la relación costo-beneficio frente a opciones actuales convence.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | STREET_INTERCEPT_COMPLETED | street_survey | esceptico]",
+              "quote": "Revisando si de verdad me ahorra tiempo en Medellín (E3), para COFRE mi mayor reparo es temor bloqueo dinero o reclamo; considero razonable hasta COP 16,700.",
+              "source_table": "channel_events"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_TEMOR_BLOQUEO_DINERO_O_RECLAMO",
+          "label": "Temor bloqueo dinero o reclamo",
+          "mentions": 17,
+          "share_of_corpus_pct": 8.17,
+          "sample_quotes": [
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | WHATSAPP_MESSAGE | whatsapp_1on1 | esceptico]",
+              "quote": "Como consumidor exigente de Medellín: viendo COFRE, mi principal duda es temor bloqueo dinero o reclamo. ¿Qué respaldo real muestran con respaldo verificable?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | FOCUS_GROUP_INTERVENTION | focus_group | esceptico]",
+              "quote": "Para recomendarlo a un familiar en Medellín (E3), sobre COFRE me preocupa temor bloqueo dinero o reclamo; ¿qué garantía concreta existe?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | STREET_INTERCEPT_COMPLETED | street_survey | esceptico]",
+              "quote": "Revisando si de verdad me ahorra tiempo en Medellín (E3), para COFRE mi mayor reparo es temor bloqueo dinero o reclamo; considero razonable hasta COP 16,700.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | FB_GROUP_COMMENT | facebook_groups | esceptico]",
+              "quote": "Si garantizan cumplimiento y soporte en Medellín: ¿alguien ya probó COFRE? Preocupa temor bloqueo dinero o reclamo frente a opciones locales.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | TIKTOK_COMMENT | tiktok | esceptico]",
+              "quote": "Según lo que he visto con vecinos de Medellín: viendo COFRE en TikTok, ¿responden ante temor bloqueo dinero o reclamo o es solo publicidad?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | IG_STORY_REPLY | instagram | esceptico]",
+              "quote": "Evaluando el riesgo y el respaldo en Medellín viendo Stories de COFRE: falta aclarar temor bloqueo dinero o reclamo antes de escribir.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | NEWS_COMMENT | news_portals | esceptico]",
+              "quote": "Mirando con calma los detalles desde Medellín leyendo Vanguardia: sobre COFRE preocupa temor bloqueo dinero o reclamo y falta supervisión.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | WEB_TRUST_AUDIT | colombian_web | esceptico]",
+              "quote": "Como consumidor exigente de Medellín (E3): revisando la web de COFRE, si no aclaran temor bloqueo dinero o reclamo y aviso Ley 1581, cierro la pestaña.",
+              "source_table": "channel_events"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_DESCONFIANZA_CUSTODIA_DIGITAL",
+          "label": "Desconfianza custodia digital",
+          "mentions": 16,
+          "share_of_corpus_pct": 7.69,
+          "sample_quotes": [
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | WHATSAPP_VOICE_NOTE | whatsapp_1on1 | critico_hate]",
+              "quote": "Si tuviera que decidir esta semana en Bogotá, D.C.: viendo COFRE, mi principal duda es desconfianza custodia digital. ¿Qué respaldo real muestran con respaldo verificable?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | FOCUS_GROUP_INTERVENTION | focus_group | critico_hate]",
+              "quote": "Para mí lo decisivo viviendo en Bogotá, D.C. (E2), sobre COFRE me preocupa desconfianza custodia digital; ¿qué garantía concreta existe?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | STREET_INTERCEPT_REFUSED | street_survey | critico_hate]",
+              "quote": "Si tuviera que decidir esta semana en Bogotá, D.C. (plaza_mercado): no tengo tiempo para encuestas sobre COFRE, gracias.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | FB_GROUP_COMMENT | facebook_groups | critico_hate]",
+              "quote": "Conociendo cómo funciona la calle en Bogotá, D.C.: ¿alguien ya probó COFRE? Preocupa desconfianza custodia digital frente a opciones locales.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | TIKTOK_COMMENT | tiktok | critico_hate]",
+              "quote": "Pensando en mi presupuesto mensual en Bogotá, D.C.: viendo COFRE en TikTok, ¿responden ante desconfianza custodia digital o es solo publicidad?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | IG_STORY_REPLY | instagram | critico_hate]",
+              "quote": "Antes de pagar por algo nuevo en Bogotá, D.C. viendo Stories de COFRE: falta aclarar desconfianza custodia digital antes de escribir.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | NEWS_COMMENT | news_portals | critico_hate]",
+              "quote": "Comparando opciones del día a día en Bogotá, D.C. leyendo Vanguardia: sobre COFRE preocupa desconfianza custodia digital y falta supervisión.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | WEB_TRUST_AUDIT | colombian_web | critico_hate]",
+              "quote": "Si tuviera que decidir esta semana en Bogotá, D.C. (E2): revisando la web de COFRE, si no aclaran desconfianza custodia digital y aviso Ley 1581, cierro la pestaña.",
+              "source_table": "channel_events"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_COMISION_SOBRE_VENTA",
+          "label": "Comision sobre venta",
+          "mentions": 9,
+          "share_of_corpus_pct": 4.33,
+          "sample_quotes": [
+            {
+              "citation_tag": "[10 | Medellín | E2 | - | FOCUS_GROUP_INTERVENTION | focus_group | esceptico]",
+              "quote": "De entrada te digo que en Medellín (E2), sobre COFRE me preocupa comision sobre venta; ¿qué garantía concreta existe?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[17 | Medellín | E2 | - | FOCUS_GROUP_INTERVENTION | focus_group | esceptico]",
+              "quote": "Para mí lo decisivo viviendo en Medellín (E2), sobre COFRE me preocupa comision sobre venta; ¿qué garantía concreta existe?",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[5 | Bogotá, D.C. | E3 | 36 | Regulador_Gremio_Opinion | street_survey | neutral]",
+              "quote": "Si tuviera que decidir esta semana en Bogotá, D.C. (E3), para COFRE mi mayor reparo es comision sobre venta; considero razonable hasta COP 19,200.",
+              "source_table": "survey_responses"
+            },
+            {
+              "citation_tag": "[28 | Santiago de Cali | E4 | 42 | DecisorB2B_Pyme | street_survey | promotor]",
+              "quote": "Comparando opciones del día a día en Santiago de Cali (E4), para COFRE mi mayor reparo es comision sobre venta; considero razonable hasta COP 28,700.",
+              "source_table": "survey_responses"
+            },
+            {
+              "citation_tag": "[6 | Medellín | E3 | 46 | ConsumidorFinal | street_survey | neutral]",
+              "quote": "A este nivel de ingreso en Medellín (E3), para COFRE mi mayor reparo es comision sobre venta; considero razonable hasta COP 21,100.",
+              "source_table": "survey_responses"
+            },
+            {
+              "citation_tag": "[29 | Cartagena de Indias | E4 | 24 | Regulador_Gremio_Opinion | street_survey | promotor]",
+              "quote": "Según lo que he visto con vecinos de Cartagena de Indias (E4), para COFRE mi mayor reparo es comision sobre venta; considero razonable hasta COP 28,100.",
+              "source_table": "survey_responses"
+            },
+            {
+              "citation_tag": "[17 | Bogotá, D.C. | E3 | 36 | Regulador_Gremio_Opinion | structured_survey | neutral]",
+              "quote": "Como regulador de gremio, veo potencial en que COFRE organice compras por redes sociales, pero me preocupa que el costo sea elevado para lo que parece ser un proceso administrativo. Además, la confianza en una plataforma que maneje datos de compra es crítica; sin garantías claras",
+              "source_table": "survey_responses"
+            },
+            {
+              "citation_tag": "[23 | Santiago de Cali | E2 | 28 | CriticoDigital_Esceptico | structured_survey | critico_hate]",
+              "quote": "Mira, en Cali estamos hartos de las apps que prometen milagros y luego te estafan o te llenan de publicidad. Con un ingreso de 2.6 millones, pagar 5.000 o 12.000 pesos por algo que 'organiza compras' me suena a humo o a que me van a vender mis datos a terceros. Si cuesta 80.000,",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "ALT_COMPETENCIA_TRADICIONAL",
+          "label": "Preferencia por compra directa o alternativa tradicional",
+          "mentions": 8,
+          "share_of_corpus_pct": 3.85,
+          "sample_quotes": [
+            {
+              "citation_tag": "[2 | Cartagena de Indias | E2 | - | RADIO_LISTENER_REACTION | radio | esceptico]",
+              "quote": "Comparando opciones del día a día en Cartagena de Indias oyendo la radio: si COFRE aclara retencion fondos y liberacion y da contacto directo sin exigir compromisos previos, la gente llama.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[4 | Bogotá, D.C. | E2 | - | RADIO_LISTENER_REACTION | radio | critico_hate]",
+              "quote": "Por mi experiencia trabajando en Bogotá, D.C. oyendo la radio: si COFRE aclara desconfianza custodia digital y da contacto directo sin exigir compromisos previos, la gente llama.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[7 | Medellín | E3 | - | RADIO_LISTENER_REACTION | radio | esceptico]",
+              "quote": "Lo que más me preocupa acá en Medellín oyendo la radio: si COFRE aclara temor bloqueo dinero o reclamo y da contacto directo sin exigir compromisos previos, la gente llama.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[8 | Bucaramanga | E2 | - | RADIO_LISTENER_REACTION | radio | critico_hate]",
+              "quote": "Si miro cómo resuelvo esto hoy en Bucaramanga oyendo la radio: si COFRE aclara retencion fondos y liberacion y da contacto directo sin exigir compromisos previos, la gente llama.",
+              "source_table": "channel_events"
+            },
+            {
+              "citation_tag": "[1 | Barranquilla | E2 | 36 | CompradorFrecuente_Local | structured_survey | esceptico]",
+              "quote": "Mira, en Barranquilla uno ya está acostumbrado a que las cosas no salgan como se prometen. Pagar 12.000 o 25.000 pesos al mes para que me 'organicen' las compras de Instagram o Facebook me parece un lujo innecesario. Yo ya sé lo que compro y dónde. Si fuera gratis, quizás lo prob",
+              "source_table": "survey_responses"
+            },
+            {
+              "citation_tag": "[9 | Santiago de Cali | E3 | 19 | Tendero_ComercianteBarrial | structured_survey | neutral]",
+              "quote": "Mire, yo vendo en el barrio y uso WhatsApp para todo. ¿Qué es COFRE? No me suena. Con 3.9 millones de ingreso no me voy a gastar 25 mil en una app que no sé si sirve. Si es gratis, a lo mejor la pruebo, pero si me piden plata, no. No confío mucho en esas cosas nuevas que salen.",
+              "source_table": "survey_responses"
+            },
+            {
+              "citation_tag": "[36 | Santiago de Cali | E2 | 59 | ConsumidorFinal | structured_survey | esceptico]",
+              "quote": "Mire, yo no uso mucho esas redes para comprar, y si lo hago, lo hago con cuidado. Que una empresa me diga que me va a organizar eso me suena a cuento. A mis 59 años, prefiero mis métodos tradicionales. Ni a 5.000 pesos lo pagaría porque no veo el valor, y si me piden 80.000, me p",
+              "source_table": "survey_responses"
+            },
+            {
+              "citation_tag": "[45 | Bogotá, D.C. | E3 | 42 | Tendero_ComercianteBarrial | structured_survey | esceptico]",
+              "quote": "¿Organizar compras por redes? Yo vendo en mi local y a veces por WhatsApp, pero no compro por redes sociales para revender. ¿Y si me roban la cuenta? Con 25.000 pesos ya me parece mucho por algo que no entiendo bien. Prefiero seguir con mis métodos tradicionales, no me fío de est",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_CONF_O_EN_QUE_UNA_APP_NUEVA_ME_GESTIONE",
+          "label": "No confío en que una app nueva me gestione mis compras por redes; con mis ingresos de 2.5m, pagar 25.000 o más por un or",
+          "mentions": 2,
+          "share_of_corpus_pct": 0.96,
+          "sample_quotes": [
+            {
+              "citation_tag": "[8 | Medellín | E2 | 22 | DecisorB2B_Pyme | structured_survey | esceptico]",
+              "quote": "Mira, con 2.5 millones al mes no me puedo dar el lujo de pagar 25.000 pesos por una app que supuestamente organiza mis compras por Instagram o Facebook. Siento que es un invento para sacarme plata. Si me piden 5.000 o 12.000, quizás lo pruebo por curiosidad, pero si pasa de 25.00",
+              "source_table": "survey_responses"
+            },
+            {
+              "citation_tag": "[22 | Bogotá, D.C. | E2 | 58 | CriticoDigital_Esceptico | structured_survey | esceptico]",
+              "quote": "Mire, con 58 años y ganando lo que gano, no voy a meter mis datos bancarios en cualquier cosa que salga por Instagram o TikTok. Además, no me queda claro cómo me cobra ni qué pasa si falla. Me parece una trampa o una pérdida de tiempo. No lo compraría ni a 5.000 pesos porque el r",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_VEO_EL_VALOR_REAL_DE_PAGAR_POR_ORGANIZA",
+          "label": "No veo el valor real de pagar por organizar mis compras si ya tengo mis propios sistemas o si la app se queda corta. ade",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[1 | Barranquilla | E2 | 36 | CompradorFrecuente_Local | structured_survey | esceptico]",
+              "quote": "Mira, en Barranquilla uno ya está acostumbrado a que las cosas no salgan como se prometen. Pagar 12.000 o 25.000 pesos al mes para que me 'organicen' las compras de Instagram o Facebook me parece un lujo innecesario. Yo ya sé lo que compro y dónde. Si fuera gratis, quizás lo prob",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_DESCONFIANZA_EN_TRANSACCIONES_POR_REDES_SO",
+          "label": "Desconfianza en transacciones por redes sociales",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[3 | Santiago de Cali | E2 | 59 | Tendero_ComercianteBarrial | structured_survey | esceptico]",
+              "quote": "Con 2.7 millones de pesos y comprando en el barrio, no confío en que una app de redes sociales organice mi compra sin cobrar de más. Parece buena en papel pero en la realidad no me fío.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_SIENTO_QUE_ORGANIZAR_MIS_COMPRAS_EN_REDES_",
+          "label": "Siento que organizar mis compras en redes ya lo puedo hacer yo mismo; no veo el valor de pagar por ello.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[4 | Barranquilla | E3 | 36 | CriticoDigital_Esceptico | structured_survey | neutral]",
+              "quote": "No veo el valor de pagar por organizar compras en redes cuando ya lo hago en Instagram; me parece caro.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_VEO_VALOR_A_ADIDO_EN_ORGANIZAR_COMPRAS_",
+          "label": "No veo valor añadido en organizar compras desde redes sociales; el precio parece alto para el beneficio que ofrece.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[6 | Cartagena de Indias | E3 | 41 | ConsumidorFinal | structured_survey | neutral]",
+              "quote": "No entiendo bien cómo me beneficia COFRE organizar mis compras en redes sociales. Siento que el precio es demasiado alto y no veo una diferencia real con lo que ya hago en línea. Además, mi confianza en la institución es baja, así que no me convence comprar ahora.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_DESCONF_A_DE_APLICACIONES_QUE_ORGANIZAN_CO",
+          "label": "Desconfía de aplicaciones que organizan compras en redes sociales por posibles cobros ocultos o uso indebido de datos.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[7 | Santiago de Cali | E2 | 46 | CriticoDigital_Esceptico | structured_survey | critico_hate]",
+              "quote": "No voy a confiar en otra app que agrupa mis compras en redes sociales; me parece un riesgo de seguridad y cobros sorpresas.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_ENTIENDO_QU_ES_EXACTAMENTE_Y_NO_TENGO_P",
+          "label": "No entiendo qué es exactamente y no tengo plata para apps nuevas.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[9 | Santiago de Cali | E3 | 19 | Tendero_ComercianteBarrial | structured_survey | neutral]",
+              "quote": "Mire, yo vendo en el barrio y uso WhatsApp para todo. ¿Qué es COFRE? No me suena. Con 3.9 millones de ingreso no me voy a gastar 25 mil en una app que no sé si sirve. Si es gratis, a lo mejor la pruebo, pero si me piden plata, no. No confío mucho en esas cosas nuevas que salen.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_VEO_UN_BENEFICIO_CLARO_NI_LA_UTILIDAD_D",
+          "label": "No veo un beneficio claro ni la utilidad de que cofre organice compras a través de redes sociales.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[10 | Medellín | E4 | 25 | CriticoDigital_Esceptico | structured_survey | neutral]",
+              "quote": "Como crítico digital de 25 años en Medellín, me intriga la propuesta de COFRE, pero la falta de detalle sobre su funcionamiento y la ausencia de una estructura de precios clara me generan dudas. La idea de que cada compra se organice desde redes sociales suena innovadora, pero si",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_FALTA_DE_CLARIDAD_SOBRE_EL_MODELO_DE_NEGOC",
+          "label": "Falta de claridad sobre el modelo de negocio y la seguridad de las transacciones en redes sociales.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[11 | Santiago de Cali | E3 | 48 | Regulador_Gremio_Opinion | structured_survey | esceptico]",
+              "quote": "Como regulador y con una postura escéptica, no veo cómo se organizaría la compra en redes sociales y me preocupa la ausencia de información clara sobre costos y garantías. Necesito más transparencia antes de considerar esta propuesta.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_DESCONFIANZA_EN_PAGOS_Y_CALIDAD_POR_REDES_",
+          "label": "Desconfianza en pagos y calidad por redes sociales",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[12 | Bogotá, D.C. | E3 | 32 | ConsumidorFinal | structured_survey | esceptico]",
+              "quote": "En Bogotá, con mi ingreso, soy cuidadoso con gastos inesperados; comprar organizado por redes sociales me parece útil, pero desconfío de la seguridad y la calidad real del producto.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_CLEAR_VALUE_PROPOSITION_AND_UNCERTAIN_C",
+          "label": "No clear value proposition and uncertain cost structure.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[13 | Bogotá, D.C. | E3 | 45 | CompradorFrecuente_Local | structured_survey | neutral]",
+              "quote": "Me parece una idea interesante, pero no veo cómo realmente me ayuda a organizar mis compras en redes sociales. Además, no sé si el precio es justo y si la plataforma es confiable.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_CONF_O_EN_QUE_UNA_APP_NUEVA_NO_ME_ROBE_",
+          "label": "No confío en que una app nueva no me robe los datos de mis cuentas de redes sociales; además, a mis 21 años con este sue",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[14 | Santiago de Cali | E2 | 21 | CriticoDigital_Esceptico | structured_survey | critico_hate]",
+              "quote": "Mira, la verdad es que me da pereza y desconfianza total. Tengo 21 años, gano apenas dos millones y medio, y no voy a pagar por una app que supuestamente 'organiza' mis compras de Instagram o TikTok. Ya lo hago en mi cabeza o en una nota del celular. Además, ¿quién es COFRE? No l",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_ENTIENDO_CLARAMENTE_EL_MECANISMO_DE_COB",
+          "label": "No entiendo claramente el mecanismo de cobro ni cómo se garantiza la seguridad de mis datos al usar la plataforma.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[16 | Bucaramanga | E4 | 54 | CriticoDigital_Esceptico | structured_survey | promotor]",
+              "quote": "Me parece interesante que COFRE organice las compras hechas por redes sociales, pero soy muy escéptico con respecto a la forma en que van a cobrar y a la protección de la información personal. Si me explican mejor esos puntos, podría considerarlo, aunque el precio tendría que est",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_ME_PREOCUPA_QUE_LA_ORGANIZACI_N_DE_MIS_COM",
+          "label": "Me preocupa que la organización de mis compras por redes sociales sea demasiado costosa",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[18 | Medellín | E2 | 61 | ConsumidorFinal | structured_survey | esceptico]",
+              "quote": "Me gustaría que COFRE me ofreiera una opción más económica para organizar mis compras, ya que estoy cansado de gastar tanto dinero en servicios adicionales.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_EL_COSTO_ES_DEMASIADO_ALTO",
+          "label": "El costo es demasiado alto",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[19 | Bogotá, D.C. | E2 | 58 | CompradorFrecuente_Local | structured_survey | esceptico]",
+              "quote": "Me gustaría comprar en COFRE, pero el precio es demasiado alto. Necesito encontrar una forma de reducir el costo.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_VEO_UTILIDAD_REAL_Y_ME_PREOCUPA_LA_SEGU",
+          "label": "No veo utilidad real y me preocupa la seguridad y la falta de transparencia",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[20 | Bucaramanga | E2 | 36 | CriticoDigital_Esceptico | structured_survey | critico_hate]",
+              "quote": "Como alguien que vive en Bucaramanga y que siempre cuestiona las propuestas digitales, la idea de COFRE me parece más una moda que una solución concreta. No entiendo cómo organizaría mis compras en redes sociales sin que me cobren un porcentaje enorme, y la falta de información s",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_ENTIENDO_C_MO_FUNCIONA_EL_MECANISMO_DE_",
+          "label": "No entiendo cómo funciona el mecanismo de cobro",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[21 | Santiago de Cali | E2 | 44 | Tendero_ComercianteBarrial | structured_survey | esceptico]",
+              "quote": "Me parece que no hay ninguna explicación clara sobre cómo se va a cobrar la compra que se hace a través de las redes sociales.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_ENTIENDO_C_MO_FUNCIONA_EL_SISTEMA_DE_CO",
+          "label": "No entiendo cómo funciona el sistema de cobro",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[24 | Santiago de Cali | E2 | 34 | ConsumidorFinal | structured_survey | esceptico]",
+              "quote": "Me parece interesante la idea de que COFRE organice las compras hechas por redes sociales, pero no entiendo cómo funciona el sistema de cobro. ¿Es seguro? ¿Es fácil de usar?",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_VEO_VALOR_A_ADIDO_EN_LA_ORGANIZACI_N_DE",
+          "label": "No veo valor añadido en la organización de compras a través de redes sociales; prefiero métodos tradicionales.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[25 | Bucaramanga | E3 | 25 | CompradorFrecuente_Local | structured_survey | neutral]",
+              "quote": "Como comprador frecuente en Bucaramanga, me parece interesante la idea de que COFRE organice cada compra realizada en redes sociales, pero no estoy convencido de que la propuesta justifique el costo. No percibo una diferencia clara con los métodos de compra que ya utilizo, y la f",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_TENGO_OBJECIONES_ESPEC_FICAS_PERO_ME_GU",
+          "label": "No tengo objeciones específicas, pero me gustaría saber más sobre el mecanismo de cobro y los riesgos asociados con la c",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[26 | Cartagena de Indias | E2 | 52 | DecisorB2B_Pyme | structured_survey | esceptico]",
+              "quote": "No tengo objeciones específicas, pero me gustaría saber más sobre el mecanismo de cobro y los riesgos asociados con la compra.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_ENTIENDO_POR_QU_COFRE_ORGANIZA_CADA_COM",
+          "label": "No entiendo por qué cofre organiza cada compra hecha por redes sociales, ¿cómo afecta mi experiencia de compra?",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[27 | Barranquilla | E3 | 71 | Tendero_ComercianteBarrial | structured_survey | neutral]",
+              "quote": "No entiendo, ¿por qué tienen que organizar cada compra, ¿cómo afecta mi experiencia de compra?",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_DOUBT_ABOUT_SECURITY_AND_PRIVACY_OF_DIGITA",
+          "label": "Doubt about security and privacy of digital transactions, especially when the service involves organizing purchases from",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[28 | Barranquilla | E4 | 71 | CriticoDigital_Esceptico | structured_survey | neutral]",
+              "quote": "Soy de Barranquilla, tengo 71 años y me considero un crítico digital escéptico. He oído hablar de COFRE, pero no estoy seguro de que sea confiable. La idea de que una plataforma organice todas mis compras a través de redes sociales me preocupa porque no sé cómo protegerá mis dato",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_CLEAR_DIFFERENTIATION_FROM_EXISTING_SOL",
+          "label": "No clear differentiation from existing solutions",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[29 | Santiago de Cali | E4 | 38 | Regulador_Gremio_Opinion | structured_survey | neutral]",
+              "quote": "Como regulador de gremio, veo que COFRE ofrece una forma de organizar compras en redes sociales, pero no estoy convencido de los beneficios concretos y el precio parece alto sin garantías claras.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_DESCONFIANZA_EN_LA_PRIVACIDAD_Y_EN_LA_UTIL",
+          "label": "Desconfianza en la privacidad y en la utilidad real del servicio",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[30 | Medellín | E2 | 24 | CriticoDigital_Esceptico | structured_survey | critico_hate]",
+              "quote": "Me parece una idea interesante, pero no confío en que una app pueda organizar mis compras de redes sociales sin vender mis datos; además, el precio me parece elevado para lo que ofrece.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_PERCIBO_UN_BENEFICIO_CLARO_Y_EL_PRECIO_",
+          "label": "No percibo un beneficio claro y el precio me parece elevado para un servicio que organiza compras en redes sociales.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[31 | Barranquilla | E2 | 65 | CompradorFrecuente_Local | structured_survey | esceptico]",
+              "quote": "A mis 65 años, lo que más valoro es la simplicidad y la seguridad. La idea de que COFRE organice cada compra que hago en redes sociales suena interesante, pero soy escéptico: no sé cómo garantizan la confidencialidad ni el control de mis gastos. Además, con mi ingreso mensual de",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_FALTA_CLARIDAD_EN_C_MO_SE_INTEGRA_CON_NUES",
+          "label": "Falta claridad en cómo se integra con nuestras plataformas de venta actuales.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[32 | Medellín | E4 | 28 | DecisorB2B_Pyme | structured_survey | neutral]",
+              "quote": "Me parece interesante la idea de organizar las compras a través de redes sociales, pero no veo cómo se ajusta al flujo de trabajo de mi pyme y me preocupa la falta de integración con nuestros sistemas de facturación.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_HIGH_COST_AND_LACK_OF_TRUST_IN_THE_PLATFOR",
+          "label": "High cost and lack of trust in the platform",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[33 | Bogotá, D.C. | E2 | 45 | CriticoDigital_Esceptico | structured_survey | critico_hate]",
+              "quote": "No me convence el precio ni la confiabilidad de la plataforma. Creo que es una pérdida de dinero.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_COST_MAY_BE_HIGHER_THAN_EXPECTED_FOR_THE_S",
+          "label": "Cost may be higher than expected for the service.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[34 | Bogotá, D.C. | E4 | 40 | CriticoDigital_Esceptico | structured_survey | promotor]",
+              "quote": "Me parece una idea interesante, pero me preocupa el precio y la seguridad de los datos.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_FALTA_DE_TRANSPARENCIA_Y_RIESGO_DE_FRAUDE",
+          "label": "Falta de transparencia y riesgo de fraude.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[35 | Barranquilla | E3 | 59 | Regulador_Gremio_Opinion | structured_survey | esceptico]",
+              "quote": "Como regulador, me preocupa la falta de transparencia y la seguridad en la gestión de compras a través de redes sociales. No estoy convencido de que COFRE sea confiable.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_DESCONF_O_DE_QUE_LA_PLATAFORMA_GESTIONE_MI",
+          "label": "Desconfío de que la plataforma gestione mis datos y compras sin garantía.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[37 | Santiago de Cali | E3 | 21 | CompradorFrecuente_Local | structured_survey | esceptico]",
+              "quote": "Como comprador frecuente y bastante escéptico, me preocupa que COFRE, al organizar mis compras hechas por redes sociales, pueda exponer mi información personal y no ofrezca una garantía clara. El precio me parece razonable solo si demuestran seguridad y transparencia; de lo contr",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_PRECIO_Y_FALTA_DE_CONFIANZA_EN_LA_PLATAFOR",
+          "label": "Precio y falta de confianza en la plataforma",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[38 | Barranquilla | E2 | 26 | CriticoDigital_Esceptico | structured_survey | critico_hate]",
+              "quote": "Mira, soy escéptico con cualquier cosa que se venda en redes sin una garantía clara. El precio me parece alto para lo que ofrecen y no confío en que el 'cofre' realmente organice mis compras sin problemas. Necesitaría pruebas contundentes y un precio mucho más bajo para considera",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_FALTA_DE_CLARIDAD_SOBRE_EL_MECANISMO_DE_OR",
+          "label": "Falta de claridad sobre el mecanismo de organización de compras y preocupaciones de privacidad de datos.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[40 | Santiago de Cali | E4 | 24 | CriticoDigital_Esceptico | structured_survey | promotor]",
+              "quote": "Me parece una idea interesante, pero necesito más detalles sobre cómo funciona y qué garantías de seguridad ofrece.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_PRECIO_PERCIBIDO_COMO_ALTO_Y_FALTA_DE_CLAR",
+          "label": "Precio percibido como alto y falta de claridad en los beneficios del servicio.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[41 | Medellín | E2 | 36 | Regulador_Gremio_Opinion | structured_survey | esceptico]",
+              "quote": "Como regulador y con una postura escéptica, no me convence la propuesta de COFRE. El precio me parece elevado para lo que ofrecen y no veo claramente cómo me ayuda a organizar mis compras en redes sociales. Además, la confianza institucional es baja, lo que me genera dudas sobre",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_ME_GUSTA_LA_IDEA_DE_QUE_MIS_COMPRAS_EN_",
+          "label": "No me gusta la idea de que mis compras en redes sociales estén organizadas por una tercera parte.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[42 | Cartagena de Indias | E2 | 37 | ConsumidorFinal | structured_survey | esceptico]",
+              "quote": "No me parece una buena idea, prefiero hacer mis compras de manera independiente sin que alguien se interese por mis hábitos de compra en línea.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_CLEAR_DIFFERENTIATION_FROM_EXISTING_PAY",
+          "label": "No clear differentiation from existing payment or savings apps; unclear how the 'organizing purchases' feature adds valu",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[43 | Bogotá, D.C. | E2 | 48 | CompradorFrecuente_Local | structured_survey | outlier]",
+              "quote": "Me parece interesante la idea de que el COFRE organice cada compra que hago en redes sociales, pero no veo por qué tendría que pagar más que con las apps que ya uso. Además, la confianza en la plataforma es baja y el precio de 80.000 COP me parece demasiado alto para algo que no",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_VEO_EL_VALOR_REAL_PARA_UNA_PYME_PARECE_",
+          "label": "No veo el valor real para una pyme; parece más una herramienta de hobby que una solución seria para gestionar ventas b2b",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[44 | Medellín | E3 | 53 | DecisorB2B_Pyme | structured_survey | neutral]",
+              "quote": "Mire, a mis 53 años y manejando una pyme en Medellín, no tengo tiempo para apps que me prometen organizar todo pero no me dicen cómo me van a ahorrar dinero o ganar clientes. Con un ingreso de 5.8 millones, un gasto de 25.000 o 45.000 pesos al mes se siente justo, pero si no veo",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_ME_GUSTAR_A_SABER_M_S_SOBRE_LOS_PRECIOS_Y_",
+          "label": "Me gustaría saber más sobre los precios y los servicios que ofrece cofre antes de tomar una decisión.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[46 | Bogotá, D.C. | E4 | 51 | CriticoDigital_Esceptico | structured_survey | neutral]",
+              "quote": "Me gustaría saber más sobre los precios y los servicios que ofrece COFRE antes de tomar una decisión. Me parece un poco caro, pero no sé si vale la pena. ¿Pueden ofrecer algún plan de descuento o promoción?",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_TENGO_CLARO_SI_LA_COBERTURA_DE_COFRE_ES",
+          "label": "No tengo claro si la cobertura de cofre es la más asequible y efectiva para mi necesidad.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[47 | Bogotá, D.C. | E2 | 62 | Regulador_Gremio_Opinion | structured_survey | esceptico]",
+              "quote": "Me gustaría saber más sobre cómo COFRE organiza las compras hechas por redes sociales y si es una opción rentable y segura.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_CLEAR_BENEFIT_OVER_EXISTING_METHODS",
+          "label": "No clear benefit over existing methods",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[48 | Medellín | E4 | 22 | ConsumidorFinal | structured_survey | promotor]",
+              "quote": "Me parece una buena idea, pero no veo cómo me ayuda realmente a organizar mis compras en redes sociales. Además, el precio me preocupa si no sé cuánto gano con esto.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_N_D",
+          "label": "N/d",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[49 | Bogotá, D.C. | E3 | 35 | CompradorFrecuente_Local | structured_survey | neutral]",
+              "quote": "Cuando necesito este servicio acá en Bogotá, D.C. (E3), para COFRE mi mayor reparo es N/D; considero razonable hasta COP 40,500.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_TENGO_CLARO_SI_COFRE_ES_LA_MEJOR_OPCI_N",
+          "label": "No tengo claro si cofre es la mejor opción para mi negocio",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[50 | Bogotá, D.C. | E3 | 21 | DecisorB2B_Pyme | structured_survey | esceptico]",
+              "quote": "Me parece interesante que COFRE organice las compras hechas por redes sociales, pero no estoy seguro si es la mejor forma de hacerlo. ¿Pueden explicar más sobre cómo funciona?",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_VEO_UNA_VENTAJA_CLARA_SOBRE_MIS_M_TODOS",
+          "label": "No veo una ventaja clara sobre mis métodos actuales y el costo me preocupa.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[51 | Medellín | E3 | 39 | Tendero_ComercianteBarrial | structured_survey | neutral]",
+              "quote": "No estoy seguro de que este servicio me ayude a aumentar ventas, y el precio parece alto para algo que no comprendo bien.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_ESTOY_SEGURO_DE_QUE_COFRE_SEA_LA_MEJOR_",
+          "label": "No estoy seguro de que cofre sea la mejor opción para mi compra, ya que no tengo información sobre los costos y me preoc",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[52 | Cartagena de Indias | E2 | 33 | CriticoDigital_Esceptico | structured_survey | esceptico]",
+              "quote": "Sí, me gustaría saber más sobre los costos y cómo funciona el sistema de cobro de COFRE, antes de tomar una decisión.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_VEO_VALOR_EN_UN_ORGANIZADOR_DE_COMPRAS_",
+          "label": "No veo valor en un organizador de compras por redes; es un problema menor para mi perfil y desconfío de la seguridad de",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[53 | Cartagena de Indias | E3 | 53 | Regulador_Gremio_Opinion | structured_survey | esceptico]",
+              "quote": "Mire, yo vivo en Cartagena y gano lo que gano, no me voy a gastar dinero en una app que me 'ordene' las compras de Instagram o Facebook. Eso es para jóvenes. Además, ¿quién garantiza que no me van a robar la información? Con la situación de la seguridad digital en el país, no me",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_TENGO_UNA_OBJECI_N_PRINCIPAL_PERO_ME_GU",
+          "label": "No tengo una objeción principal, pero me gustaría saber más sobre cómo cofre organiza las compras en redes sociales.",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[54 | Medellín | E3 | 19 | ConsumidorFinal | structured_survey | neutral]",
+              "quote": "Me parece interesante que COFRE organice las compras en redes sociales, pero no tengo idea de cómo funciona. ¿Podrían explicarme más sobre el proceso?",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_TENGO_UNA_RAZ_N_ESPEC_FICA_PARA_COMPRAR",
+          "label": "No tengo una razón específica para comprar o no comprar cofre, pero me gustaría saber más sobre la organización de las c",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[55 | Medellín | E3 | 38 | CompradorFrecuente_Local | structured_survey | neutral]",
+              "quote": "Me gustaría saber más sobre cómo COFRE organiza las compras en redes sociales y cómo puedo aprovechar al máximo esta herramienta.",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_VEO_C_MO_LA_GESTI_N_DE_COMPRAS_EN_REDES",
+          "label": "No veo cómo la gestión de compras en redes sociales puede integrarse con mi flujo de trabajo actual y me preocupa la seg",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[56 | Bogotá, D.C. | E3 | 42 | DecisorB2B_Pyme | structured_survey | esceptico]",
+              "quote": "Soy de Bogotá y tengo 42 años, trabajo como decisor en una pyme. Me parece interesante la idea de COFRE, pero todavía no estoy convencido. No tengo claro cómo se conecta con mis procesos de compra ni cómo se protege la información. Además, el precio que veo en la escala (5000 a 8",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_TENGO_CLARO_SI_LA_COMPRA_SE_ORGANIZA_DE",
+          "label": "No tengo claro si la compra se organiza de manera eficiente",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[57 | Bogotá, D.C. | E3 | 68 | Tendero_ComercianteBarrial | structured_survey | outlier]",
+              "quote": "No entiendo cómo se organiza cada compra en redes sociales, ¿qué hay de la gestión de la compra?",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_NO_TENGO_CLARO_SI_LA_COMPRA_DE_REDES_SOCIA",
+          "label": "No tengo claro si la compra de redes sociales es la mejor opción para mi negocio",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[58 | Barranquilla | E2 | 50 | CriticoDigital_Esceptico | structured_survey | esceptico]",
+              "quote": "Me gustaría saber más sobre cómo COFRE puede ayudarme a optimizar mis compras en redes sociales y cuáles son los beneficios de utilizar su servicio",
+              "source_table": "survey_responses"
+            }
+          ]
+        },
+        {
+          "code": "OBJ_FALTA_CLARIDAD_EN_LA_PROPUESTA_DE_VALOR_Y_",
+          "label": "Falta claridad en la propuesta de valor y en cómo se organiza realmente cada compra; el precio parece elevado para mi ni",
+          "mentions": 1,
+          "share_of_corpus_pct": 0.48,
+          "sample_quotes": [
+            {
+              "citation_tag": "[59 | Bogotá, D.C. | E3 | 64 | Regulador_Gremio_Opinion | structured_survey | outlier]",
+              "quote": "Como alguien de 64 años que vive en Bogotá y que no confío plenamente en las instituciones, me cuesta creer que un servicio llamado COFRE pueda realmente organizar mis compras en redes sociales sin un beneficio claro. El precio propuesto me parece demasiado alto y no veo la difer",
+              "source_table": "survey_responses"
+            }
+          ]
+        }
+      ],
+      "all_texts": [],
+      "top_quotes": []
+    },
+    "secondary_research": {
+      "evidence_count": 24,
+      "verified_sources_count": 0,
+      "evidence_ledger": [
+        {
+          "evidence_id": "EV-001",
+          "claim": "Población nacional proyectada de Colombia",
+          "value": 52695952,
+          "unit": "habitantes",
+          "period": "2024-2026",
+          "source_name": "DANE — Proyecciones de Población Nacional",
+          "source_url": "https://www.dane.gov.co/index.php/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion",
+          "retrieved_at": "",
+          "content_hash": "23ef886a7f70f271ffb426488a672ebcea77a10c10a36fa5d44830a7f08d57f1",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-002",
+          "claim": "Penetración de internet móvil y fijo en hogares urbanos colombianos",
+          "value": 63.8,
+          "unit": "%",
+          "period": "2025",
+          "source_name": "MinTIC / DANE — Encuesta de Tecnologías de la Información (EC-TIC)",
+          "source_url": "https://colombiatic.mintic.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "f88ad25f3311464446a39f2bcc69bb1a474e61cdb61fc7c7a6f0b5133f91b048",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-003",
+          "claim": "Adultos colombianos con al menos un producto financiero formal o billetera digital",
+          "value": 94.6,
+          "unit": "%",
+          "period": "2024-2025",
+          "source_name": "Banca de las Oportunidades / Superfinanciera — Reporte de Inclusión Financiera",
+          "source_url": "https://www.bancadelasoportunidades.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "59b19f1e13498782fb1a14ed402b7174f648d59c42fd266ed3aa77b0b298dc25",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-004",
+          "claim": "Salario Mínimo Mensual Legal Vigente (SMMLV) referencia Colombia",
+          "value": 1750905,
+          "unit": "COP",
+          "period": "2026",
+          "source_name": "Ministerio del Trabajo — Decretos SMMLV",
+          "source_url": "https://www.mintrabajo.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "fb867db2aba3e0a0a91a0fe3afc005c9c89f125d6b142d486c6f0bffb01b3839",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-005",
+          "claim": "Marco de protección de datos personales en sistemas de IA en Colombia",
+          "value": 2024,
+          "unit": "año_circular",
+          "period": "2024",
+          "source_name": "Superintendencia de Industria y Comercio (SIC) — Circular Externa 002 de 2024",
+          "source_url": "https://www.sic.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "d69a9c639c0530a29575dfad9a35c27be0a6c597acc40844feb89e1c0199638f",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-006",
+          "claim": "Estatuto del Consumidor en Colombia (garantías, información veraz y retracto)",
+          "value": 1480,
+          "unit": "ley",
+          "period": "2011-vigente",
+          "source_name": "Congreso de la República — Ley 1480 de 2011",
+          "source_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/",
+          "retrieved_at": "",
+          "content_hash": "e6355c71023d12e279fa3a3b60462a795d0c62b5930343a5532a9d507073b70d",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-007",
+          "claim": "Régimen General de Protección de Datos Personales (Habeas Data)",
+          "value": 1581,
+          "unit": "ley",
+          "period": "2012-vigente",
+          "source_name": "Congreso de la República — Ley Estatutaria 1581 de 2012",
+          "source_url": "https://www.funcionpublica.gov.co/eva/gestornormativo/",
+          "retrieved_at": "",
+          "content_hash": "d7cf735ad21c4a9f247694efa107b68e80e9fd3c421d8f340a180ac35f85b4bf",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-008",
+          "claim": "Tejido empresarial formal registrado en cámaras de comercio (MiPymes >99%)",
+          "value": 1740000,
+          "unit": "empresas",
+          "period": "2024-2025",
+          "source_name": "Confecámaras — Registro Único Empresarial y Social (RUES)",
+          "source_url": "https://www.confecamaras.org.co/",
+          "retrieved_at": "",
+          "content_hash": "77862bfb58fba8503fd71917d3c997cd4e2c1b2c453a6a5bbdec91a002495e83",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "gremial",
+          "reliability": 4,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-009",
+          "claim": "Crecimiento anual de transacciones digitales no presenciales (PSE / Nequi / Daviplata)",
+          "value": 18.5,
+          "unit": "%",
+          "period": "2024-2025",
+          "source_name": "Cámara Colombiana de Comercio Electrónico (CCCE) / ACH Colombia",
+          "source_url": "https://www.ccce.org.co/",
+          "retrieved_at": "",
+          "content_hash": "f784762396f1554b98ecb19477c3083664613603de1b55166dcb2f759f195d08",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "gremial",
+          "reliability": 4,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-010",
+          "claim": "Confianza interpersonal en Colombia (referencia barómetro regional, pendiente verificar serie exacta)",
+          "value": null,
+          "unit": "%",
+          "period": "2024",
+          "source_name": "LAPOP / Barómetro de las Américas — Colombia",
+          "source_url": "https://www.vanderbilt.edu/lapop/",
+          "retrieved_at": "",
+          "content_hash": "1045bb0379208e06b3bb8f5d490a91157cc1026d515efd811a2ac99c7562b7f4",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "academica",
+          "reliability": 4,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-011",
+          "claim": "Tasa de informalidad laboral en áreas urbanas principales de Colombia",
+          "value": 42.3,
+          "unit": "%",
+          "period": "2025",
+          "source_name": "DANE — Gran Encuesta Integrada de Hogares (GEIH)",
+          "source_url": "https://www.dane.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "4f2d78c345d1047eed96637d350083b1a1537bb46e6d5e0522e003b4bbf874f9",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-012",
+          "claim": "Principales motivos de PQRS ante la SIC en comercio electrónico (incumplimiento y devoluciones)",
+          "value": 1,
+          "unit": "ranking",
+          "period": "2024-2025",
+          "source_name": "Superintendencia de Industria y Comercio (SIC) — Informe PQRS",
+          "source_url": "https://www.sic.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "13a8f8a8afbc437da70557406d25526079bb65363c82d4d82b52e3b9d18613e9",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_05",
+            "cap_08",
+            "cap_14"
+          ]
+        },
+        {
+          "evidence_id": "EV-013",
+          "claim": "Indicador territorial smmlv_local (CO)",
+          "value": 1750905.0,
+          "unit": "COP",
+          "period": "2026-01-01",
+          "source_name": "Decretos 1469 y 1470 MinTrabajo (SMMLV 2026)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "eab82cff5485707afe918223f3c7d8c5d4af4d820aa98ac9af2161ab9162b638",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-014",
+          "claim": "Indicador territorial auxilio_transporte_local (CO)",
+          "value": 249095.0,
+          "unit": "COP",
+          "period": "2026-01-01",
+          "source_name": "Decretos 1469 y 1470 MinTrabajo (SMMLV 2026)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "3a365fec0c2a39a5490b4de8eab30a2f191fbeff41ca4629260f6d37331d4c72",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-015",
+          "claim": "Indicador territorial city_population (Bogotá, D.C. (11001))",
+          "value": 7935754.0,
+          "unit": "habitantes",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "7da2ddf7c6c39ef2e5a582ec85ea292f72a9aaa4fd1a137bda09298eb40cd4e3",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-016",
+          "claim": "Indicador territorial city_fixed_internet_penetration_pct (Bogotá, D.C. (11001))",
+          "value": 32.82,
+          "unit": "%",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "b88bc60da9547f45b9c908cbf476006d23b315eed0da4e7cecde5c4c9eeae086",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-017",
+          "claim": "Indicador territorial city_population (Medellín (05001))",
+          "value": 2650662.0,
+          "unit": "habitantes",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "3aff4ebd77434bac960d5e7890a1c25189f9afce00010834a6f6c28a0b3ee061",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-018",
+          "claim": "Indicador territorial city_fixed_internet_penetration_pct (Medellín (05001))",
+          "value": 32.88,
+          "unit": "%",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "99b64cfa2abf6b6b34de93a062827c6bc6765b6da990f67c8912878e2e2e908e",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-019",
+          "claim": "Indicador territorial city_population (Santiago de Cali (76001))",
+          "value": 2284775.0,
+          "unit": "habitantes",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "8be5d1c338005ffd785c57defa683551bb7b60b573b4628af19b723df94446c0",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-020",
+          "claim": "Indicador territorial city_fixed_internet_penetration_pct (Santiago de Cali (76001))",
+          "value": 33.03,
+          "unit": "%",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "f1592363adffa5a36f8ee40fd1a463e5a73f45b3a827520acb31ee99fa914a1f",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-021",
+          "claim": "Indicador territorial city_population (Barranquilla (08001))",
+          "value": 1349138.0,
+          "unit": "habitantes",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "08932fa61e0f3dcae298dfd3bba30d303869275c056bccb2ba600044a0fcb234",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-022",
+          "claim": "Indicador territorial city_fixed_internet_penetration_pct (Barranquilla (08001))",
+          "value": 23.23,
+          "unit": "%",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "a00e3baa56568d5e52b43d96a12d20fe8272a3f9c04298df3d6c2243988fda90",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-023",
+          "claim": "Indicador territorial city_population (Cartagena de Indias (13001))",
+          "value": 1071065.0,
+          "unit": "habitantes",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "56fecbb968a5d95538c012ce26added525917dbaadebd9bca5989454bf5aa4f5",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        },
+        {
+          "evidence_id": "EV-024",
+          "claim": "Indicador territorial city_fixed_internet_penetration_pct (Cartagena de Indias (13001))",
+          "value": 24.65,
+          "unit": "%",
+          "period": "2026-Q2",
+          "source_name": "DANE+MinTIC datos.gov.co (gdxc-w37w, tvzi-ba2g 2026-Q2)",
+          "source_url": "https://www.datos.gov.co/",
+          "retrieved_at": "",
+          "content_hash": "f95ba524cf440aad7f60ec5d40dc9b6f3bfb8b7aaa6855ccb0195df58f1c0d1e",
+          "snapshot_path": "",
+          "verified": false,
+          "label": "[SUPUESTO]",
+          "source_type": "oficial",
+          "reliability": 5,
+          "used_in": [
+            "cap_04",
+            "cap_08"
+          ]
+        }
+      ],
+      "sources_count": 24,
+      "tam_sam_som": {
+        "currency": "COP",
+        "top_down": {
+          "tam": {
+            "min": 634375000000.0,
+            "probable": 906250000000.0,
+            "max": 1223437500000.0,
+            "tag": "[CALCULADO]"
+          },
+          "sam": {
+            "min": 139562500000.0,
+            "probable": 199375000000.0,
+            "max": 269156250000.0,
+            "tag": "[CALCULADO]"
+          },
+          "som": {
+            "min": 1036750000.0,
+            "probable": 1595000000.0,
+            "max": 2233000000.0,
+            "tag": "[CALCULADO]"
+          }
+        },
+        "bottom_up_24m": {
+          "min": 442705310.0,
+          "probable": 737842183.0,
+          "max": 1069871165.0,
+          "tag": "[CALCULADO]",
+          "inputs": {
+            "monthly_leads": 550.0,
+            "conversion_rate": 0.08,
+            "active_channels": 3,
+            "leads_24m_projected": 30743.0
+          }
+        },
+        "triangulation_ratio": 2.16,
+        "triangulation_within_3x": true,
+        "assumptions": [
+          "Población objetivo estimada (Colombia y LATAM): 14,500,000 personas/comercios [SUPUESTO]",
+          "Frecuencia anual estimada: 2.5 usos/año [SUPUESTO]",
+          "Capacidad bottom-up 24m independiente: 550 leads/mes x 3 canales x 8.0% conv [CALCULADO]",
+          "Ingreso unitario base (tarifa_fija): COP 25,000 [CALCULADO]"
+        ]
+      },
+      "competitor_matrix": [
+        {
+          "name": "Nequi",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "Daviplata",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "Mercado Pago",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "Mercado Libre",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "PSE",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "ChatGPT",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "Alternativa informal / No hacer nada",
+          "type": "sustituto",
+          "value_proposition": "Cero fricción inicial",
+          "price_model": "COP 0 (asume riesgo o tiempo)",
+          "segment": "Colombia",
+          "strength": "Cero fricción inicial",
+          "weakness": "Sin respaldo ni trazabilidad",
+          "source_tag": "[SUPUESTO]"
+        },
+        {
+          "name": "Transferencia directa (Nequi / Daviplata)",
+          "type": "indirecto",
+          "value_proposition": "Adopción masiva",
+          "price_model": "COP 0",
+          "segment": "Colombia",
+          "strength": "Adopción masiva",
+          "weakness": "Sin custodia ni protección ante incumplimiento",
+          "source_tag": "[SUPUESTO]"
+        }
+      ],
+      "competitors_matrix": [
+        {
+          "name": "Nequi",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "Daviplata",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "Mercado Pago",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "Mercado Libre",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "PSE",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "ChatGPT",
+          "type": "directo",
+          "value_proposition": "Competidor identificado en el estudio de COFRE",
+          "price_model": "Según oferta pública vigente [SUPUESTO]",
+          "segment": "Colombia y LATAM",
+          "strength": "Presencia actual en el mercado",
+          "weakness": "Brecha frente a la propuesta evaluada",
+          "source_tag": "[CLIENTE]"
+        },
+        {
+          "name": "Alternativa informal / No hacer nada",
+          "type": "sustituto",
+          "value_proposition": "Cero fricción inicial",
+          "price_model": "COP 0 (asume riesgo o tiempo)",
+          "segment": "Colombia",
+          "strength": "Cero fricción inicial",
+          "weakness": "Sin respaldo ni trazabilidad",
+          "source_tag": "[SUPUESTO]"
+        },
+        {
+          "name": "Transferencia directa (Nequi / Daviplata)",
+          "type": "indirecto",
+          "value_proposition": "Adopción masiva",
+          "price_model": "COP 0",
+          "segment": "Colombia",
+          "strength": "Adopción masiva",
+          "weakness": "Sin custodia ni protección ante incumplimiento",
+          "source_tag": "[SUPUESTO]"
+        }
+      ]
+    }
+  }
+}

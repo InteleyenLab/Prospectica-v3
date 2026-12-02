@@ -201,10 +201,12 @@ def test_t2_fa2_accents_ampersand_legal_suffix_slugification(run_pipeline):
         expected_slug="panaderia_cafe_el_trebol_sas",
     )
     res = run_pipeline(fx, sample_size=30, channel_ids=["whatsapp_1on1"])
+    can_publish = bool((res.manifest.get("validation_report") or {}).get("can_publish", True))
+    expected_suffix = f"{res.report_id}.md" if can_publish else f"{res.report_id}_BORRADOR_BLOQUEADO.md"
 
     assert "Trébol" in res.project_name or "Trebol" in res.project_name
-    assert res.download_filename.endswith(f"{res.report_id}.md")
-    assert re.match(r"^[a-z0-9_]+_report_[a-z0-9]+\.md$", res.download_filename), (
+    assert res.download_filename.endswith(expected_suffix)
+    assert re.match(r"^[a-z0-9_]+_report_[a-z0-9]+(?:_BORRADOR_BLOQUEADO)?\.md$", res.download_filename), (
         f"Download filename is not ASCII-safe slug: {res.download_filename!r}"
     )
 

@@ -177,14 +177,16 @@ def test_t1_fa2_no_prospectica_inc_in_report_h1_or_headers(run_pipeline, tmp_pat
 
 @pytest.mark.local_data
 def test_t1_fa2_download_filename_uses_project_slug(run_pipeline, tmp_path):
-    """GET /api/report/<report_id>/download returns `<project_slug>_<report_id>.md`."""
+    """GET /api/report/<report_id>/download returns `<project_slug>_<report_id>[_BORRADOR_BLOQUEADO].md`."""
     fx = load_cofre_fixture(tmp_path)
     res = run_pipeline(fx, sample_size=40, channel_ids=["whatsapp_1on1"])
+    can_publish = bool((res.manifest.get("validation_report") or {}).get("can_publish", True))
+    expected_suffix = f"{res.report_id}.md" if can_publish else f"{res.report_id}_BORRADOR_BLOQUEADO.md"
 
     assert res.download_filename.startswith("cofre_"), (
         f"Expected download filename starting with 'cofre_', got {res.download_filename!r}"
     )
-    assert res.download_filename.endswith(f"{res.report_id}.md")
+    assert res.download_filename.endswith(expected_suffix)
     assert "prospectica" not in res.download_filename.lower()
 
 
@@ -193,11 +195,17 @@ def test_t1_fa2_explicit_user_project_name_preserved(run_pipeline):
     fx = build_agrocafe_tolima_fixture()
     custom_name = "Café Quindío Directo"
     res = run_pipeline(fx, explicit_project_name=custom_name, sample_size=40, channel_ids=["whatsapp_1on1"])
+    can_publish = bool((res.manifest.get("validation_report") or {}).get("can_publish", True))
+    expected_name = (
+        f"cafe_quindio_directo_{res.report_id}.md"
+        if can_publish
+        else f"cafe_quindio_directo_{res.report_id}_BORRADOR_BLOQUEADO.md"
+    )
 
     assert res.project_name == custom_name
     assert custom_name in res.full_report_md.splitlines()[0]
     assert custom_name in str(res.manifest.get("title") or "")
-    assert res.download_filename == f"cafe_quindio_directo_{res.report_id}.md"
+    assert res.download_filename == expected_name
 
 
 @pytest.mark.local_data

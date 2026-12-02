@@ -97,18 +97,9 @@ def create_app(config_class=Config):
 
     @app.route('/api/version')
     def api_version():
-        git_commit = os.environ.get('GIT_COMMIT', '').strip()
-        if not git_commit or git_commit == 'unknown':
-            try:
-                git_commit = subprocess.check_output(
-                    ['git', 'rev-parse', '--short', 'HEAD'],
-                    cwd=os.path.dirname(__file__),
-                    stderr=subprocess.DEVNULL,
-                    text=True,
-                    timeout=2,
-                ).strip()
-            except Exception:
-                git_commit = 'unknown'
+        from .services.report_builder_v3 import _resolve_git_commit
+
+        git_commit = _resolve_git_commit()
         engine_version = os.environ.get('ENGINE_VERSION', '').strip()
         if not engine_version:
             try:

@@ -292,7 +292,9 @@ def test_t3_15_fa5_x_fa6_mixed_friction_feeds_ch8_drivers_and_objections_uniquel
 
     loops = res.analytics_bundle["funnel_and_cdj"]["cdj_channel_loops"]
     assert any(c["friction_rate"] < 1.0 for c in loops)
-    assert res.analytics_bundle["qualitative_coding"]["corpus_coverage_pct"] == 100.0
+    qc = res.analytics_bundle["qualitative_coding"]
+    assert 0.0 < qc["corpus_coverage_pct"] <= 100.0
+    assert qc["total_texts_indexed"] + qc["excluded_records"] == qc["reference_total_records"]
     qual_ch = 11 if 11 in res.chapters else 8
     quotes = extract_ch8_quotes(res.chapters[qual_ch]["content_markdown"])
     assert len(quotes) >= 2

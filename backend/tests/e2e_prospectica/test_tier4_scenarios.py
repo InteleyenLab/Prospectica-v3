@@ -47,8 +47,10 @@ def _assert_universal_r1_to_r4_invariants(res) -> None:
     assert "Prospéctica Inc." not in h1, f"H1 leaked Prospéctica Inc.: {h1}"
     assert "Prospéctica Inc." not in str(res.manifest.get("title") or "")
     assert "Prospéctica Inc." not in str(res.manifest.get("header_label") or "")
-    assert res.download_filename.endswith(f"_{res.report_id}.md")
-    assert res.download_filename != f"{res.report_id}.md"
+    can_publish = bool((res.manifest.get("validation_report") or {}).get("can_publish", True))
+    expected_suffix = f"_{res.report_id}.md" if can_publish else f"_{res.report_id}_BORRADOR_BLOQUEADO.md"
+    assert res.download_filename.endswith(expected_suffix)
+    assert res.download_filename != expected_suffix.lstrip("_")
     assert "prospectica" not in res.download_filename.lower()
 
     # Complete chapters (18 in V3 or 12 in V2) & numeric consistency
@@ -95,7 +97,9 @@ def test_t4_scenario_1_cofre_fintech_escrow_nacional(run_pipeline, tmp_path):
 
     _assert_universal_r1_to_r4_invariants(res)
     assert res.project_name.upper().startswith("COFRE")
-    assert res.download_filename == f"cofre_{res.report_id}.md"
+    can_publish = bool((res.manifest.get("validation_report") or {}).get("can_publish", True))
+    expected_name = f"cofre_{res.report_id}.md" if can_publish else f"cofre_{res.report_id}_BORRADOR_BLOQUEADO.md"
+    assert res.download_filename == expected_name
 
     full_low = res.full_report_md.lower()
     assert "cofre" in full_low

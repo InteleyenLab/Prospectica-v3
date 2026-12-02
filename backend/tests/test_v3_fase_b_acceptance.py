@@ -353,6 +353,7 @@ def test_t10_channel_diversity_and_validator_mutations():
         ev["verified"] = True
         ev["snapshot_path"] = f"snapshots/s_{idx}.html"
         ev["content_hash"] = f"hash_{idx:04d}"
+    sec["verified_sources_count"] = len(sec["evidence_ledger"])
 
     base_bundle = {
         "simulation_id": "sim_val",
