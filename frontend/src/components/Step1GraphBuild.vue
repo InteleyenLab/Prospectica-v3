@@ -22,10 +22,13 @@
           </p>
 
           <!-- Loading / Progress -->
-          <div v-if="currentPhase === 0 && ontologyProgress" class="progress-section">
-            <div class="spinner-sm"></div>
-            <span>{{ ontologyProgress.message || $t('step1.analyzingDocs') }}</span>
-          </div>
+          <LiveProgressBar
+            v-if="currentPhase === 0 && ontologyProgress"
+            :indeterminate="true"
+            :active="true"
+            :label="$t('step1.analyzingDocs')"
+            :detail="ontologyProgress.message || ''"
+          />
 
           <!-- Detail Overlay -->
           <div v-if="selectedOntologyItem" class="ontology-detail-overlay">
@@ -124,6 +127,14 @@
           <p class="description">
             {{ $t('step1.graphRagDesc') }}
           </p>
+
+          <LiveProgressBar
+            v-if="currentPhase === 1"
+            :progress="buildProgress?.progress || 0"
+            :active="true"
+            label="Construyendo grafo de conocimiento"
+            :detail="buildProgress?.message || ''"
+          />
           
           <!-- Stats Cards -->
           <div class="stats-grid">
@@ -293,6 +304,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { createSimulation, getChannelsCatalog } from '../api/simulation'
 import { submitBrief, confirmStudyContext } from '../api/v3'
+import LiveProgressBar from './LiveProgressBar.vue'
 
 const router = useRouter()
 const { t } = useI18n()

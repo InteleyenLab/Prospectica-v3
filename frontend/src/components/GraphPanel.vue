@@ -215,11 +215,11 @@
 
     <!-- (Bottom Left) -->
     <div v-if="graphData && entityTypes.length" class="graph-legend">
-      <span class="legend-title">Entity Types</span>
+      <span class="legend-title">Tipos de Entidades</span>
       <div class="legend-items">
         <div class="legend-item" v-for="type in entityTypes" :key="type.name">
           <span class="legend-dot" :style="{ background: type.color }"></span>
-          <span class="legend-label">{{ type.name }}</span>
+          <span class="legend-label">{{ formatEntityTypeLabel(type.name) }}</span>
         </div>
       </div>
     </div>
@@ -230,7 +230,7 @@
         <input type="checkbox" v-model="showEdgeLabels" />
         <span class="slider"></span>
       </label>
-      <span class="toggle-label">Show Edge Labels</span>
+      <span class="toggle-label">Mostrar Etiquetas</span>
     </div>
   </div>
 </template>
@@ -281,6 +281,40 @@ const toggleSelfLoop = (id) => {
   expandedSelfLoops.value = newSet
 }
 
+
+const ENTITY_TYPE_LABELS_ES = {
+  Entity: 'Entidad',
+  Organization: 'Organización',
+  Agreement: 'Acuerdo',
+  Transaction: 'Transacción',
+  Platform: 'Plataforma',
+  Regulation: 'Regulación',
+  Person: 'Persona',
+  City: 'Ciudad',
+  Investor: 'Inversionista',
+  RegulatoryBody: 'Ente Regulador',
+  SocialSeller: 'Vendedor Social',
+  SocialBuyer: 'Comprador Social',
+  FintechPlatform: 'Plataforma Fintech',
+  Competitor: 'Competidor',
+  Product: 'Producto',
+  Service: 'Servicio',
+  Market: 'Mercado',
+  Brand: 'Marca',
+  Channel: 'Canal',
+  Location: 'Ubicación',
+  Company: 'Empresa',
+  User: 'Usuario',
+  Customer: 'Cliente',
+  Event: 'Evento',
+  Concept: 'Concepto'
+}
+
+const formatEntityTypeLabel = (name) => {
+  if (!name) return 'Entidad'
+  if (ENTITY_TYPE_LABELS_ES[name]) return ENTITY_TYPE_LABELS_ES[name]
+  return String(name).replace(/([a-z])([A-Z])/g, '$1 $2')
+}
 
 const entityTypes = computed(() => {
   if (!props.graphData?.nodes) return []

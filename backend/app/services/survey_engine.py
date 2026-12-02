@@ -205,6 +205,8 @@ class SurveyEngine:
                 price_ladder=prices,
                 seed=study_seed,
                 personas=personas_v2,
+                progress_callback=progress_callback,
+                cancel_checker=cancel_checker,
             )
             for item in raw_evals:
                 if cancel_checker and cancel_checker():
@@ -217,7 +219,7 @@ class SurveyEngine:
             domain_label = str(getattr(runner, "last_domain_label", None) or "rules_domain")
             if getattr(runner, "last_no_domain_model", False) and run_mode != "llm_agent":
                 confidence_ceiling = "D"
-            if progress_callback:
+            if progress_callback and not raw_evals:
                 progress_callback(len(all_records), sample_size, f"Encuestas agente-a-agente: {len(all_records)}/{sample_size}")
         else:
             run_mode = "llm_batch_override"

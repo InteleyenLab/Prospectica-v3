@@ -430,7 +430,7 @@ class ZepGraphMemoryUpdater:
         for activity in activities:
             text = activity.to_episode_text()
             if len(text) > self.MAX_EPISODE_CHARS:
-                marker = "... [truncated by MiroFish]"
+                marker = "... [truncated by Prospéctica]"
                 text = text[: self.MAX_EPISODE_CHARS - len(marker)] + marker
             projected_length = current_length + (1 if current_lines else 0) + len(text)
             if current_lines and projected_length > self.MAX_EPISODE_CHARS:
@@ -473,9 +473,9 @@ class ZepGraphMemoryUpdater:
                     type="text",
                     data=combined_text,
                     created_at=self._to_rfc3339(payload_activities[-1].timestamp),
-                    source_description="MiroFish simulation activity batch",
+                    source_description="Prospéctica simulation activity batch",
                     metadata={
-                        "source": "mirofish_simulation",
+                        "source": "prospectica_simulation",
                         "simulation_id": self.simulation_id,
                         "platform": platform,
                         "activity_count": len(payload_activities),

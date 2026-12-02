@@ -171,6 +171,20 @@
           <span v-if="channelCounts[ch.channel_id]" class="tab-count">{{ channelCounts[ch.channel_id] }}</span>
         </button>
       </div>
+      <LiveProgressBar
+        v-if="isRunningSurvey"
+        :progress="surveyProgress"
+        :active="true"
+        :label="`Encuesta en vivo · Agente ${surveyCompletedCount}/${surveyTotalCount || surveySampleSize}`"
+        :detail="surveyProgressMessage"
+      />
+      <LiveProgressBar
+        v-if="phase === 1 && !runStatus.all_completed"
+        :progress="runStatus.progress_percent || 0"
+        :active="true"
+        :label="`Simulación social · Ronda ${runStatus.current_round || 0}/${runStatus.total_rounds || maxRounds || 10}`"
+        :detail="`${runStatus.total_actions_count || 0} acciones acumuladas`"
+      />
       <div v-if="surveyResultSummary" class="survey-status-banner">
         Encuesta estructurada: <strong>{{ surveyResultSummary.completed_n }}/{{ surveyResultSummary.requested_n }}</strong> registros guardados en <code>simulation_channels.db</code>
       </div>
@@ -397,6 +411,7 @@ import {
   getSwarmTaskStatus
 } from '../api/simulation'
 import { generateReport } from '../api/report'
+import LiveProgressBar from './LiveProgressBar.vue'
 
 const { t } = useI18n()
 
@@ -435,6 +450,9 @@ const channelCounts = ref({})
 const isRunningChannels = ref(false)
 const isRunningSurvey = ref(false)
 const surveyProgress = ref(0)
+const surveyCompletedCount = ref(0)
+const surveyTotalCount = ref(0)
+const surveyProgressMessage = ref('')
 const surveyResultSummary = ref(null)
 const surveyMode = ref(props.projectData?.study_context?.survey_mode || 'llm_agent')
 const surveySampleSize = ref(Number(props.projectData?.study_context?.survey_sample_size || 60))
@@ -938,6 +956,9 @@ const handleRunSurvey = () => {
   surveyProgress.value = 5
   const selectedMode = surveyMode.value || 'llm_agent'
   const selectedSize = Number(surveySampleSize.value) || 60
+  surveyCompletedCount.value = 0
+  surveyTotalCount.value = selectedSize
+  surveyProgressMessage.value = `Iniciando encuesta N=${selectedSize} (${selectedMode})...`
   addLog(`Iniciando encuesta estructurada N=${selectedSize} (${selectedMode})...`)
   return new Promise(async (resolve) => {
     try {
@@ -953,9 +974,18 @@ const handleRunSurvey = () => {
             const st = await getSwarmTaskStatus(props.simulationId, tid)
             if (st?.success && st.data) {
               surveyProgress.value = st.data.progress || 0
+              if (st.data.progress_detail) {
+                surveyCompletedCount.value = Number(st.data.progress_detail.completed ?? surveyCompletedCount.value)
+                surveyTotalCount.value = Number(st.data.progress_detail.total ?? selectedSize)
+              }
+              if (st.data.message) {
+                surveyProgressMessage.value = st.data.message
+              }
               if (st.data.status === 'completed') {
                 clearInterval(surveyPollTimer)
                 surveyPollTimer = null
+                surveyProgress.value = 100
+                surveyCompletedCount.value = st.data.result?.completed_n || selectedSize
                 isRunningSurvey.value = false
                 surveyResultSummary.value = st.data.result
                 addLog(`Encuesta completada (${st.data.result?.generation_mode || selectedMode} / motor ${st.data.result?.persona_engine_version || 'v2'}): ${st.data.result?.completed_n || selectedSize} respuestas`)
@@ -1641,6 +1671,43 @@ onUnmounted(() => {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   opacity: 0.85;
+}
+
+.survey-progress-banner {
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-top: 6px;
+}
+
+.survey-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #1E293B;
+  margin-bottom: 6px;
+}
+
+.survey-progress-track {
+  width: 100%;
+  height: 8px;
+  background: #E2E8F0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.survey-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0F766E, #14B8A6);
+  transition: width 0.35s ease;
+}
+
+.survey-progress-detail {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #475569;
 }
 
 .survey-status-banner {

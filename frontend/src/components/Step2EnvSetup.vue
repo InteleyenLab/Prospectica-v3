@@ -61,6 +61,14 @@
             {{ $t('step2.generateAgentPersonaDesc') }}
           </p>
 
+          <LiveProgressBar
+            v-if="phase === 1"
+            :progress="prepareProgress"
+            :active="true"
+            :label="currentStage || 'Preparando entorno y perfiles de agentes'"
+            :detail="progressMessage"
+          />
+
           <!-- Profiles Stats -->
           <div v-if="profiles.length > 0" class="stats-grid">
             <div class="stat-card">
@@ -677,6 +685,7 @@ import {
   getSimulationConfig,
   getSimulationConfigRealtime
 } from '../api/simulation'
+import LiveProgressBar from './LiveProgressBar.vue'
 
 const { t } = useI18n()
 

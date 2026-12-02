@@ -181,3 +181,24 @@ def test_pdf_download_endpoint_returns_real_pdf_and_project_filename(monkeypatch
     disp = resp.headers.get("Content-Disposition", "")
     assert f"cofre_{report_id}.pdf" in disp
     assert "Content-Disposition" in (resp.headers.get("Access-Control-Expose-Headers") or "")
+
+
+def test_survey_reports_agent_by_agent_progress(tmp_path: Path):
+    """El motor de encuesta emite progreso agente a agente (done = 1..N) para actualizar la barra en vivo."""
+    events = []
+    engine = SurveyEngine("co")
+    res = engine.run_survey(
+        simulation_id="sim_progress_live",
+        sim_dir=str(tmp_path),
+        sample_size=5,
+        target_cities=["Bogotá", "Medellín", "Cali"],
+        study_topic="Validación progreso en vivo",
+        study_context={"project_name": "ProgresoTest", "confirmed": True},
+        mode="rules_domain",
+        seed=55,
+        progress_callback=lambda done, total, msg: events.append((done, total, msg)),
+    )
+    assert res["completed_n"] == 5
+    done_seq = [e[0] for e in events]
+    assert done_seq == [1, 2, 3, 4, 5], f"Se esperaba progreso por cada agente 1..5, obtenido: {done_seq}"
+    assert all(e[1] == 5 for e in events)

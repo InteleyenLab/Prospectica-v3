@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import yaml
 
@@ -443,10 +443,15 @@ class AgentSurveyRunner:
         price_ladder: List[float],
         seed: int = 101,
         personas: Optional[Sequence[Dict[str, Any]]] = None,
+        progress_callback: Optional[Callable[[int, int, str], None]] = None,
+        cancel_checker: Optional[Callable[[], bool]] = None,
     ) -> List[Dict[str, Any]]:
         """Ejecuta la encuesta agente a agente rotando entre familias de modelos disponibles."""
         results: List[Dict[str, Any]] = []
+        total = len(allocations)
         for idx, alloc in enumerate(allocations):
+            if cancel_checker and cancel_checker():
+                break
             _, family, model_name = self._select_model_for_slot(idx)
             persona_item = personas[idx] if personas and idx < len(personas) else None
             task = RespondentTask(
@@ -459,5 +464,12 @@ class AgentSurveyRunner:
                 model_family=family,
                 persona=persona_item,
             )
-            results.append(self.evaluate_task(task))
+            evaluated = self.evaluate_task(task)
+            results.append(evaluated)
+            if progress_callback:
+                progress_callback(
+                    idx + 1,
+                    total,
+                    f"Agente {idx + 1}/{total} ({evaluated.get('generation_mode', 'rules_domain')} · {alloc.city_name})",
+                )
         return results
