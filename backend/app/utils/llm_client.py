@@ -70,7 +70,7 @@ class LLMClient:
             "prompt_hash": compute_prompt_hash(sanitized_messages, self.model),
             "pii_redacted": redacted,
         }
-        return create_chat_completion(
+        resp = create_chat_completion(
             self.client,
             model=self.model,
             messages=sanitized_messages,
@@ -80,6 +80,10 @@ class LLMClient:
             tools=tools,
             tool_choice=tool_choice,
         )
+        resolved = getattr(resp, "model", None)
+        if resolved:
+            self.last_audit_metadata["resolved_model"] = str(resolved)
+        return resp
     
     def chat(
         self,

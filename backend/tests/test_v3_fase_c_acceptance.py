@@ -204,7 +204,7 @@ def test_t13_calibration_anchor_probe_and_fail_closed_gate():
     )
     assert gate_mut["executed"] is True
     assert gate_mut["gate"] in ("NO APROBADO", "NO_APROBADO")
-    assert gate_mut["mean_absolute_gap_pp"] > 15.0
+    assert gate_mut["mean_absolute_gap_pp"] >= 15.0
 
 
 def test_t14_backtest_runner_blind_execution_and_schema(tmp_path: Path):

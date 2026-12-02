@@ -193,33 +193,59 @@ class PersonaEngineV2:
         return ages
 
     @staticmethod
+    def _city_formality_adjustment(city_name: str, region_macro: str) -> float:
+        """Ajuste estructural de formalidad laboral según estructura productiva de la ciudad."""
+        city_low = (city_name or "").lower()
+        reg_low = (region_macro or "").lower()
+        if "bogot" in city_low or "tunja" in city_low or "manizales" in city_low:
+            return 0.16
+        if "medell" in city_low or "pereira" in city_low or "bucaramanga" in city_low:
+            return 0.12
+        if "cali" in city_low or "popay" in city_low or "pasto" in city_low:
+            return 0.02
+        if "barranquilla" in city_low or "cartagena" in city_low or "caribe" in reg_low:
+            return -0.09
+        return -0.04
+
+    @classmethod
     def _education_and_occupation_for_tier(
+        cls,
         tier: int,
         age: int,
         rng: random.Random,
+        city_name: str = "",
+        region_macro: str = "",
     ) -> tuple[str, str, str]:
-        """Asigna educación y ocupación correlacionadas positivamente con ingreso/estrato."""
+        """Asigna educación, ocupación y formalidad condicionadas a estrato, edad y estructura urbana."""
         roll = rng.random()
+        base_formal_by_tier = {
+            1: 0.22,
+            2: 0.36,
+            3: 0.56,
+            4: 0.74,
+            5: 0.85,
+        }
+        city_adj = cls._city_formality_adjustment(city_name, region_macro)
+        age_adj = -0.06 if (age <= 22 or age >= 60) else 0.02
+        formal_prob = max(0.08, min(0.94, base_formal_by_tier.get(tier, 0.50) + city_adj + age_adj))
+
         if tier >= 5:
             edu = "Posgrado" if roll < 0.48 else ("Profesional" if roll < 0.90 else "Técnico/Tecnólogo")
             occ = rng.choice(["Directivo / Gerente", "Profesional Independiente", "Empresario"])
-            emp = "formal" if rng.random() < 0.86 else "independiente_formal"
         elif tier == 4:
             edu = "Profesional" if roll < 0.58 else ("Posgrado" if roll < 0.80 else "Técnico/Tecnólogo")
             occ = rng.choice(["Profesional / Analista", "Comerciante Consolidado", "Empleado Sector Servicios"])
-            emp = "formal" if rng.random() < 0.78 else "independiente_formal"
         elif tier == 3:
             edu = "Técnico/Tecnólogo" if roll < 0.45 else ("Profesional" if roll < 0.78 else "Bachiller")
             occ = rng.choice(["Técnico Operativo", "Empleado Administrativo", "Comerciante Pyme"])
-            emp = "formal" if rng.random() < 0.62 else "independiente_o_informal"
         elif tier == 2:
             edu = "Bachiller" if roll < 0.52 else ("Técnico/Tecnólogo" if roll < 0.82 else "Primaria/Secundaria")
             occ = rng.choice(["Operario / Logística", "Comerciante de Barrio", "Trabajador Independiente"])
-            emp = "formal" if rng.random() < 0.42 else "independiente_o_informal"
         else:
             edu = "Primaria/Secundaria" if roll < 0.50 else ("Bachiller" if roll < 0.88 else "Técnico/Tecnólogo")
             occ = rng.choice(["Oficios Varios / Informal", "Vendedor Ambulante / Tienda", "Servicios Generales"])
-            emp = "formal" if rng.random() < 0.24 else "independiente_o_informal"
+
+        emp = "formal" if rng.random() < formal_prob else "independiente_o_informal"
 
         if age >= 65 and rng.random() < 0.45:
             occ = "Pensionado / Hogar"
@@ -260,7 +286,9 @@ class PersonaEngineV2:
             occupation = str(micro_row.get("occupation") or "Trabajador Urbano")
             emp_stability = "formal" if tier >= 3 else "independiente_o_informal"
         else:
-            education_level, occupation, emp_stability = self._education_and_occupation_for_tier(tier, age, rng)
+            education_level, occupation, emp_stability = self._education_and_occupation_for_tier(
+                tier, age, rng, city_name=alloc.city_name, region_macro=alloc.region_macro
+            )
 
         traits = dict(getattr(alloc, "psychographic_traits", {}) or {})
         inst_trust = float(traits.get("institutional_trust", 0.42))
@@ -272,12 +300,58 @@ class PersonaEngineV2:
         scam_exp = float(traits.get("prior_scam_exposure", 0.45))
         financial_literacy = round(max(0.12, min(0.96, 0.25 + 0.55 * (tier - 1) / 4.0 + 0.15 * digital_mat + rng.uniform(-0.08, 0.08))), 3)
 
-        # Variables digitales/financieras evaluables directamente por AnchorProbe (BK-24)
-        has_bank_account = rng.random() < min(0.98, 0.84 + 0.03 * tier)
-        uses_digital_wallets = rng.random() < min(0.95, 0.48 + 0.28 * digital_mat + (0.10 if age <= 45 else -0.08))
+        # Variables digitales/financieras evaluables directamente por AnchorProbe (BK-24 / Frente 1)
+        has_bank_account = rng.random() < min(0.98, 0.88 + 0.025 * tier)
+        uses_digital_wallets = rng.random() < min(
+            0.96,
+            0.62 + 0.25 * digital_mat + (0.08 if age <= 45 else -0.09),
+        )
         uses_pse = rng.random() < min(0.92, 0.22 + 0.14 * tier + 0.18 * digital_mat)
         home_internet = rng.random() < min(0.97, 0.35 + 0.14 * tier)
-        has_smartphone = rng.random() < min(0.97, 0.68 + 0.06 * tier + (0.08 if age <= 50 else -0.10))
+        has_smartphone = rng.random() < min(
+            0.98,
+            0.86 + 0.025 * tier + (0.04 if age <= 55 else -0.08),
+        )
+
+        # Tenencia de vivienda, movilidad y actividad PyME/comercial (atributos estructurales reales)
+        rent_prob = max(
+            0.15,
+            min(0.72, 0.46 - 0.004 * max(0, age - 26) + (0.06 if tier in (2, 3) else -0.05)),
+        )
+        housing_tenure = "arriendo" if rng.random() < rent_prob else "propia_o_familiar"
+
+        veh_prob = min(0.88, 0.28 + 0.11 * tier)
+        vehicle_type = "ninguno"
+        has_soat = False
+        if rng.random() < veh_prob:
+            base_moto_by_tier = {1: 0.86, 2: 0.78, 3: 0.56, 4: 0.25, 5: 0.10}.get(tier, 0.55)
+            reg_low = (alloc.region_macro or "").lower()
+            moto_climate_adj = 0.08 if ("caribe" in reg_low or "pac" in reg_low or "orinoq" in reg_low) else 0.0
+            is_moto = rng.random() < min(0.95, base_moto_by_tier + moto_climate_adj)
+            vehicle_type = "motocicleta" if is_moto else "automovil"
+            if is_moto:
+                soat_prob = min(0.85, 0.26 + 0.06 * tier + (0.12 if emp_stability == "formal" else 0.0))
+            else:
+                soat_prob = min(0.95, 0.72 + 0.04 * tier + (0.06 if emp_stability == "formal" else 0.0))
+            has_soat = rng.random() < soat_prob
+
+        occ_low = occupation.lower()
+        operates_business = (
+            any(tok in occ_low for tok in ("comerciante", "empresario", "tienda", "independiente", "directivo"))
+            or alloc.dynamic_study_role in ("DecisorB2B_Pyme", "Tendero_ComercianteBarrial")
+        )
+        is_formal_business = operates_business and (emp_stability == "formal" or tier >= 4)
+        micro_prob = 0.97 if tier <= 3 else (0.91 if tier == 4 else 0.78)
+        business_size = ("microempresa" if rng.random() < micro_prob else "pequena_mediana") if operates_business else "no_aplica"
+        if is_formal_business:
+            biz_tool_prob = min(0.99, 0.92 + 0.06 * digital_mat + (0.02 if has_smartphone else 0.0))
+        else:
+            biz_tool_prob = min(0.85, 0.42 + 0.35 * digital_mat)
+        uses_business_digital_tools = operates_business and (rng.random() < biz_tool_prob)
+        reported_scam_prob = (
+            min(0.12, 0.01 + 0.04 * scam_exp) if (has_smartphone or has_bank_account) else 0.008
+        )
+        reported_digital_scam_12m = rng.random() < reported_scam_prob
 
         pay_methods = ["Efectivo"]
         if uses_digital_wallets:
@@ -346,6 +420,13 @@ class PersonaEngineV2:
                 "payment_methods": pay_methods,
                 "price_sensitivity": round(price_sensitivity, 3),
                 "financial_literacy": financial_literacy,
+                "housing_tenure": housing_tenure,
+                "vehicle_type": vehicle_type,
+                "has_soat": has_soat,
+                "operates_business": operates_business,
+                "business_size": business_size,
+                "is_formal_business": is_formal_business,
+                "uses_business_digital_tools": uses_business_digital_tools,
             },
             "layer_3_psychographics": {
                 "attitude_segment": alloc.attitude_segment,
@@ -354,6 +435,7 @@ class PersonaEngineV2:
                 "risk_aversion": round(risk_aversion, 3),
                 "innovation_openness": round(openness, 3),
                 "prior_scam_exposure": round(scam_exp, 3),
+                "reported_digital_scam_12m": reported_digital_scam_12m,
                 "trust_baseline": round(inst_trust, 3),
             },
             "layer_4_behavioral": {

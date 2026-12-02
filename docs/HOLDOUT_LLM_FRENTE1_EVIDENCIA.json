@@ -1,0 +1,580 @@
+{
+  "structural_replicas": [
+    {
+      "seed": 2026,
+      "gate": "APROBADO",
+      "mean_gap": 3.34,
+      "train_mae": 3.13,
+      "holdout_mae": 3.69,
+      "holdout_ok": 6
+    },
+    {
+      "seed": 2027,
+      "gate": "APROBADO",
+      "mean_gap": 4.55,
+      "train_mae": 3.65,
+      "holdout_mae": 6.07,
+      "holdout_ok": 5
+    },
+    {
+      "seed": 2028,
+      "gate": "APROBADO",
+      "mean_gap": 3.98,
+      "train_mae": 4.46,
+      "holdout_mae": 3.18,
+      "holdout_ok": 6
+    }
+  ],
+  "llm_holdout_run": {
+    "status": "ok",
+    "sample_size": 24,
+    "llm_valid_count": 24,
+    "llm_error_count": 0,
+    "requested_models": [
+      "auto"
+    ],
+    "resolved_models": [
+      "nvidia/nemotron-3.5-lightning:free",
+      "openai/gpt-oss-safeguard-20b",
+      "qwen/qwen3.8-27b"
+    ],
+    "holdout_gate": {
+      "executed": true,
+      "status": "PARCIAL",
+      "holdout_summary": {
+        "count": 6,
+        "within_tolerance_count": 4,
+        "pass_ratio": 0.6667,
+        "mean_absolute_gap_pp": 7.73,
+        "max_gap_pp": 15.2
+      },
+      "checks": [
+        {
+          "anchor_id": "ANC-002",
+          "split": "holdout",
+          "metric": "adopcion_billeteras_digitales_pct",
+          "anchor_value": 76.1,
+          "simulated_value": 75.0,
+          "gap_pp": 1.1,
+          "tolerance_pp": 12.0,
+          "within_tolerance": true,
+          "unmeasured": false,
+          "source": "Superfinanciera / Banca de las Oportunidades (RIF 2024)",
+          "source_url": "https://www.superfinanciera.gov.co/loader.php?lServicio=Tools2&lTipo=descargas&lFuncion=descargar&idFile=1076401",
+          "retrieved_at": "2026-12-01T16:33:38Z",
+          "date": "2024"
+        },
+        {
+          "anchor_id": "ANC-008",
+          "split": "holdout",
+          "metric": "adopcion_herramientas_digitales_pyme_pct",
+          "anchor_value": 97.5,
+          "simulated_value": 100.0,
+          "gap_pp": 2.5,
+          "tolerance_pp": 12.0,
+          "within_tolerance": true,
+          "unmeasured": false,
+          "source": "DANE TIC Empresas 2024 (EAC - Uso de aplicaciones en sector comercio)",
+          "source_url": "https://www.dane.gov.co/files/operaciones/TICE/bol-TIC-Empresas-2024.pdf",
+          "retrieved_at": "2026-12-01T16:33:38Z",
+          "date": "2024"
+        },
+        {
+          "anchor_id": "ANC-022",
+          "split": "holdout",
+          "metric": "informalidad_laboral_cali_pct",
+          "anchor_value": 46.5,
+          "simulated_value": 37.5,
+          "gap_pp": 9.0,
+          "tolerance_pp": 10.0,
+          "within_tolerance": true,
+          "unmeasured": false,
+          "source": "DANE GEIH (Ocupación informal Cali A.M. Año 2025)",
+          "source_url": "https://www.dane.gov.co/files/operaciones/GEIH/bol-GEIHEISS-oct-dic2025.pdf",
+          "retrieved_at": "2026-12-01T16:33:38Z",
+          "date": "2025"
+        },
+        {
+          "anchor_id": "ANC-023",
+          "split": "holdout",
+          "metric": "informalidad_laboral_barranquilla_pct",
+          "anchor_value": 52.7,
+          "simulated_value": 37.5,
+          "gap_pp": 15.2,
+          "tolerance_pp": 10.0,
+          "within_tolerance": false,
+          "unmeasured": false,
+          "source": "DANE GEIH (Ocupación informal Barranquilla A.M. Año 2025)",
+          "source_url": "https://www.dane.gov.co/files/operaciones/GEIH/bol-GEIHEISS-oct-dic2025.pdf",
+          "retrieved_at": "2026-12-01T16:33:38Z",
+          "date": "2025"
+        },
+        {
+          "anchor_id": "ANC-026",
+          "split": "holdout",
+          "metric": "participacion_motocicletas_parque_pct",
+          "anchor_value": 63.0,
+          "simulated_value": 76.19,
+          "gap_pp": 13.19,
+          "tolerance_pp": 12.0,
+          "within_tolerance": false,
+          "unmeasured": false,
+          "source": "RUNT (Balance del Sector Tránsito y Transporte 2025)",
+          "source_url": "https://www.runt.gov.co/sites/default/files/documentos/Balance%20del%20Sector%20Tr%C3%A1nsito%20y%20Transporte%202025%20%281%29_0.pdf",
+          "retrieved_at": "2026-12-01T16:33:38Z",
+          "date": "2025"
+        },
+        {
+          "anchor_id": "ANC-028",
+          "split": "holdout",
+          "metric": "tenencia_smartphone_adultos_pct",
+          "anchor_value": 94.6,
+          "simulated_value": 100.0,
+          "gap_pp": 5.4,
+          "tolerance_pp": 10.0,
+          "within_tolerance": true,
+          "unmeasured": false,
+          "source": "DANE ECV / TIC en Hogares 2025 (% con smartphone entre poseedores de celular 5+)",
+          "source_url": "https://www.dane.gov.co/files/operaciones/TICH/bol-TICH-2025.pdf",
+          "retrieved_at": "2026-12-01T16:33:38Z",
+          "date": "2025"
+        }
+      ]
+    },
+    "records": [
+      {
+        "persona_id": "p2_0001",
+        "city_name": "Bogotá, D.C.",
+        "stratum_code": "E3",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "206c9dd6bcc6aecc",
+        "seed_used": 2026,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Perfil de comerciante formal en estrato medio-bajo con alta probabilidad de uso de billeteras digitales y smartphone para gestión de negocio."
+        }
+      },
+      {
+        "persona_id": "p2_0002",
+        "city_name": "San José de Cúcuta",
+        "stratum_code": "E0_RURAL",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "openai/gpt-oss-safeguard-20b",
+        "prompt_hash": "a464041043be7e7d",
+        "seed_used": 2027,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": true,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Vendedor ambulante de 48 años con actitud escéptica, cuenta bancaria y smartphone, usa wallet pero no herramientas digitales avanzadas para su negocio."
+        }
+      },
+      {
+        "persona_id": "p2_0003",
+        "city_name": "Santiago de Cali",
+        "stratum_code": "E1",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "73d51bc4325c211e",
+        "seed_used": 2028,
+        "response": {
+          "uses_digital_wallets": false,
+          "has_smartphone": true,
+          "is_informal": true,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Perfil de estrato bajo con ingreso marginal y actitud crítica; alta probabilidad de uso de smartphone básico para comunicación, pero baja adopción de billeteras digitales por desconfianza y limitaciones de red/batería. Vehículo de bajo costo (motocicleta) típico para oficios informales en Cali."
+        }
+      },
+      {
+        "persona_id": "p2_0005",
+        "city_name": "Medellín",
+        "stratum_code": "E1",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "edf6cda2d4fca9a8",
+        "seed_used": 2029,
+        "response": {
+          "uses_digital_wallets": false,
+          "has_smartphone": true,
+          "is_informal": true,
+          "vehicle_type": "ninguno",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Alto ingreso para estrato E1 sugiere subdeclaración o ingreso irregular; sin cuenta bancaria y actitud escéptica, la inclusión digital es mínima."
+        }
+      },
+      {
+        "persona_id": "p2_0007",
+        "city_name": "Villavicencio",
+        "stratum_code": "E3",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "ea95fa6357351b77",
+        "seed_used": 2030,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Perfil de comerciante formal en estrato medio-bajo con alta probabilidad de uso de billeteras digitales y smartphone para operaciones de pyme."
+        }
+      },
+      {
+        "persona_id": "p2_0009",
+        "city_name": "Cartagena de Indias",
+        "stratum_code": "E3",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "d11e4752941ea39d",
+        "seed_used": 2031,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Perfil urbano formal con negocio activo en estrato medio, alta probabilidad de uso de billeteras digitales y herramientas de gestión."
+        }
+      },
+      {
+        "persona_id": "p2_0012",
+        "city_name": "Bucaramanga",
+        "stratum_code": "E3",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "e546ba55bb95b0f1",
+        "seed_used": 2032,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Perfil urbano andino, estrato medio-bajo, empleado formal joven con alta adopción tecnológica y movilidad propia."
+        }
+      },
+      {
+        "persona_id": "p2_0016",
+        "city_name": "Valledupar",
+        "stratum_code": "E3",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "97a026ecb6732134",
+        "seed_used": 2033,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Perfil atípico (outlier) con alta adopción tecnológica para su edad y estrato, coherente con su actividad empresarial formal."
+        }
+      },
+      {
+        "persona_id": "p2_0020",
+        "city_name": "Barranquilla",
+        "stratum_code": "E6",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "d95b18ba5bd2deba",
+        "seed_used": 2034,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "automovil",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Perfil de alto ingreso (E6) con posgrado y negocio propio; alta probabilidad de formalidad, uso de tecnología financiera y vehículo particular."
+        }
+      },
+      {
+        "persona_id": "p2_0025",
+        "city_name": "Ibagué",
+        "stratum_code": "E4",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "6e16a2c1d61aa3c7",
+        "seed_used": 2035,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Perfil profesional en estrato 4 con negocio consolidado; alta probabilidad de uso de billeteras digitales y herramientas de gestión comercial según datos DANE y RUNT."
+        }
+      },
+      {
+        "persona_id": "p2_0050",
+        "city_name": "Soacha",
+        "stratum_code": "E3",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "nvidia/nemotron-3.5-lightning:free",
+        "prompt_hash": "75cc5e2fed1d2181",
+        "seed_used": 2036,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "automovil",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Perfil stratum E3, administrativo 40 años, Soacha: alta penetración de smartphone y billeteras digitales (aunque actitud esceptica), empleo formal, posesión de automóvil familiar."
+        }
+      },
+      {
+        "persona_id": "p2_0069",
+        "city_name": "Santa Marta",
+        "stratum_code": "E4",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "nvidia/nemotron-3.5-lightning:free",
+        "prompt_hash": "5fd15e32c070c046",
+        "seed_used": 2037,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "automovil",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Consistent with DANE urban strata E4 digital financial inclusion, formal service sector employment, and RUNT vehicle ownership patterns for age 39 in Santa Marta."
+        }
+      },
+      {
+        "persona_id": "p2_0014",
+        "city_name": "Bogotá, D.C.",
+        "stratum_code": "E3",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "openai/gpt-oss-safeguard-20b",
+        "prompt_hash": "de80cd0569a9b764",
+        "seed_used": 2038,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "ninguno",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Basado en datos de DANE y Superfinanciera, la mayoría de jóvenes de Bogotá con ingresos similares y empleo formal usan billeteras digitales y smartphones; la posesión de vehículo es baja en este segmento y no opera negocio."
+        }
+      },
+      {
+        "persona_id": "p2_0011",
+        "city_name": "San José de Cúcuta",
+        "stratum_code": "E1",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "nvidia/nemotron-3.5-lightning:free",
+        "prompt_hash": "4693c4d16e09b0a4",
+        "seed_used": 2039,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": true,
+          "vehicle_type": "ninguno",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Basado en patrones DANE stratum E1, penetración de banca y wallets en adultos 50+, y ocupación informal en Cúcuta."
+        }
+      },
+      {
+        "persona_id": "p2_0004",
+        "city_name": "Santiago de Cali",
+        "stratum_code": "E2",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "nvidia/nemotron-3.5-lightning:free",
+        "prompt_hash": "ff69dfcbd3e97479",
+        "seed_used": 2040,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Perfil urbano E2, edad 27, técnico/bancarizado: alta penetración de billeteras digitales y smartphones; empleo formal por ingresos por encima mínimo vital; vehículo motocicleta predominante en Cali para operarios logística."
+        }
+      },
+      {
+        "persona_id": "p2_0008",
+        "city_name": "Medellín",
+        "stratum_code": "E1",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "nvidia/nemotron-3.5-lightning:free",
+        "prompt_hash": "132bc1cd0e1ae5df",
+        "seed_used": 2041,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "automovil",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Estrato E1 Medellín joven técnico: alta adopción carteras digitales y smartphone, formalidad predominante, vehículo propio tipo automóvil común, uso de herramientas digitales para negocio operativo."
+        }
+      },
+      {
+        "persona_id": "p2_0018",
+        "city_name": "Villavicencio",
+        "stratum_code": "E3",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "openai/gpt-oss-safeguard-20b",
+        "prompt_hash": "32cc93a471e78b64",
+        "seed_used": 2042,
+        "response": {
+          "uses_digital_wallets": false,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Perfil de edad avanzada, stratum medio-bajo y empleo formal sugiere baja adopción de billeteras digitales, pero alta probabilidad de smartphone; vehículo típico de la zona es motocicleta."
+        }
+      },
+      {
+        "persona_id": "p2_0010",
+        "city_name": "Cartagena de Indias",
+        "stratum_code": "E2",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "a5b3033cd099d336",
+        "seed_used": 2043,
+        "response": {
+          "uses_digital_wallets": false,
+          "has_smartphone": true,
+          "is_informal": true,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Perfil estrato 2 en Cartagena con escepticismo tecnológico y sin cuenta bancaria; alta probabilidad de uso de efectivo y transporte por motocicleta para logística informal."
+        }
+      },
+      {
+        "persona_id": "p2_0027",
+        "city_name": "Valledupar",
+        "stratum_code": "E2",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "68db09d6cd0ffd1f",
+        "seed_used": 2044,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": true,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Perfil joven en estrato bajo con negocio propio; alta probabilidad de uso de billeteras digitales y moto por costo de transporte."
+        }
+      },
+      {
+        "persona_id": "p2_0026",
+        "city_name": "Barranquilla",
+        "stratum_code": "E2",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "577afe04d8428462",
+        "seed_used": 2045,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": true,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Perfil urbano Caribeño E2 con alta penetración de smartphones y uso de billeteras digitales para transacciones informales, aunque con baja adopción de herramientas empresariales formales."
+        }
+      },
+      {
+        "persona_id": "p2_0058",
+        "city_name": "Ibagué",
+        "stratum_code": "E2",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "0b6b9761205ff5d8",
+        "seed_used": 2046,
+        "response": {
+          "uses_digital_wallets": false,
+          "has_smartphone": true,
+          "is_informal": true,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Perfil estrato 2 en Ibagué con escepticismo tecnológico; alta probabilidad de uso de smartphone básico y transporte por motocicleta, pero baja adopción de billeteras digitales y herramientas de negocio formales."
+        }
+      },
+      {
+        "persona_id": "p2_0065",
+        "city_name": "Soacha",
+        "stratum_code": "E5",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "fbd1370f046881a1",
+        "seed_used": 2047,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "automovil",
+          "uses_business_digital_tools": true,
+          "confidence_note": "Perfil profesional independiente de estrato 5 con alto ingreso y actitud promotora, alta probabilidad de adopción tecnológica y formalidad laboral."
+        }
+      },
+      {
+        "persona_id": "p2_0021",
+        "city_name": "Bogotá, D.C.",
+        "stratum_code": "E2",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "7382d6d2bbcdea33",
+        "seed_used": 2048,
+        "response": {
+          "uses_digital_wallets": false,
+          "has_smartphone": true,
+          "is_informal": true,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Adulto mayor en estrato 2 con educación básica; alta probabilidad de uso de smartphone para comunicación pero baja adopción de billeteras digitales y herramientas de negocio formales."
+        }
+      },
+      {
+        "persona_id": "p2_0029",
+        "city_name": "San José de Cúcuta",
+        "stratum_code": "E3",
+        "generation_mode": "llm_agent",
+        "requested_model": "auto",
+        "resolved_model": "qwen/qwen3.8-27b",
+        "prompt_hash": "f2b8b8e4e388664b",
+        "seed_used": 2049,
+        "response": {
+          "uses_digital_wallets": true,
+          "has_smartphone": true,
+          "is_informal": false,
+          "vehicle_type": "motocicleta",
+          "uses_business_digital_tools": false,
+          "confidence_note": "Perfil estrato medio-bajo en Cúcuta con empleo formal técnico; alta probabilidad de uso de billeteras digitales (Nequi/Daviplata) y motocicleta como transporte principal."
+        }
+      }
+    ],
+    "evaluated_at": "2026-12-02T06:43:37.280824+00:00"
+  }
+}

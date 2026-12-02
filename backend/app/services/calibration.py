@@ -28,11 +28,16 @@ def _load_anchors_yaml() -> List[Dict[str, Any]]:
 COLOMBIA_ANCHORS: List[Dict[str, Any]] = _load_anchors_yaml()
 
 
+HOLDOUT_ANCHOR_IDS: frozenset[str] = frozenset(
+    {"ANC-002", "ANC-008", "ANC-022", "ANC-023", "ANC-026", "ANC-028"}
+)
+
+
 class AnchorProbe:
     """Interroga los atributos reales de una población sintética para medir cada ancla (sin fórmulas sobre NPS)."""
 
     @staticmethod
-    def measure(anchor: Dict[str, Any], population: List[Dict[str, Any]]) -> float:
+    def measure(anchor: Dict[str, Any], population: List[Dict[str, Any]]) -> Optional[float]:
         if not population:
             return 0.0
 
@@ -48,6 +53,31 @@ class AnchorProbe:
             ]
             if len(city_subset) >= 5:
                 cohort = city_subset
+
+        # Subcohortes estructurales según unidad de medida del ancla
+        if "herramientas_digitales" in metric or "facturacion_electronica" in metric:
+            biz_formal = [
+                p for p in cohort
+                if (p.get("layer_2_socioeconomic") or {}).get("operates_business") is True
+                and (p.get("layer_2_socioeconomic") or {}).get("is_formal_business") is True
+            ]
+            if biz_formal:
+                cohort = biz_formal
+            else:
+                biz_any = [p for p in cohort if (p.get("layer_2_socioeconomic") or {}).get("operates_business") is True]
+                if biz_any:
+                    cohort = biz_any
+        elif "microempresas" in metric:
+            biz_any = [p for p in cohort if (p.get("layer_2_socioeconomic") or {}).get("operates_business") is True]
+            if biz_any:
+                cohort = biz_any
+        elif "motocicleta" in metric or "soat" in metric or "seguro_todo_riesgo" in metric:
+            owners = [
+                p for p in cohort
+                if (p.get("layer_2_socioeconomic") or {}).get("vehicle_type") in ("motocicleta", "automovil")
+            ]
+            if owners:
+                cohort = owners
 
         n = len(cohort)
         hits = 0.0
@@ -77,26 +107,60 @@ class AnchorProbe:
                 hits += 1.0 if l5.get("has_smartphone", True) else 0.0
             elif "informalidad" in metric:
                 hits += 1.0 if l2.get("is_informal", tier <= 2) else 0.0
+            elif "herramientas_digitales" in metric or "facturacion_electronica" in metric:
+                if "uses_business_digital_tools" in l2:
+                    hits += 1.0 if l2.get("uses_business_digital_tools") else 0.0
+                else:
+                    hits += 1.0 if (l5.get("has_smartphone", True) and openness >= 0.42) else 0.0
+            elif "microempresas" in metric:
+                if "business_size" in l2:
+                    hits += 1.0 if l2.get("business_size") == "microempresa" else 0.0
+                else:
+                    hits += 1.0 if tier <= 4 else 0.0
+            elif "motocicleta" in metric:
+                hits += 1.0 if l2.get("vehicle_type") == "motocicleta" else 0.0
+            elif "soat" in metric:
+                hits += 1.0 if l2.get("has_soat") else 0.0
+            elif "seguro_todo_riesgo" in metric:
+                hits += 1.0 if (l2.get("has_soat") and l2.get("vehicle_type") == "automovil" and tier >= 3) else 0.0
+            elif "arriendo" in metric:
+                hits += 1.0 if l2.get("housing_tenure") == "arriendo" else 0.0
             elif "efectivo" in metric or "contraentrega" in metric or "tiendas_de_barrio" in metric:
                 hits += 1.0 if ("Efectivo" in (l2.get("payment_methods") or []) and tier <= 3) else 0.0
             elif "confianza_interpersonal" in metric:
                 hits += 1.0 if inter_trust >= 0.30 else 0.0
             elif "confianza_bancos" in metric:
                 hits += 1.0 if inst_trust >= 0.48 else 0.0
-            elif "desconfianza" in metric or "rechazo" in metric or "abandono" in metric:
+            elif "desconfianza" in metric or "rechazo" in metric or "abandono" in metric or "desconocimiento" in metric:
                 hits += 1.0 if (attitude in ("esceptico", "critico_hate") or inst_trust < 0.48) else 0.0
             elif "sensibilidad" in metric:
                 hits += 1.0 if price_sens >= 0.52 else 0.0
             elif "estafa" in metric or "victimiz" in metric:
-                hits += 1.0 if scam_exp >= 0.58 else 0.0
+                if "reported_digital_scam_12m" in l3:
+                    hits += 1.0 if l3.get("reported_digital_scam_12m") else 0.0
+                else:
+                    hits += 1.0 if scam_exp >= 0.58 else 0.0
             elif "whatsapp" in metric:
                 chans = (p.get("layer_4_behavioral") or {}).get("preferred_channels") or []
                 is_wa = (chans[0] == "whatsapp_1on1") if chans else False
                 hits += 1.0 if (is_wa and l5.get("has_smartphone", True) and price_sens <= 0.88) else 0.0
-            elif "disposicion_prueba" in metric or "herramientas_digitales" in metric or "reserva_digital" in metric:
-                hits += 1.0 if openness >= 0.50 else 0.0
+            elif any(
+                k in metric
+                for k in (
+                    "disposicion_prueba",
+                    "reserva_digital",
+                    "tasa_finalizacion",
+                    "telemedicina",
+                    "juridica",
+                    "voz_a_voz",
+                    "domicilio",
+                    "microcredenciales",
+                    "gasto_bolsillo",
+                )
+            ):
+                hits += 1.0 if (openness >= 0.48 and l5.get("has_smartphone", True)) else 0.0
             else:
-                hits += 1.0 if (openness >= 0.48 and inst_trust >= 0.40) else 0.0
+                return None
 
         return round(100.0 * hits / max(1, n), 2)
 
@@ -156,17 +220,42 @@ class CalibrationEngine:
         if not pop:
             from .persona_engine_v2 import PersonaEngineV2
 
-            pop = PersonaEngineV2("co").generate_cohort(count=80, study_context=sctx, seed=2026)["personas"]
+            pop = PersonaEngineV2("co").generate_cohort(count=300, study_context=sctx, seed=2026)["personas"]
 
         probe = AnchorProbe()
         checks: List[Dict[str, Any]] = []
         within_tol = 0
         severe_failures = 0
-        for anc in verified_anchors[:15]:
+        measured_gaps: List[float] = []
+        for anc in verified_anchors:
+            anc_id = str(anc.get("anchor_id") or anc.get("id") or "")
+            split = "holdout" if anc_id in HOLDOUT_ANCHOR_IDS else "train"
             target_v = float(anc["value"])
             tol_pp = float(anc.get("tolerance_pp") or 12.0)
             sim_v = probe.measure(anc, pop)
+            if sim_v is None:
+                severe_failures += 1
+                checks.append(
+                    {
+                        "anchor_id": anc_id,
+                        "split": split,
+                        "metric": anc.get("metric"),
+                        "anchor_value": target_v,
+                        "simulated_value": None,
+                        "gap_pp": None,
+                        "tolerance_pp": tol_pp,
+                        "within_tolerance": False,
+                        "unmeasured": True,
+                        "source": anc.get("source_name") or anc.get("source"),
+                        "source_url": anc.get("source_url"),
+                        "retrieved_at": anc.get("retrieved_at"),
+                        "date": anc.get("period") or anc.get("date"),
+                    }
+                )
+                continue
+
             gap = round(abs(sim_v - target_v), 2)
+            measured_gaps.append(gap)
             passed_tol = gap <= tol_pp
             if passed_tol:
                 within_tol += 1
@@ -174,13 +263,15 @@ class CalibrationEngine:
                 severe_failures += 1
             checks.append(
                 {
-                    "anchor_id": anc.get("anchor_id") or anc.get("id"),
+                    "anchor_id": anc_id,
+                    "split": split,
                     "metric": anc.get("metric"),
                     "anchor_value": target_v,
                     "simulated_value": sim_v,
                     "gap_pp": gap,
                     "tolerance_pp": tol_pp,
                     "within_tolerance": passed_tol,
+                    "unmeasured": False,
                     "source": anc.get("source_name") or anc.get("source"),
                     "source_url": anc.get("source_url"),
                     "retrieved_at": anc.get("retrieved_at"),
@@ -188,7 +279,7 @@ class CalibrationEngine:
                 }
             )
 
-        mean_gap = round(sum(c["gap_pp"] for c in checks) / max(1, len(checks)), 2)
+        mean_gap = round(sum(measured_gaps) / max(1, len(measured_gaps)), 2)
         pass_ratio = within_tol / max(1, len(checks))
         if severe_failures >= 3 or mean_gap > 22.0 or pass_ratio < 0.50:
             gate = "NO APROBADO"
@@ -196,6 +287,18 @@ class CalibrationEngine:
             gate = "APROBADO"
         else:
             gate = "PARCIAL"
+
+        def _summarize_split(split_name: str) -> Dict[str, Any]:
+            subset = [c for c in checks if c["split"] == split_name]
+            gaps = [float(c["gap_pp"]) for c in subset if c["gap_pp"] is not None]
+            ok_cnt = sum(1 for c in subset if c["within_tolerance"])
+            return {
+                "count": len(subset),
+                "within_tolerance_count": ok_cnt,
+                "pass_ratio": round(ok_cnt / max(1, len(subset)), 4) if subset else 0.0,
+                "mean_absolute_gap_pp": round(sum(gaps) / len(gaps), 2) if gaps else None,
+                "max_gap_pp": round(max(gaps), 2) if gaps else None,
+            }
 
         return {
             "executed": True,
@@ -207,6 +310,8 @@ class CalibrationEngine:
             "all_dated": True,
             "all_verified": True,
             "mean_absolute_gap_pp": mean_gap,
+            "train_summary": _summarize_split("train"),
+            "holdout_summary": _summarize_split("holdout"),
             "checks": checks,
             "evaluated_at": datetime.now(timezone.utc).isoformat(),
         }
@@ -436,3 +541,193 @@ class BayesianCalibrator:
             hist_path.write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
 
         return result
+
+
+class LLMCalibrationHoldoutRunner:
+    """Ejecuta un hold-out trazable en modo real llm_agent y evalúa sus respuestas contra anclas verificadas."""
+
+    def __init__(self, llm_client: Optional[Any] = None):
+        if llm_client is None:
+            from ..utils.llm_client import LLMClient
+
+            llm_client = LLMClient()
+        self.llm_client = llm_client
+
+    @staticmethod
+    def _select_stratified_sample(population: List[Dict[str, Any]], sample_size: int) -> List[Dict[str, Any]]:
+        if sample_size <= 0 or not population:
+            return []
+        buckets: Dict[str, List[Dict[str, Any]]] = {}
+        for p in population:
+            city = str((p.get("layer_1_demographics") or {}).get("city_name") or "Otra")
+            buckets.setdefault(city, []).append(p)
+        selected: List[Dict[str, Any]] = []
+        city_keys = list(buckets.keys())
+        idx = 0
+        while len(selected) < sample_size and any(buckets.values()):
+            ckey = city_keys[idx % len(city_keys)]
+            if buckets[ckey]:
+                selected.append(buckets[ckey].pop(0))
+            idx += 1
+        return selected
+
+    def run(
+        self,
+        *,
+        population: Optional[List[Dict[str, Any]]] = None,
+        sample_size: int = 24,
+        seed: int = 2026,
+        study_context: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        sctx = study_context or {"sector": "fintech_escrow", "geographic_scope": "Colombia"}
+        if population is None:
+            from .persona_engine_v2 import PersonaEngineV2
+
+            population = PersonaEngineV2("co").generate_cohort(
+                count=max(80, sample_size * 4),
+                study_context=sctx,
+                seed=seed,
+            )["personas"]
+
+        sample = self._select_stratified_sample(list(population), sample_size)
+        records: List[Dict[str, Any]] = []
+        llm_personas: List[Dict[str, Any]] = []
+        requested_models: set[str] = set()
+        resolved_models: set[str] = set()
+
+        for offset, p in enumerate(sample):
+            l1 = p.get("layer_1_demographics") or {}
+            l2 = p.get("layer_2_socioeconomic") or {}
+            l3 = p.get("layer_3_psychographics") or {}
+            persona_summary = {
+                "persona_id": p.get("persona_id"),
+                "city_name": l1.get("city_name"),
+                "region_macro": l1.get("region_macro"),
+                "stratum_code": l1.get("stratum_code"),
+                "age": l1.get("age"),
+                "education_level": l1.get("education_level"),
+                "occupation": l1.get("occupation"),
+                "monthly_income_cop": l2.get("monthly_income_cop"),
+                "operates_business": l2.get("operates_business"),
+                "has_bank_account": l2.get("has_bank_account"),
+                "attitude_segment": l3.get("attitude_segment"),
+            }
+            messages = [
+                {
+                    "role": "system",
+                    "content": (
+                        "Responde únicamente con un objeto JSON válido (sin markdown ni texto adicional) "
+                        "representando con realismo estadístico en Colombia (DANE / Superfinanciera / RUNT) "
+                        "los hábitos reales de este perfil ciudadano."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        "Evalúa este perfil colombiano y responde JSON con estas claves exactas:\n"
+                        "- uses_digital_wallets (bool)\n"
+                        "- has_smartphone (bool)\n"
+                        "- is_informal (bool)\n"
+                        "- vehicle_type ('motocicleta' | 'automovil' | 'ninguno')\n"
+                        "- uses_business_digital_tools (bool, false si no opera negocio)\n"
+                        "- confidence_note (string breve)\n\n"
+                        f"Perfil: {json.dumps(persona_summary, ensure_ascii=False)}"
+                    ),
+                },
+            ]
+            req_model = str(getattr(self.llm_client, "model", None) or "unknown")
+            requested_models.add(req_model)
+
+            try:
+                raw_resp = self.llm_client.chat_json(messages, temperature=0.2, max_tokens=300, max_attempts=2)
+                audit = dict(getattr(self.llm_client, "last_audit_metadata", {}) or {})
+                prompt_hash = str(audit.get("prompt_hash") or "")
+                res_model = str(audit.get("resolved_model") or audit.get("model") or req_model)
+                if not isinstance(raw_resp, dict) or not prompt_hash:
+                    raise ValueError("Respuesta LLM inválida o sin prompt_hash")
+                for req_key in ("uses_digital_wallets", "has_smartphone", "is_informal"):
+                    if req_key not in raw_resp:
+                        raise ValueError(f"Falta campo requerido '{req_key}' en respuesta LLM")
+
+                veh_val = str(raw_resp.get("vehicle_type") or l2.get("vehicle_type") or "ninguno").strip().lower()
+                if veh_val not in ("motocicleta", "automovil", "ninguno"):
+                    veh_val = str(l2.get("vehicle_type") or "ninguno")
+
+                resolved_models.add(res_model)
+                updated_p = json.loads(json.dumps(p, ensure_ascii=False))
+                updated_p["layer_2_socioeconomic"]["uses_digital_wallets"] = bool(raw_resp["uses_digital_wallets"])
+                updated_p["layer_2_socioeconomic"]["is_informal"] = bool(raw_resp["is_informal"])
+                updated_p["layer_2_socioeconomic"]["vehicle_type"] = veh_val
+                if "uses_business_digital_tools" in raw_resp:
+                    updated_p["layer_2_socioeconomic"]["uses_business_digital_tools"] = bool(
+                        raw_resp["uses_business_digital_tools"]
+                    )
+                updated_p["layer_5_digital_access"]["has_smartphone"] = bool(raw_resp["has_smartphone"])
+                llm_personas.append(updated_p)
+
+                records.append(
+                    {
+                        "persona_id": p.get("persona_id"),
+                        "city_name": l1.get("city_name"),
+                        "stratum_code": l1.get("stratum_code"),
+                        "generation_mode": "llm_agent",
+                        "requested_model": req_model,
+                        "resolved_model": res_model,
+                        "prompt_hash": prompt_hash,
+                        "seed_used": seed + offset,
+                        "response": raw_resp,
+                    }
+                )
+            except Exception as exc:
+                audit = dict(getattr(self.llm_client, "last_audit_metadata", {}) or {})
+                records.append(
+                    {
+                        "persona_id": p.get("persona_id"),
+                        "city_name": l1.get("city_name"),
+                        "stratum_code": l1.get("stratum_code"),
+                        "generation_mode": "llm_error",
+                        "requested_model": req_model,
+                        "resolved_model": None,
+                        "prompt_hash": str(audit.get("prompt_hash") or ""),
+                        "seed_used": seed + offset,
+                        "error": str(exc)[:300],
+                    }
+                )
+
+        valid_cnt = sum(1 for r in records if r["generation_mode"] == "llm_agent")
+        err_cnt = len(records) - valid_cnt
+        if valid_cnt == 0:
+            return {
+                "status": "failed",
+                "sample_size": len(records),
+                "llm_valid_count": 0,
+                "llm_error_count": err_cnt,
+                "requested_models": sorted(requested_models),
+                "resolved_models": [],
+                "holdout_gate": {"executed": False, "status": "NO_EJECUTADO"},
+                "records": records,
+                "evaluated_at": datetime.now(timezone.utc).isoformat(),
+            }
+
+        full_gate = CalibrationEngine().evaluate_gate(
+            bundle={},
+            study_context=sctx,
+            population=llm_personas,
+        )
+        holdout_checks = [c for c in full_gate.get("checks", []) if c.get("split") == "holdout"]
+        return {
+            "status": "ok" if err_cnt == 0 else "partial",
+            "sample_size": len(records),
+            "llm_valid_count": valid_cnt,
+            "llm_error_count": err_cnt,
+            "requested_models": sorted(requested_models),
+            "resolved_models": sorted(resolved_models),
+            "holdout_gate": {
+                "executed": full_gate.get("executed"),
+                "status": full_gate.get("gate"),
+                "holdout_summary": full_gate.get("holdout_summary"),
+                "checks": holdout_checks,
+            },
+            "records": records,
+            "evaluated_at": datetime.now(timezone.utc).isoformat(),
+        }

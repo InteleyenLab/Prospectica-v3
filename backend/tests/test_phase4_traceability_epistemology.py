@@ -279,4 +279,8 @@ def test_cofre_frozen_regression_traceability_and_epistemology(tmp_path: Path) -
     assert "Necesidad no resuelta atendida por COFRE" not in md
     assert "Resultados de Encuestas Reales" in md
     assert "Resultados de Respuestas Sintéticas" in md
-    assert "DENTRO" in md and "FUERA" in md
+    cal = out["manifest"].get("calibration_gate") or {}
+    checks = cal.get("checks") or []
+    assert checks and any(c.get("within_tolerance") for c in checks) and "DENTRO" in md
+    if any(not c.get("within_tolerance") for c in checks):
+        assert "FUERA" in md
