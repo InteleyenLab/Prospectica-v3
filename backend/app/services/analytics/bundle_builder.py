@@ -72,7 +72,12 @@ class AnalyticsBundleBuilder:
             opt_price = round(avg_gmv * (float(raw_opt) / 100.0), 2)
         else:
             opt_price = raw_opt
-        conv_prob = max(0.04, funnel_out.get("overall_awareness_to_adoption") or 0.08)
+        conv_raw = funnel_out.get("overall_awareness_to_adoption")
+        conv_prob = max(0.04, conv_raw or 0.08)
+        price_src = "observed_simulation" if (gg_opt or vw_opt) else (
+            "user_input" if (study_ctx or {}).get("reference_price_cop") else "model_default"
+        )
+        conv_src = "observed_simulation" if conv_raw else "model_default"
         finance_out = FunnelFinanceEngine().analyze(
             country_code=country_code,
             optimal_price_a=opt_price,
@@ -81,6 +86,9 @@ class AnalyticsBundleBuilder:
             unit_label=str((study_ctx or {}).get("unit_label") or "transacciones/mes"),
             unit_var_cost_cop=(study_ctx or {}).get("unit_var_cost_cop"),
             upsell_offer=(study_ctx or {}).get("upsell_offer"),
+            study_context=study_ctx,
+            price_source=price_src,
+            conversion_source=conv_src,
         )
 
         warnings = []
@@ -103,11 +111,22 @@ class AnalyticsBundleBuilder:
             "05": {"cx": cx_out, "qualitative_top_codes": qual_out.get("codebook", [])[:4]},
             "06": {"pricing": pricing_out},
             "07": {"funnel_and_cdj": funnel_out, "wilson_high_nps": stats_out.get("wilson_high_nps_rate")},
-            "08": {"codebook": qual_out.get("codebook"), "total_texts_indexed": qual_out.get("total_texts_indexed")},
+            "08": {
+                "codebook": qual_out.get("codebook"),
+                "total_texts_indexed": qual_out.get("total_texts_indexed"),
+                "reference_total_records": qual_out.get("reference_total_records"),
+                "corpus_coverage_pct": qual_out.get("corpus_coverage_pct"),
+                "reconciliation_by_table": qual_out.get("reconciliation_by_table"),
+            },
             "09": {"finance": finance_out},
             "10": {"regulatory_and_legal_warnings": finance_out["regulatory_and_legal_warnings"], "sensitivity": finance_out["sensitivity_analysis"]},
             "11": {"scenarios": finance_out["scenarios"], "optimal_price": opt_price, "warnings": warnings},
-            "12": {"data_audit": data.audit.to_dict(), "corpus_coverage_pct": qual_out.get("corpus_coverage_pct"), "hypothesis_tests": stats_out.get("hypothesis_tests")},
+            "12": {
+                "data_audit": data.audit.to_dict(),
+                "corpus_coverage_pct": qual_out.get("corpus_coverage_pct"),
+                "qualitative_reconciliation": qual_out.get("reconciliation_by_table"),
+                "hypothesis_tests": stats_out.get("hypothesis_tests"),
+            },
         }
 
         has_llm_agent = bool(data.survey_responses) and all(
@@ -208,7 +227,7 @@ class AnalyticsBundleBuilder:
                 "quarterly": finance["projection_24m"]["quarterly_m13_m24"],
             },
             "codebook_distribution": {
-                "title": "Frecuencia de Objeciones y Drivers (100% del Corpus)",
+                "title": f"Frecuencia de Objeciones y Drivers ({qual.get('corpus_coverage_pct', 0.0)}% del Corpus)",
                 "items": [{"name": c["label"], "value": c["mentions"]} for c in qual.get("codebook", [])],
             },
             "dofa_matrix": {

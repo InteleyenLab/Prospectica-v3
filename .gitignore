@@ -61,3 +61,6 @@ backend/uploads/
 
 # Docker 数据
 data/
+
+# Paquetes congelados de regresión local (SQLite / PDFs pesados)
+frozen_runs/

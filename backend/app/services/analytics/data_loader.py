@@ -23,6 +23,8 @@ class DataCoverageAudit:
     is_legacy: bool
     db_coverage_pct: float
     discarded_records_count: int = 0
+    all_tables_coverage_pct: float = 0.0
+    reconciliation: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -177,14 +179,71 @@ class DataLoader:
         quant_inds, gaps = self._load_quant_store(project_dir)
 
         completed_surveys = [s for s in surveys if s.get("status", "completed") == "completed"]
+        non_completed_reasons: Dict[str, int] = {}
+        for s in surveys:
+            st = str(s.get("status", "completed") or "completed").strip()
+            if st != "completed":
+                non_completed_reasons[f"status_{st}"] = non_completed_reasons.get(f"status_{st}", 0) + 1
+
         valid_events = [e for e in events if str(e.get("content_text") or "").strip()]
+        valid_wa = [w for w in wa if str(w.get("content_text") or "").strip() or str(w.get("audio_transcript") or "").strip()]
+        valid_fg = [f for f in fg if str(f.get("content_text") or "").strip()]
+        valid_media = [m for m in media if str(m.get("reaction_text") or "").strip()]
+
         total_agents_db = len(profiles)
         total_events_db = max(len(events), raw_legacy_lines)
         total_surveys_db = len(surveys)
         denom = total_agents_db + total_events_db + total_surveys_db
         numer = len(profiles) + len(valid_events) + len(completed_surveys)
         discarded = max(0, denom - numer)
-        cov = 100.0 if denom == 0 else round(100.0 * numer / denom, 2)
+        cov = 0.0 if denom == 0 else round(100.0 * numer / denom, 2)
+
+        all_denom = denom + len(wa) + len(fg) + len(media)
+        all_numer = numer + len(valid_wa) + len(valid_fg) + len(valid_media)
+        all_cov = 0.0 if all_denom == 0 else round(100.0 * all_numer / all_denom, 2)
+
+        def _table_row(received: int, included: int, reasons: Dict[str, int]) -> Dict[str, Any]:
+            excluded = max(0, received - included)
+            return {
+                "received": received,
+                "included": included,
+                "excluded": excluded,
+                "analyzed": included,
+                "coverage_pct": 0.0 if received == 0 else round(100.0 * included / received, 2),
+                "exclusion_reasons": reasons,
+            }
+
+        ev_excluded = max(0, total_events_db - len(valid_events))
+        reconciliation = {
+            "agents": _table_row(total_agents_db, len(profiles), {}),
+            "channel_events": _table_row(
+                total_events_db,
+                len(valid_events),
+                {"empty_or_unparsed": ev_excluded} if ev_excluded else {},
+            ),
+            "survey_responses": _table_row(total_surveys_db, len(completed_surveys), non_completed_reasons),
+            "whatsapp_sessions": _table_row(
+                len(wa),
+                len(valid_wa),
+                {"empty_text": len(wa) - len(valid_wa)} if len(wa) > len(valid_wa) else {},
+            ),
+            "focus_group_turns": _table_row(
+                len(fg),
+                len(valid_fg),
+                {"empty_text": len(fg) - len(valid_fg)} if len(fg) > len(valid_fg) else {},
+            ),
+            "media_exposures": _table_row(
+                len(media),
+                len(valid_media),
+                {"empty_text": len(media) - len(valid_media)} if len(media) > len(valid_media) else {},
+            ),
+            "core_tables": _table_row(denom, numer, {"discarded_core": discarded} if discarded else {}),
+            "all_tables": _table_row(
+                all_denom,
+                all_numer,
+                {"discarded_total": max(0, all_denom - all_numer)} if all_denom > all_numer else {},
+            ),
+        }
 
         audit = DataCoverageAudit(
             total_agents_db=total_agents_db,
@@ -199,6 +258,8 @@ class DataLoader:
             is_legacy=is_legacy,
             db_coverage_pct=cov,
             discarded_records_count=discarded,
+            all_tables_coverage_pct=all_cov,
+            reconciliation=reconciliation,
         )
 
         return LoadedSimulationData(

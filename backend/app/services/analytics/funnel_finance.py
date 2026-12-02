@@ -108,14 +108,26 @@ class FunnelFinanceEngine:
         upsell_offer: Optional[Dict[str, Any]] = None,
         monte_carlo_seed: int = 42,
         study_context: Optional[Dict[str, Any]] = None,
+        price_source: Optional[str] = None,
+        conversion_source: Optional[str] = None,
     ) -> Dict[str, Any]:
         pack = get_country_pack(country_code or "co")
         currency = pack.currency
-        bm_tpl = ((study_context or {}).get("business_model_template") or {}) if isinstance(study_context, dict) else {}
+        sctx_dict = study_context if isinstance(study_context, dict) else {}
+        bm_tpl = (sctx_dict.get("business_model_template") or {}) if sctx_dict else {}
         ticket_a_prob = float(optimal_price_a) if optimal_price_a and optimal_price_a > 0 else 50_000.0
+        opex_from_user = bool(bm_tpl.get("fixed_monthly_opex_cop") or sctx_dict.get("monthly_opex_cop"))
         if bm_tpl.get("fixed_monthly_opex_cop"):
             fixed_monthly_opex_cop = float(bm_tpl["fixed_monthly_opex_cop"])
+        elif not opex_from_user and abs(float(fixed_monthly_opex_cop) - 4_200_000.0) > 1e-6:
+            opex_from_user = True
+        churn_from_user = bm_tpl.get("monthly_churn") is not None
         base_churn = float(bm_tpl.get("monthly_churn", 0.08) or 0.08)
+        var_cost_from_user = bool(
+            (unit_var_cost_cop and float(unit_var_cost_cop) > 0)
+            or sctx_dict.get("unit_var_cost_cop")
+            or bm_tpl.get("unit_var_cost_pct") is not None
+        )
         base_var_cost_pct = float(bm_tpl.get("unit_var_cost_pct", 0.35) or 0.35)
         if bm_tpl.get("attach_rate") is not None:
             upsell_attach_override = float(bm_tpl["attach_rate"])
@@ -160,7 +172,9 @@ class FunnelFinanceEngine:
             unit=currency,
         )
 
-        upsell_price = float((upsell_offer or {}).get("price_cop") or round(ticket_a_prob * 2.5, 2))
+        raw_upsell_price = (upsell_offer or {}).get("price_cop") or (upsell_offer or {}).get("estimated_price_cop")
+        upsell_from_user = bool(raw_upsell_price and float(raw_upsell_price) > 0)
+        upsell_price = float(raw_upsell_price) if upsell_from_user else round(ticket_a_prob * 2.5, 2)
         upsell_var_cost = round(upsell_price * base_var_cost_pct, 2)
         upsell_margin = max(0.0, upsell_price - upsell_var_cost)
         attach_rate = upsell_attach_override if upsell_attach_override is not None else (0.18 if upsell_offer else 0.12)
@@ -232,6 +246,12 @@ class FunnelFinanceEngine:
         )
         growth_samples = self._triangular_ppf(u_corr[:, 7], 0.05, 0.11, 0.17)
 
+        leads_paths = np.zeros((mc_runs, 24), dtype=int)
+        cases_a_paths = np.zeros((mc_runs, 24), dtype=int)
+        cases_b_paths = np.zeros((mc_runs, 24), dtype=int)
+        rev_paths = np.zeros((mc_runs, 24), dtype=float)
+        mkt_paths = np.zeros((mc_runs, 24), dtype=float)
+        ebitda_paths = np.zeros((mc_runs, 24), dtype=float)
         cum_cash_paths = np.zeros((mc_runs, 24), dtype=float)
         rev_24m_samples = np.zeros(mc_runs, dtype=float)
         cases_24m_samples = np.zeros(mc_runs, dtype=float)
@@ -251,6 +271,13 @@ class FunnelFinanceEngine:
             var_m = cases_a_m * var_cost_vec + cases_b_m * upsell_var_cost
             ebitda_m = rev_m - mkt_m - var_m - opex_samples
             running_cash = running_cash + ebitda_m
+
+            leads_paths[:, m - 1] = leads_m.astype(int)
+            cases_a_paths[:, m - 1] = cases_a_m.astype(int)
+            cases_b_paths[:, m - 1] = cases_b_m.astype(int)
+            rev_paths[:, m - 1] = rev_m
+            mkt_paths[:, m - 1] = mkt_m
+            ebitda_paths[:, m - 1] = ebitda_m
             cum_cash_paths[:, m - 1] = running_cash
             rev_24m_samples += rev_m
             cases_24m_samples += cases_a_m
@@ -258,11 +285,11 @@ class FunnelFinanceEngine:
             be_month_samples[be_mask] = m
 
         ending_cash_arr = cum_cash_paths[:, -1]
-        p10_target = float(np.percentile(ending_cash_arr, 10))
-        p50_target = float(np.percentile(ending_cash_arr, 50))
-        p90_target = float(np.percentile(ending_cash_arr, 90))
+        p10_target, p50_target, p90_target = [
+            float(v) for v in np.percentile(ending_cash_arr, [10, 50, 90])
+        ]
 
-        # Derivar escenarios conservador / base / optimista directamente de P10 / P50 / P90 reales
+        # Derivar escenarios conservador / base / optimista directamente de la corrida Monte Carlo correspondiente (sin ruta paralela)
         scenario_summaries: List[Dict[str, Any]] = []
         base_monthly_details: List[Dict[str, Any]] = []
         monthly_rows: List[Dict[str, Any]] = []
@@ -280,6 +307,38 @@ class FunnelFinanceEngine:
             "churn": base_churn,
         }
 
+        def _extract_run_trajectory(run_idx: int) -> tuple[float, int, float, Optional[int], Optional[int], List[Dict[str, Any]]]:
+            monthly_details: List[Dict[str, Any]] = []
+            op_be_month: Optional[int] = None
+            for m_idx in range(24):
+                eb_val = round(float(ebitda_paths[run_idx, m_idx]), 2)
+                cc_val = round(float(cum_cash_paths[run_idx, m_idx]), 2)
+                if op_be_month is None and eb_val >= 0:
+                    op_be_month = m_idx + 1
+                monthly_details.append(
+                    {
+                        "month": m_idx + 1,
+                        "leads": int(leads_paths[run_idx, m_idx]),
+                        "cases_a": int(cases_a_paths[run_idx, m_idx]),
+                        "cases_b": int(cases_b_paths[run_idx, m_idx]),
+                        "revenue": round(float(rev_paths[run_idx, m_idx]), 2),
+                        "marketing_spend": round(float(mkt_paths[run_idx, m_idx]), 2),
+                        "ebitda": eb_val,
+                        "cumulative_cash": cc_val,
+                    }
+                )
+            cum_series = cum_cash_paths[run_idx, :]
+            cum_be_month: Optional[int] = None
+            if float(cum_series[-1]) >= 0:
+                for m_idx in range(24):
+                    if bool(np.all(cum_series[m_idx:] >= 0)):
+                        cum_be_month = m_idx + 1
+                        break
+            end_cash = round(float(cum_series[-1]), 2)
+            total_cases = int(np.sum(cases_a_paths[run_idx, :]))
+            total_rev = round(float(np.sum(rev_paths[run_idx, :])), 2)
+            return end_cash, total_cases, total_rev, op_be_month, cum_be_month, monthly_details
+
         for sc in self.SCENARIOS:
             target_val = {"conservador": p10_target, "base": p50_target, "optimista": p90_target}[sc["name"]]
             idx_rep = int(np.argmin(np.abs(ending_cash_arr - target_val)))
@@ -292,29 +351,19 @@ class FunnelFinanceEngine:
             sc_opex = float(opex_samples[idx_rep])
             sc_churn = float(churn_samples[idx_rep])
 
-            sc_cum, sc_cases_24m, sc_rev_24m, sc_be_month, sc_monthly_details = self._simulate_24m(
-                base_leads_m1=base_leads_m1,
-                growth_monthly=sc_growth,
-                eff_conv=sc_conv,
-                attach_rate=sc_attach,
-                ticket_prob=sc_ticket,
-                upsell_price=upsell_price,
-                eff_cpl=sc_cpl,
-                var_cost_prob=sc_var_cost,
-                upsell_var_cost=upsell_var_cost,
-                fixed_opex_prob=sc_opex,
-                monthly_churn=sc_churn,
-            )
+            sc_cum, sc_cases_24m, sc_rev_24m, sc_be_month, sc_cum_be_month, sc_monthly_details = _extract_run_trajectory(idx_rep)
 
             scenario_summaries.append(
                 {
                     "scenario": sc["name"],
                     "percentile": sc["percentile"],
                     "probability_pct": sc["probability_pct"],
+                    "run_index": idx_rep,
                     "total_cases_a_24m": sc_cases_24m,
-                    "total_revenue_24m": round(sc_rev_24m, 2),
-                    "ending_cumulative_cash": round(sc_cum, 2),
+                    "total_revenue_24m": sc_rev_24m,
+                    "ending_cumulative_cash": sc_cum,
                     "break_even_month": sc_be_month,
+                    "cumulative_break_even_month": sc_cum_be_month,
                 }
             )
 
@@ -483,6 +532,9 @@ class FunnelFinanceEngine:
 
         min_cash_p10 = float(np.percentile(np.min(cum_cash_paths, axis=1), 10))
         funding_need = round(max(0.0, -min_cash_p10) + 3.0 * fixed_opex.probable, 2)
+        rev_p10, rev_p50, rev_p90 = [float(v) for v in np.percentile(rev_24m_samples, [10, 50, 90])]
+        prob_neg_cash = round(float(np.mean(ending_cash_arr < 0)), 4)
+
         monte_carlo_summary = {
             "runs": mc_runs,
             "seed": seed_val,
@@ -502,17 +554,19 @@ class FunnelFinanceEngine:
                 "growth_vs_churn": -0.25,
             },
             "revenue_24m_percentiles": {
-                "p10": round(float(np.percentile(rev_24m_samples, 10)), 2),
-                "p50": round(float(np.percentile(rev_24m_samples, 50)), 2),
-                "p90": round(float(np.percentile(rev_24m_samples, 90)), 2),
+                "p10": round(rev_p10, 2),
+                "p50": round(rev_p50, 2),
+                "p90": round(rev_p90, 2),
             },
             "ending_cash_percentiles": {
                 "p10": round(p10_target, 2),
                 "p50": round(p50_target, 2),
                 "p90": round(p90_target, 2),
             },
+            "scenario_run_indices": {s["scenario"]: s["run_index"] for s in scenario_summaries},
             "prob_break_even_before_m24": round(float(np.mean(be_month_samples <= 24)), 4),
-            "prob_negative_ending_cash": round(float(np.mean(ending_cash_arr < 0)), 4),
+            "prob_negative_ending_cash": prob_neg_cash,
+            "prob_negative_cash": prob_neg_cash,
             "funding_need_cop": funding_need,
             "break_even_thresholds": {
                 "max_viable_cpa_cop": round(ltv_range.probable / 1.5, 2),
@@ -520,13 +574,149 @@ class FunnelFinanceEngine:
             },
         }
 
+        base_scenario = next(s for s in scenario_summaries if s["scenario"] == "base")
+        min_cash_row = min(base_monthly_details, key=lambda r: r["cumulative_cash"])
+        cac_and_margin = {
+            "primary_price_cop": round(ticket_a.probable, 2),
+            "variable_cost_service_a_cop": round(var_cost_a.probable, 2),
+            "first_order_contribution_margin_cop": first_order_mc,
+            "blended_contribution_margin_cop": round(contrib_margin.probable, 2),
+            "cac_cop": round(cpa.probable, 2),
+            "cac_exceeds_first_order_margin": cac_exceeds_first_mc,
+            "cac_payback_months": round(payback_months.probable, 2),
+            "payback_unit": "meses",
+            "payback_definition": (
+                f"Meses de margen de contribución recurrente ({monthly_repeat_rate}x/mes) "
+                "necesarios para recuperar el CAC probable (CPA = CPL / conversión)."
+            ),
+            "ltv_cop": round(ltv_range.probable, 2),
+            "ltv_cac_ratio": ltv_cac_prob,
+        }
+        monthly_operating_flow_summary = {
+            "definition": "Flujo operativo mensual (EBITDA = Ingresos - Marketing - Costos Variables - OPEX Fijo)",
+            "unit": f"{currency}/mes",
+            "m1_ebitda_cop": base_monthly_details[0]["ebitda"],
+            "m12_ebitda_cop": base_monthly_details[11]["ebitda"],
+            "m24_ebitda_cop": base_monthly_details[23]["ebitda"],
+            "min_monthly_ebitda_cop": min(r["ebitda"] for r in base_monthly_details),
+            "max_monthly_ebitda_cop": max(r["ebitda"] for r in base_monthly_details),
+        }
+        cumulative_cash_summary = {
+            "definition": "Saldo acumulado de caja desde Mes 1 hasta Mes 24 en la trayectoria base (P50)",
+            "unit": currency,
+            "m1_cash_cop": base_monthly_details[0]["cumulative_cash"],
+            "m12_cash_cop": base_monthly_details[11]["cumulative_cash"],
+            "m24_cash_cop": base_monthly_details[23]["cumulative_cash"],
+            "min_cash_month": int(min_cash_row["month"]),
+            "min_cash_cop": float(min_cash_row["cumulative_cash"]),
+        }
+        break_even_summary = {
+            "monthly_operating_units": int(break_even_cases.probable),
+            "monthly_operating_units_unit": clean_unit,
+            "monthly_operating_break_even_month": break_even_month,
+            "cumulative_cash_break_even_month": base_scenario["cumulative_break_even_month"],
+            "monthly_definition": (
+                f"Unidades mínimas mensuales ({clean_unit}) para que el margen de contribución cubra el OPEX fijo mensual."
+            ),
+            "cumulative_definition": (
+                "Primer mes de la trayectoria base (P50) desde el cual la caja acumulada es >= 0 "
+                "sin volver a caer en déficit (None si cierra M24 en negativo)."
+            ),
+        }
+
+        price_src_resolved = price_source or (
+            "observed_simulation" if (optimal_price_a and float(optimal_price_a) > 0) else "model_default"
+        )
+        conv_src_resolved = conversion_source or (
+            "user_input" if bm_tpl.get("conversion_rate") is not None else "model_default"
+        )
+        cpl_src = "user_input" if bm_tpl.get("cpl_cop") is not None else "model_default"
+        opex_src = "user_input" if opex_from_user else "model_default"
+        var_src = "user_input" if var_cost_from_user else "model_default"
+        recurrence_src = "user_input" if bm_tpl.get("monthly_repeat_rate") is not None else "model_default"
+        churn_src = "user_input" if churn_from_user else "model_default"
+        growth_src = "user_input" if bm_tpl.get("lead_growth_monthly") is not None else "model_default"
+        upsell_src = "user_input" if upsell_from_user else "model_default"
+
+        assumptions_provenance = [
+            {
+                "parameter": "precio_principal_cop",
+                "value": round(ticket_a.probable, 2),
+                "unit": currency,
+                "source_type": price_src_resolved,
+                "detail": "Óptimo económico de encuesta/econometría o referencia del proyecto.",
+            },
+            {
+                "parameter": "conversion_embudo",
+                "value": round(conv.probable, 4),
+                "unit": "ratio",
+                "source_type": conv_src_resolved,
+                "detail": "Tasa global de conversión descubrimiento -> adopción usada como mediana.",
+            },
+            {
+                "parameter": "cpl_referencia_cop",
+                "value": round(cpl.probable, 2),
+                "unit": f"{currency}/lead",
+                "source_type": cpl_src,
+                "detail": "Costo por lead parametrizado según banda de ticket.",
+            },
+            {
+                "parameter": "opex_fijo_mensual_cop",
+                "value": round(fixed_opex.probable, 2),
+                "unit": f"{currency}/mes",
+                "source_type": opex_src,
+                "detail": "Gasto operativo fijo mensual del estudio o valor base por defecto.",
+            },
+            {
+                "parameter": "costo_variable_unitario_cop",
+                "value": round(var_cost_a.probable, 2),
+                "unit": f"{currency}/unidad",
+                "source_type": var_src,
+                "detail": "Costo variable directo unitario o porcentaje paramétrico sobre ticket.",
+            },
+            {
+                "parameter": "recurrencia_mensual_esperada",
+                "value": round(monthly_repeat_rate, 2),
+                "unit": "x/mes",
+                "source_type": recurrence_src,
+                "detail": "Multiplicador de recompra mensual empleado para LTV y Payback.",
+            },
+            {
+                "parameter": "churn_mensual",
+                "value": round(base_churn, 4),
+                "unit": "ratio/mes",
+                "source_type": churn_src,
+                "detail": "Tasa mensual de pérdida de cohorte retenida.",
+            },
+            {
+                "parameter": "crecimiento_leads_mensual",
+                "value": 0.11,
+                "unit": "ratio/mes",
+                "source_type": growth_src,
+                "detail": "Tasa mensual de expansión de leads en simulación M1–M24 (triangular 5%/11%/17%).",
+            },
+            {
+                "parameter": "upsell_precio_cop",
+                "value": round(upsell_price, 2),
+                "unit": f"{currency} (attach {round(attach_rate * 100, 1)}%)",
+                "source_type": upsell_src,
+                "detail": "Precio de oferta complementaria y tasa de adopción adjunta.",
+            },
+        ]
+
         return {
             "status": "ok",
             "currency": currency,
             "financial_semaphore": financial_semaphore,
             "cac_exceeds_first_margin": cac_exceeds_first_mc,
+            "has_provenance": True,
             "has_proven_recurrence": has_proven_recurrence,
             "reconciliation_table": reconciliation_table,
+            "cac_and_margin": cac_and_margin,
+            "monthly_operating_flow_summary": monthly_operating_flow_summary,
+            "cumulative_cash_summary": cumulative_cash_summary,
+            "break_even_summary": break_even_summary,
+            "assumptions_provenance": assumptions_provenance,
             "monte_carlo": monte_carlo_summary,
             "unit_economics_ranges": {
                 "cpl": cpl.to_dict(),

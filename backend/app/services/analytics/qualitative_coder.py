@@ -18,58 +18,154 @@ CODEBOOK_RULES: List[tuple[str, str, re.Pattern[str]]] = [
 ]
 
 
+TEXT_UNIT_DEFINITION = (
+    "Unidad textual analizable = registro con texto no vacío en channel_events.content_text, "
+    "survey_responses.verbatim_response (solo status='completed'), whatsapp_sessions "
+    "(content_text o audio_transcript), focus_group_turns.content_text y media_exposures.reaction_text."
+)
+
+
 class QualitativeCoder:
-    """Indexa el 100% de textos en `channel_events`, `whatsapp_sessions`, `focus_group_turns` y `survey_responses`."""
+    """Indexa registros textuales trazables en 5 tablas con conciliación y cobertura real."""
 
     def analyze(self, data: LoadedSimulationData) -> Dict[str, Any]:
         corpus_items: List[Dict[str, Any]] = []
+        reconciliation_by_table: Dict[str, Dict[str, Any]] = {}
 
+        def _init_tbl(name: str, received: int) -> Dict[str, Any]:
+            row = {
+                "received": received,
+                "included": 0,
+                "excluded": 0,
+                "analyzed": 0,
+                "exclusion_reasons": {},
+            }
+            reconciliation_by_table[name] = row
+            return row
+
+        def _add_exclusion(tbl: Dict[str, Any], reason: str) -> None:
+            tbl["excluded"] += 1
+            reasons = tbl["exclusion_reasons"]
+            reasons[reason] = reasons.get(reason, 0) + 1
+
+        ev_tbl = _init_tbl("channel_events", len(data.channel_events))
         for ev in data.channel_events:
             txt = str(ev.get("content_text") or "").strip()
-            if txt:
-                corpus_items.append(
-                    {
-                        "source_table": "channel_events",
-                        "agent_id": ev.get("actor_agent_id", 0),
-                        "city": ev.get("city_name", "N/D"),
-                        "stratum": ev.get("stratum_code", "N/D"),
-                        "age": ev.get("age", "-"),
-                        "role": ev.get("dynamic_study_role", ev.get("action_type", "Ciudadano")),
-                        "channel": ev.get("channel_id", "desconocido"),
-                        "stance": ev.get("attitude_segment", "neutral"),
-                        "text": txt,
-                    }
-                )
+            if not txt:
+                _add_exclusion(ev_tbl, "empty_text")
+                continue
+            ev_tbl["included"] += 1
+            corpus_items.append(
+                {
+                    "source_table": "channel_events",
+                    "agent_id": ev.get("actor_agent_id", 0),
+                    "city": ev.get("city_name", "N/D"),
+                    "stratum": ev.get("stratum_code", "N/D"),
+                    "age": ev.get("age", "-"),
+                    "role": ev.get("dynamic_study_role", ev.get("action_type", "Ciudadano")),
+                    "channel": ev.get("channel_id", "desconocido"),
+                    "stance": ev.get("attitude_segment", "neutral"),
+                    "text": txt,
+                    "explicit_code": str(ev.get("objection_tag") or "").strip(),
+                }
+            )
+        ev_tbl["analyzed"] = ev_tbl["included"]
 
+        sr_tbl = _init_tbl("survey_responses", len(data.survey_responses))
         for r in data.survey_responses:
+            status_val = str(r.get("status", "completed") or "completed").strip()
+            if status_val != "completed":
+                _add_exclusion(sr_tbl, f"status_{status_val}")
+                continue
             txt = str(r.get("verbatim_response") or "").strip()
-            if txt:
-                corpus_items.append(
-                    {
-                        "source_table": "survey_responses",
-                        "agent_id": r.get("actor_agent_id") or r.get("respondent_id"),
-                        "city": r.get("city_name", "N/D"),
-                        "stratum": r.get("stratum_code", "N/D"),
-                        "age": r.get("age", "-"),
-                        "role": r.get("dynamic_study_role", "Respondente"),
-                        "channel": r.get("channel_origin", "structured_survey"),
-                        "stance": r.get("attitude_segment", "neutral"),
-                        "text": txt,
-                        "explicit_code": str(r.get("main_objection") or "").strip(),
-                    }
-                )
+            if not txt:
+                _add_exclusion(sr_tbl, "empty_verbatim")
+                continue
+            sr_tbl["included"] += 1
+            corpus_items.append(
+                {
+                    "source_table": "survey_responses",
+                    "agent_id": r.get("actor_agent_id") or r.get("respondent_id"),
+                    "city": r.get("city_name", "N/D"),
+                    "stratum": r.get("stratum_code", "N/D"),
+                    "age": r.get("age", "-"),
+                    "role": r.get("dynamic_study_role", "Respondente"),
+                    "channel": r.get("channel_origin", "structured_survey"),
+                    "stance": r.get("attitude_segment", "neutral"),
+                    "text": txt,
+                    "explicit_code": str(r.get("main_objection") or "").strip(),
+                }
+            )
+        sr_tbl["analyzed"] = sr_tbl["included"]
 
-        for ev in corpus_items:
-            if "explicit_code" not in ev:
-                ev["explicit_code"] = ""
+        wa_tbl = _init_tbl("whatsapp_sessions", len(data.whatsapp_sessions))
+        for w in data.whatsapp_sessions:
+            txt = str(w.get("content_text") or "").strip() or str(w.get("audio_transcript") or "").strip()
+            if not txt:
+                _add_exclusion(wa_tbl, "empty_text")
+                continue
+            wa_tbl["included"] += 1
+            corpus_items.append(
+                {
+                    "source_table": "whatsapp_sessions",
+                    "agent_id": w.get("actor_agent_id", 0),
+                    "city": w.get("city_name", "N/D"),
+                    "stratum": w.get("stratum_code", "N/D"),
+                    "age": "-",
+                    "role": w.get("message_role", "Participante"),
+                    "channel": "whatsapp_1on1",
+                    "stance": "neutral",
+                    "text": txt,
+                    "explicit_code": str(w.get("objection_tag") or "").strip(),
+                }
+            )
+        wa_tbl["analyzed"] = wa_tbl["included"]
 
-        # También considerar explicit_code proveniente de channel_events si existiera
-        idx_ev = 0
-        for ev in data.channel_events:
-            txt = str(ev.get("content_text") or "").strip()
-            if txt and idx_ev < len(corpus_items):
-                corpus_items[idx_ev]["explicit_code"] = str(ev.get("objection_tag") or "").strip()
-                idx_ev += 1
+        fg_tbl = _init_tbl("focus_group_turns", len(data.focus_group_turns))
+        for f in data.focus_group_turns:
+            txt = str(f.get("content_text") or "").strip()
+            if not txt:
+                _add_exclusion(fg_tbl, "empty_text")
+                continue
+            fg_tbl["included"] += 1
+            corpus_items.append(
+                {
+                    "source_table": "focus_group_turns",
+                    "agent_id": f.get("actor_agent_id", 0),
+                    "city": f.get("city_name", "N/D"),
+                    "stratum": f.get("stratum_code", "N/D"),
+                    "age": "-",
+                    "role": f.get("block_name", "FocusGroup"),
+                    "channel": "focus_group",
+                    "stance": f.get("attitude_segment", "neutral"),
+                    "text": txt,
+                    "explicit_code": str(f.get("objection_tag") or "").strip(),
+                }
+            )
+        fg_tbl["analyzed"] = fg_tbl["included"]
+
+        md_tbl = _init_tbl("media_exposures", len(data.media_exposures))
+        for m in data.media_exposures:
+            txt = str(m.get("reaction_text") or "").strip()
+            if not txt:
+                _add_exclusion(md_tbl, "empty_text")
+                continue
+            md_tbl["included"] += 1
+            corpus_items.append(
+                {
+                    "source_table": "media_exposures",
+                    "agent_id": m.get("actor_agent_id", 0),
+                    "city": m.get("city_name", "N/D"),
+                    "stratum": m.get("stratum_code", "N/D"),
+                    "age": "-",
+                    "role": m.get("piece_format", "Audiencia"),
+                    "channel": m.get("channel_id", "media"),
+                    "stance": "neutral",
+                    "text": txt,
+                    "explicit_code": "",
+                }
+            )
+        md_tbl["analyzed"] = md_tbl["included"]
 
         code_counts: Counter[str] = Counter()
         code_labels: Dict[str, str] = {code: label for code, label, _ in CODEBOOK_RULES}
@@ -115,7 +211,12 @@ class QualitativeCoder:
                         )
             item["codes"] = matched_codes
 
+        reference_total_records = sum(row["received"] for row in reconciliation_by_table.values())
         total_texts = len(corpus_items)
+        excluded_records = max(0, reference_total_records - total_texts)
+        corpus_coverage_pct = (
+            0.0 if reference_total_records == 0 else round(100.0 * total_texts / reference_total_records, 2)
+        )
         codebook = [
             {
                 "code": code,
@@ -130,7 +231,11 @@ class QualitativeCoder:
 
         return {
             "status": "ok",
+            "text_definition": TEXT_UNIT_DEFINITION,
+            "reference_total_records": reference_total_records,
             "total_texts_indexed": total_texts,
-            "corpus_coverage_pct": 100.0,
+            "excluded_records": excluded_records,
+            "corpus_coverage_pct": corpus_coverage_pct,
+            "reconciliation_by_table": reconciliation_by_table,
             "codebook": codebook,
         }

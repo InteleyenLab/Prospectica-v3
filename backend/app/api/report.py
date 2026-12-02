@@ -644,22 +644,29 @@ def download_report(report_id: str):
         download_filename = _resolve_download_filename(report)
         md_path = ReportManager._get_report_markdown_path(report_id)
         report_folder = Path(ReportManager._get_report_folder(report_id))
+        manifest_path = report_folder / "report_manifest.json"
+        manifest = (
+            json.loads(manifest_path.read_text(encoding="utf-8"))
+            if manifest_path.exists()
+            else {
+                "report_id": report_id,
+                "simulation_id": getattr(report, "simulation_id", ""),
+                "project_name": Path(download_filename).stem,
+                "project_slug": Path(download_filename).stem.replace(f"_{report_id}", ""),
+                "title": f"Estudio {report_id}",
+            }
+        )
+        vr_path = report_folder / "validation_report.json"
+        if vr_path.exists() and "validation_report" not in manifest:
+            manifest["validation_report"] = json.loads(vr_path.read_text(encoding="utf-8"))
+        vr = manifest.get("validation_report") or {}
+        is_blocked = (vr.get("can_publish") is False) or (str(vr.get("status") or "").upper() == "BLOCKED")
+        pub_header = "false" if is_blocked else "true"
+        status_header = str(vr.get("status") or ("BLOCKED" if is_blocked else "PASS"))
 
         if fmt in ("pdf", "pptx", "xlsx", "zip"):
             from ..services.report_exporters import export_pdf, export_pptx, export_xlsx, export_zip
 
-            manifest_path = report_folder / "report_manifest.json"
-            manifest = (
-                json.loads(manifest_path.read_text(encoding="utf-8"))
-                if manifest_path.exists()
-                else {
-                    "report_id": report_id,
-                    "simulation_id": getattr(report, "simulation_id", ""),
-                    "project_name": Path(download_filename).stem,
-                    "project_slug": Path(download_filename).stem.replace(f"_{report_id}", ""),
-                    "title": f"Estudio {report_id}",
-                }
-            )
             full_md = Path(md_path).read_text(encoding="utf-8") if os.path.exists(md_path) else (report.markdown_content or "")
             chapters_dir = report_folder / "chapters"
             chapters = []
@@ -681,8 +688,16 @@ def download_report(report_id: str):
                 out_file = export_xlsx(report_folder, manifest, bundle)
             else:
                 out_file = export_zip(report_folder, manifest, full_md, bundle, chapters)
-            return send_file(str(out_file), as_attachment=True, download_name=out_file.name)
-        
+            resp = send_file(str(out_file), as_attachment=True, download_name=out_file.name)
+            resp.headers["X-Report-Publishable"] = pub_header
+            resp.headers["X-Report-Validation-Status"] = status_header
+            return resp
+
+        md_download_name = (
+            f"{Path(download_filename).stem}_BORRADOR_BLOQUEADO.md"
+            if is_blocked
+            else download_filename
+        )
         if not os.path.exists(md_path):
             # 如果MD文件不存在，生成一个临时文件
             import tempfile
@@ -690,17 +705,23 @@ def download_report(report_id: str):
                 f.write(report.markdown_content or "")
                 temp_path = f.name
             
-            return send_file(
+            resp = send_file(
                 temp_path,
                 as_attachment=True,
-                download_name=download_filename
+                download_name=md_download_name
             )
+            resp.headers["X-Report-Publishable"] = pub_header
+            resp.headers["X-Report-Validation-Status"] = status_header
+            return resp
         
-        return send_file(
+        resp = send_file(
             md_path,
             as_attachment=True,
-            download_name=download_filename
+            download_name=md_download_name
         )
+        resp.headers["X-Report-Publishable"] = pub_header
+        resp.headers["X-Report-Validation-Status"] = status_header
+        return resp
         
     except Exception as e:
         logger.error(f"下载报告失败: {str(e)}")

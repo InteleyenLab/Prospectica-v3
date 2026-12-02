@@ -15,22 +15,55 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 
+def _is_blocked(manifest: Dict[str, Any]) -> bool:
+    vr = (manifest or {}).get("validation_report") or {}
+    if vr.get("can_publish") is False:
+        return True
+    return str(vr.get("status") or "").strip().upper() == "BLOCKED"
+
+
+def _blocked_suffix(manifest: Dict[str, Any]) -> str:
+    return "_BORRADOR_BLOQUEADO" if _is_blocked(manifest) else ""
+
+
 def export_pdf(report_dir: Path, manifest: Dict[str, Any], full_markdown: str) -> Path:
-    """Genera el entregable ejecutivo PDF."""
-    out_path = report_dir / f"{manifest.get('project_slug', 'proyecto')}_{manifest.get('report_id', 'report')}.pdf"
+    """Genera el entregable ejecutivo PDF (marcado como borrador si está bloqueado)."""
+    blocked = _is_blocked(manifest)
+    out_path = report_dir / f"{manifest.get('project_slug', 'proyecto')}_{manifest.get('report_id', 'report')}{_blocked_suffix(manifest)}.pdf"
     doc = SimpleDocTemplate(str(out_path), pagesize=LETTER)
     styles = getSampleStyleSheet()
     story = [
         Paragraph(str(manifest.get("title") or "Estudio de Mercado Prospéctica V3"), styles["Title"]),
         Spacer(1, 12),
     ]
+    if blocked:
+        vr = manifest.get("validation_report") or {}
+        blockers = vr.get("blocking_errors") or []
+        story.append(
+            Paragraph(
+                "<b>BORRADOR BLOQUEADO — NO USAR COMO INFORME FINAL</b> "
+                f"(estado={vr.get('status', 'BLOCKED')}, bloqueos={len(blockers)})",
+                styles["Heading2"],
+            )
+        )
+        for b in blockers[:12]:
+            safe_b = (
+                f"[{b.get('rule_id')}] campo={b.get('field', '-')} | "
+                f"esperado={b.get('expected', '-')} | causa={b.get('cause') or b.get('detail', '-')}"
+            ).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            story.append(Paragraph(safe_b, styles["BodyText"]))
+        story.append(Spacer(1, 10))
     for raw_line in (full_markdown or "").splitlines():
-        line = raw_line.strip()
+        line = raw_line.strip().replace("⚠️", "[AVISO]")
         if not line:
             story.append(Spacer(1, 6))
             continue
         safe = line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        if line.startswith("## "):
+        if line.startswith("#### "):
+            story.append(Paragraph(safe[5:], styles["Heading4"]))
+        elif line.startswith("### "):
+            story.append(Paragraph(safe[4:], styles["Heading3"]))
+        elif line.startswith("## "):
             story.append(Paragraph(safe[3:], styles["Heading2"]))
         elif line.startswith("# "):
             story.append(Paragraph(safe[2:], styles["Heading1"]))
@@ -42,10 +75,12 @@ def export_pdf(report_dir: Path, manifest: Dict[str, Any], full_markdown: str) -
 
 def export_pptx(report_dir: Path, manifest: Dict[str, Any], chapters: List[Dict[str, Any]]) -> Path:
     """Genera presentación ejecutiva PPTX."""
-    out_path = report_dir / f"{manifest.get('project_slug', 'proyecto')}_{manifest.get('report_id', 'report')}.pptx"
+    blocked = _is_blocked(manifest)
+    out_path = report_dir / f"{manifest.get('project_slug', 'proyecto')}_{manifest.get('report_id', 'report')}{_blocked_suffix(manifest)}.pptx"
     prs = Presentation()
     title_slide = prs.slides.add_slide(prs.slide_layouts[0])
-    title_slide.shapes.title.text = str(manifest.get("project_name") or "Prospéctica V3")
+    title_prefix = "[BORRADOR BLOQUEADO — NO PUBLICABLE] " if blocked else ""
+    title_slide.shapes.title.text = title_prefix + str(manifest.get("project_name") or "Prospéctica V3")
     title_slide.placeholders[1].text = str(manifest.get("title") or "Estudio de Inteligencia de Mercados")
 
     for ch in chapters:
@@ -65,16 +100,28 @@ def export_pptx(report_dir: Path, manifest: Dict[str, Any], chapters: List[Dict[
 
 def export_xlsx(report_dir: Path, manifest: Dict[str, Any], bundle: Dict[str, Any]) -> Path:
     """Genera libro Excel XLSX con datos cuantitativos, pricing, unidad económica y flujo M1–M24."""
-    out_path = report_dir / f"{manifest.get('project_slug', 'proyecto')}_{manifest.get('report_id', 'report')}.xlsx"
+    blocked = _is_blocked(manifest)
+    out_path = report_dir / f"{manifest.get('project_slug', 'proyecto')}_{manifest.get('report_id', 'report')}{_blocked_suffix(manifest)}.xlsx"
     wb = Workbook()
 
     ws = wb.active
     ws.title = "Resumen"
+    ws.append(["Estado Publicación", "BORRADOR BLOQUEADO — NO PUBLICABLE" if blocked else "APROBADO PARA PUBLICACIÓN"])
     ws.append(["Proyecto", manifest.get("project_name", "")])
     ws.append(["Report ID", manifest.get("report_id", "")])
     ws.append(["Simulation ID", manifest.get("simulation_id", "")])
     ws.append(["Version", manifest.get("version", "v3_18ch")])
     ws.append(["SHA-256", manifest.get("analytics_sha256", "")])
+    if blocked:
+        ws_blk = wb.create_sheet("Bloqueos_Validacion")
+        ws_blk.append(["Regla", "Campo", "Esperado", "Causa"])
+        for b in ((manifest.get("validation_report") or {}).get("blocking_errors") or []):
+            ws_blk.append([
+                b.get("rule_id", ""),
+                str(b.get("field", "")),
+                str(b.get("expected", "")),
+                str(b.get("cause") or b.get("detail", "")),
+            ])
 
     # TAM/SAM/SOM
     ws_tam = wb.create_sheet("TAM_SAM_SOM")
@@ -137,10 +184,25 @@ def export_zip(
     if not md_p.exists():
         md_p.write_text(full_markdown, encoding="utf-8")
 
-    zip_path = report_dir / f"{manifest.get('project_slug', 'proyecto')}_{manifest.get('report_id', 'report')}.zip"
+    blocked = _is_blocked(manifest)
+    zip_path = report_dir / f"{manifest.get('project_slug', 'proyecto')}_{manifest.get('report_id', 'report')}{_blocked_suffix(manifest)}.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for p in (md_p, pdf_p, pptx_p, xlsx_p, report_dir / "report_manifest.json", report_dir / "validation_report.json"):
             if p.exists():
                 zf.write(p, arcname=p.name)
         zf.writestr("analytics_bundle.json", json.dumps(bundle, ensure_ascii=False, indent=2))
+        if blocked:
+            zf.writestr(
+                "BLOCKED_STATUS.json",
+                json.dumps(
+                    {
+                        "can_publish": False,
+                        "status": "BLOCKED",
+                        "message": "BORRADOR BLOQUEADO — NO USAR COMO INFORME FINAL",
+                        "blocking_errors": (manifest.get("validation_report") or {}).get("blocking_errors") or [],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+            )
     return zip_path

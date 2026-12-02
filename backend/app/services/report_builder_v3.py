@@ -4,10 +4,81 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+_DANGLING_TAIL_WORDS = frozenset({
+    "a", "al", "con", "de", "del", "el", "en", "entre", "hacia",
+    "la", "las", "los", "o", "para", "por", "que", "se", "sin",
+    "sobre", "su", "sus", "un", "una", "unas", "unos", "y",
+})
+
+
+def _strip_accents_local(txt: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", txt or "") if not unicodedata.combining(c))
+
+
+def _clean_excerpt(text: str, max_len: int = 150) -> str:
+    """Normaliza y recorta texto sin cortar palabras ni dejar preposiciones colgantes."""
+    clean = re.sub(r"\s+", " ", (text or "").strip()).rstrip(".,;: ")
+    if not clean:
+        return ""
+    if len(clean) > max_len:
+        win = clean[: max_len + 1]
+        sent = max(win.rfind(". "), win.rfind("; "))
+        if sent >= max(24, int(max_len * 0.55)):
+            clean = win[:sent].strip(".,;: ")
+        else:
+            sp = win.rfind(" ")
+            clean = win[:sp].strip(".,;: ") if sp > 16 else clean[:max_len].strip(".,;: ")
+    words = clean.split()
+    while len(words) > 4 and _strip_accents_local(words[-1].lower().strip(".,;:()\"'")) in _DANGLING_TAIL_WORDS:
+        words.pop()
+    return " ".join(words).rstrip(".,;: ")
+
+
+def _resolve_git_commit() -> str:
+    """Resuelve el commit corto actual vía env, git CLI o lectura directa de .git/HEAD."""
+    env_c = os.environ.get("GIT_COMMIT", "").strip()
+    if env_c and env_c.lower() not in ("unknown", "none", "null"):
+        return env_c
+    repo_root = Path(__file__).resolve().parents[3]
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(repo_root),
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2,
+        ).strip()
+        if out and out.lower() != "unknown":
+            return out
+    except Exception:
+        pass
+    git_dir = repo_root / ".git"
+    head_file = git_dir / "HEAD"
+    try:
+        if head_file.exists():
+            head_txt = head_file.read_text(encoding="utf-8").strip()
+            if head_txt.startswith("ref:"):
+                ref_rel = head_txt.split(":", 1)[1].strip()
+                ref_file = git_dir / ref_rel
+                if ref_file.exists():
+                    return ref_file.read_text(encoding="utf-8").strip()[:7]
+                packed = git_dir / "packed-refs"
+                if packed.exists():
+                    for line in packed.read_text(encoding="utf-8").splitlines():
+                        if not line.startswith("#") and line.endswith(ref_rel):
+                            return line.split()[0][:7]
+            elif len(head_txt) >= 7:
+                return head_txt[:7]
+    except Exception:
+        pass
+    return "no_disponible"
 
 from ..config import Config
 from ..utils.logger import get_logger
@@ -181,6 +252,32 @@ class ReportBuilderV3:
         report_dir.mkdir(parents=True, exist_ok=True)
         chapters_dir.mkdir(parents=True, exist_ok=True)
 
+        git_commit = _resolve_git_commit()
+        generated_at_iso = datetime.now(timezone.utc).isoformat()
+        raw_conf = sctx.get("confirmed") is True
+        conf_by = str(sctx.get("confirmed_by") or "").strip()
+        conf_at = str(sctx.get("confirmed_at") or "").strip()
+        human_confirmed = (
+            raw_conf
+            and bool(conf_by)
+            and conf_by.lower() not in ("none", "null", "pendiente")
+            and bool(conf_at)
+            and conf_at.lower() not in ("none", "null", "pendiente")
+        )
+        provenance_metadata = {
+            "git_commit": git_commit,
+            "engine_version": "Prospéctica-V3.1",
+            "effective_mode": gen_mode,
+            "models_used": audit.get("models_used") or ["none"],
+            "monte_carlo_seed": mc.get("seed"),
+            "generated_at": generated_at_iso,
+            "analytics_bundle_id": str(bundle.get("simulation_id") or simulation_id),
+            "analytics_sha256": str(bundle.get("sha256_hash") or ""),
+            "human_confirmed": human_confirmed,
+            "confirmed_by": conf_by if human_confirmed else None,
+            "confirmed_at": conf_at if human_confirmed else None,
+        }
+
         chapters_out: List[Dict[str, Any]] = []
         watermark = "> ⚠️ **MARCA DE AGUA: SIMULACIÓN HEURÍSTICA — NO USAR PARA DECISIONES**\n\n" if is_heuristic else ""
         md_parts: List[str] = [
@@ -217,6 +314,7 @@ class ReportBuilderV3:
                 analyst_signature=analyst_signature,
                 bundle=bundle,
                 synth_tag=synth_tag,
+                provenance_metadata=provenance_metadata,
             )
             ch_key = f"ch{ch_num:02d}"
             charts_keys = {
@@ -286,15 +384,16 @@ class ReportBuilderV3:
             "summary": (
                 f"Estudio integral V3 de 18 capítulos — Confianza Grado {final_conf['grade']} · "
                 f"Veredicto: {verdict_info['verdict']} · "
-                f"Cobertura BD {audit.get('db_coverage_pct', 100.0)}%, {audit.get('surveys_analyzed', 0)} encuestas y {audit.get('events_analyzed', 0)} eventos."
+                f"Cobertura BD {audit.get('db_coverage_pct', 0.0)}%, {audit.get('surveys_analyzed', 0)} encuestas y {audit.get('events_analyzed', 0)} eventos."
             ),
             "confidence_grade": final_conf,
             "multicriteria_verdict": verdict_info,
             "calibration_gate": cal,
             "validation_report": validation,
             "analyst_signature": analyst_signature,
-            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_at": generated_at_iso,
             "analytics_sha256": bundle.get("sha256_hash", ""),
+            "provenance_metadata": provenance_metadata,
             "data_audit": audit,
             "charts_spec": bundle.get("charts_spec", {}),
             "warnings": bundle.get("warnings", []),
@@ -448,8 +547,19 @@ class ReportBuilderV3:
         bundle = kw["bundle"]
         synth_tag = kw.get("synth_tag", "[SINTÉTICO·DIRECCIONAL]")
 
-        offer_summary = str(sctx.get("offer_summary") or sctx.get("topic_short") or pname)
-        problem_stmt = str(sctx.get("problem_statement") or f"Necesidad no resuelta atendida por {pname}")
+        prov_meta = kw.get("provenance_metadata") or {}
+        offer_summary = _clean_excerpt(str(sctx.get("offer_summary") or sctx.get("topic_short") or pname), 150) or pname
+        raw_prob = str(sctx.get("problem_statement") or "").strip()
+        problem_stmt = (
+            _clean_excerpt(raw_prob, 220)
+            if raw_prob
+            else f"la fricción operativa principal declarada para {pname}"
+        )
+        problem_display = (
+            f"{problem_stmt} `[CLIENTE]`"
+            if raw_prob
+            else "No especificado explícitamente en el brief `[ASUMIDO]`"
+        )
         pay_mech = str(sctx.get("payment_mechanism") or bm.get("revenue_mechanism") or "esquema comercial estándar")
         trust_sigs = sctx.get("trust_signals") or ["soporte oportuno", "claridad de condiciones"]
         risks_dom = sctx.get("domain_risks") or ["fricción de adopción inicial", "sensibilidad al precio"]
@@ -468,43 +578,84 @@ class ReportBuilderV3:
         payback_m = float((ue.get("payback_months") or {}).get("probable", 0.0) or 0.0)
 
         if ch == 0:
-            gen_mode = str(bundle.get("generation_mode") or audit.get("generation_mode") or "heuristic")
-            git_commit = os.environ.get("GIT_COMMIT", "").strip()
-            if not git_commit or git_commit == "unknown":
-                try:
-                    git_commit = subprocess.check_output(
-                        ["git", "rev-parse", "--short", "HEAD"],
-                        cwd=os.path.dirname(__file__),
-                        stderr=subprocess.DEVNULL,
-                        text=True,
-                        timeout=2,
-                    ).strip()
-                except Exception:
-                    git_commit = "unknown"
+            gen_mode = str(prov_meta.get("effective_mode") or bundle.get("generation_mode") or audit.get("generation_mode") or "heuristic")
+            git_commit = str(prov_meta.get("git_commit") or _resolve_git_commit())
+            models_used = prov_meta.get("models_used") or audit.get("models_used") or ["none"]
+            models_txt = ", ".join(str(m) for m in models_used)
+            mc_seed_txt = prov_meta.get("monte_carlo_seed") if prov_meta.get("monte_carlo_seed") is not None else mc.get("seed", "N/D")
+            gen_date_txt = str(prov_meta.get("generated_at") or datetime.now(timezone.utc).isoformat())
+            bundle_id_txt = str(prov_meta.get("analytics_bundle_id") or bundle.get("simulation_id") or "")
+            human_conf_txt = (
+                f"Sí (`{prov_meta.get('confirmed_by')}`, `{prov_meta.get('confirmed_at')}`) `[OBSERVADO]`"
+                if prov_meta.get("human_confirmed")
+                else "Sin confirmación humana registrada `[ASUMIDO]`"
+            )
             heuristic_warn = (
                 "> ⚠️ **MARCA DE AGUA: SIMULACIÓN HEURÍSTICA — NO USAR PARA DECISIONES**\n\n"
                 if gen_mode != "llm_agent"
                 else ""
             )
+            rec_map = audit.get("reconciliation") or {}
+            rec_labels = (
+                ("agents", "Agentes / Perfiles"),
+                ("channel_events", "Eventos multicanal (`channel_events`)"),
+                ("survey_responses", "Encuestas (`survey_responses`)"),
+                ("whatsapp_sessions", "Sesiones WhatsApp (`whatsapp_sessions`)"),
+                ("focus_group_turns", "Turnos Focus Group (`focus_group_turns`)"),
+                ("media_exposures", "Exposiciones media (`media_exposures`)"),
+                ("all_tables", "**Total Consolidado (6 tablas)**"),
+            )
+            if rec_map:
+                rec_rows = "\n".join(
+                    f"| {label} | `{rec_map[key].get('received', 0)}` | `{rec_map[key].get('included', 0)}` | "
+                    f"`{rec_map[key].get('excluded', 0)}` | `{rec_map[key].get('analyzed', 0)}` | `{rec_map[key].get('coverage_pct', 0.0)}%` |"
+                    for key, label in rec_labels
+                    if key in rec_map
+                )
+            else:
+                ag_rec = int(audit.get("total_agents_db", audit.get("agents_analyzed", 0)) or 0)
+                ev_rec = int(audit.get("total_events_db", audit.get("events_analyzed", 0)) or 0)
+                sr_rec = int(audit.get("total_surveys_db", audit.get("surveys_analyzed", 0)) or 0)
+                ag_an = int(audit.get("agents_analyzed", 0) or 0)
+                ev_an = int(audit.get("events_analyzed", 0) or 0)
+                sr_an = int(audit.get("surveys_analyzed", 0) or 0)
+                rec_rows = (
+                    f"| Agentes / Perfiles | `{ag_rec}` | `{ag_an}` | `{max(0, ag_rec - ag_an)}` | `{ag_an}` | `{audit.get('db_coverage_pct', 0.0)}%` |\n"
+                    f"| Eventos multicanal | `{ev_rec}` | `{ev_an}` | `{max(0, ev_rec - ev_an)}` | `{ev_an}` | `-` |\n"
+                    f"| Encuestas | `{sr_rec}` | `{sr_an}` | `{max(0, sr_rec - sr_an)}` | `{sr_an}` | `-` |"
+                )
             return (
                 heuristic_warn
                 + f"> {SYNTHETIC_DISCLOSURE_NOTICE}\n\n"
                 f"El presente estudio evalúa la propuesta **{pname}** (`{sctx.get('sector', 'servicios')}`) sobre el mercado objetivo "
-                f"en `{sctx.get('geographic_scope', 'Colombia')}`. Toda cifra generada por los agentes sintéticos se marca explícitamente "
-                f"como `{synth_tag}`, toda fórmula económica determinística como `[CALCULADO]`, toda estimación sin captura de origen como "
-                "`[SUPUESTO]` y cualquier dato aportado por el cliente en el brief como `[CLIENTE]`.\n\n"
+                f"en `{sctx.get('geographic_scope', 'Colombia')}`. Toda cifra generada por simulación conserva etiqueta explícita.\n\n"
+                "### Clasificación Epistemológica de Cifras\n"
+                "| Etiqueta | Significado | Fuente verificable |\n|---|---|---|\n"
+                "| `[OBSERVADO]` | Dato empírico primario o fuente oficial capturada con hash SHA-256 | Lote real en campo / snapshot verificado |\n"
+                "| `[ESTIMADO]` | Indicador calculado determinísticamente o inferido estadísticamente (`[CALCULADO]`) | Fórmulas auditables sobre datos registrados |\n"
+                "| `[ASUMIDO]` | Supuesto paramétrico o entrada del brief sin verificación empírica (`[SUPUESTO]` / `[CLIENTE]`) | Configuración inicial / entrada de usuario |\n"
+                f"| `[SIMULADO]` | Comportamiento, puntaje o verbatim generado por agentes sintéticos (`{synth_tag}`) | Simulación computacional (no encuestas humanas) |\n\n"
                 "| Campo de Transparencia | Detalle |\n|---|---|\n"
                 f"| Proyecto evaluado | **{pname}** `[CLIENTE]` |\n"
                 f"| Alcance y oferta base | {offer_summary} `[CLIENTE]` |\n"
-                f"| Versión del motor | `Prospéctica-V3.1` (`{git_commit}`) |\n"
-                f"| Modo de generación primaria | `{gen_mode}` |\n"
-                f"| Naturaleza de datos simulados | Agentes sintéticos (`{gen_mode}`, no encuestas humanas reales) |\n"
-                f"| Cobertura de Base de Datos | {audit.get('db_coverage_pct', 100.0)}% (`surveys={audit.get('surveys_analyzed', 0)}`, `events={audit.get('events_analyzed', 0)}`) `[CALCULADO]` |\n"
-                f"| Estado Gate de Calibración | `{cal.get('gate', 'NO_EJECUTADO')}` (anclas verificadas: `{cal.get('verified_anchors_count', 0)}`) |\n"
+                f"| Versión del motor | `Prospéctica-V3.1` (Commit Git: `{git_commit}`) |\n"
+                f"| Modo efectivo | `{gen_mode}` |\n"
+                f"| Modelo(s) usado(s) | `{models_txt}` |\n"
+                f"| Semilla Monte Carlo | `{mc_seed_txt}` |\n"
+                f"| Fecha de generación (UTC) | `{gen_date_txt}` |\n"
+                f"| Paquete analítico (ID) | `{bundle_id_txt}` |\n"
+                f"| Confirmación humana verificada | {human_conf_txt} |\n"
+                f"| Naturaleza de datos simulados | Agentes sintéticos (`{gen_mode}`, no encuestas humanas reales) `[SIMULADO]` |\n"
+                f"| Cobertura de Base de Datos | {audit.get('db_coverage_pct', 0.0)}% (`surveys={audit.get('surveys_analyzed', 0)}/{audit.get('total_surveys_db', audit.get('surveys_analyzed', 0))}`, `events={audit.get('events_analyzed', 0)}/{audit.get('total_events_db', audit.get('events_analyzed', 0))}`) `[ESTIMADO]` |\n"
+                f"| Cobertura Corpus Textual | {qual.get('corpus_coverage_pct', 0.0)}% (`{qual.get('total_texts_indexed', 0)}/{qual.get('reference_total_records', qual.get('total_texts_indexed', 0))}`) `[ESTIMADO]` |\n"
+                f"| Estado Gate de Calibración | `{cal.get('gate', 'NO_EJECUTADO')}` (verificadas: `{cal.get('verified_anchors_count', 0)}` / `{cal.get('anchors_count', 40)}`, sector/geo: `{cal.get('sector_geo_anchors', 0)}`) |\n"
                 f"| Hash SHA-256 de analítica | `{bundle.get('sha256_hash', '')}` |\n\n"
+                "### Conciliación de Registros Fuente vs. Analizados\n"
+                "| Tabla / Fuente | Recibidos | Incluidos | Excluidos | Analizados | Cobertura |\n|---|---|---|---|---|---|\n"
+                f"{rec_rows}\n\n"
                 f"### Alcance Metodológico y Reglas de Lectura para {pname}\n"
                 f"Este informe para **{pname}** (`{sctx.get('sector', 'servicios')}` en `{sctx.get('geographic_scope', 'Colombia')}`) "
-                f"permite contrastar la viabilidad de `{offer_summary[:90]}` alrededor de **COP {int(opt_p):,}** bajo `{pay_mech}`, "
+                f"permite contrastar la viabilidad de `{_clean_excerpt(offer_summary, 95)}` alrededor de **COP {int(opt_p):,}** bajo `{pay_mech}`, "
                 f"identificando rangos financieros (`LTV/CAC {ltv_cac:.2f}x`, `P50 COP {int(cash_p50):,}`) y barreras como `{top_cb.get('label')}` "
                 f"antes de ejecutar los experimentos reales del Capítulo 17 (grado de confianza `{conf.get('grade', 'D')}`)."
             )
@@ -535,14 +686,19 @@ class ReportBuilderV3:
         if ch == 2:
             risk_bullets = "\n".join(f"- **Riesgo de dominio {i+1}:** {r} `[CLIENTE]`" for i, r in enumerate(risks_dom))
             trust_bullets = "\n".join(f"- **Señal de confianza {i+1}:** {t} `[CLIENTE]`" for i, t in enumerate(trust_sigs))
+            conf_line = (
+                f"Confirmada por `{prov_meta.get('confirmed_by')}` el `{prov_meta.get('confirmed_at')}` `[OBSERVADO]`"
+                if prov_meta.get("human_confirmed")
+                else "Sin confirmación humana registrada (pendiente de revisión y firma) `[ASUMIDO]`"
+            )
             return (
                 f"### Brief Estructurado y Modelo de Negocio de {pname}\n"
-                f"- **Problema central atendido:** {problem_stmt} `[CLIENTE]`\n"
+                f"- **Problema central atendido:** {problem_display}\n"
                 f"- **Solución / Oferta:** {offer_summary} `[CLIENTE]`\n"
                 f"- **Sector:** {sctx.get('sector', 'servicios')} | **Alcance Geográfico:** {sctx.get('geographic_scope', 'Nacional')} `[CLIENTE]`\n"
                 f"- **Mecanismo de Ingreso:** `{bm.get('revenue_mechanism', 'tarifa_fija')}` | **Quién paga:** {bm.get('who_pays', 'Usuario final')} `[CLIENTE]`\n"
                 f"- **Esquema de cobro evaluado:** {pay_mech} `[CLIENTE]`\n"
-                f"- **Confirmación Humana:** `{bool(sctx.get('confirmed', False))}` (confirmado por `{sctx.get('confirmed_by', 'pendiente')}`)\n\n"
+                f"- **Confirmación Humana:** {conf_line}\n\n"
                 "### Señales de Confianza y Riesgos Declarados\n"
                 f"{trust_bullets}\n{risk_bullets}\n\n"
                 "### Hipótesis Falsables del Estudio (H1–H3)\n"
@@ -751,9 +907,13 @@ class ReportBuilderV3:
                 if len(quotes_blocks) >= 8:
                     break
             quotes_md = "\n\n".join(quotes_blocks) or f"> Sin citas verbatim registradas para {pname}."
+            qual_cov = qual.get("corpus_coverage_pct", 0.0)
+            qual_ref = qual.get("reference_total_records", qual.get("total_texts_indexed", 0))
+            qual_def = qual.get("text_definition") or "Unidad textual analizable = registro con texto no vacío."
             return (
-                f"### Análisis Cualitativo del 100% del Corpus — {pname}\n"
-                f"En **{pname}** (`{sctx.get('sector', 'servicios')}`) se indexaron **{qual.get('total_texts_indexed', 0)}** textos (`corpus_coverage_pct = {qual.get('corpus_coverage_pct', 100.0)}%`), "
+                f"### Análisis Cualitativo del Corpus ({qual_cov}% de registros fuente) — {pname}\n"
+                f"En **{pname}** (`{sctx.get('sector', 'servicios')}`) se indexaron **{qual.get('total_texts_indexed', 0)}** textos válidos "
+                f"de **{qual_ref}** registros fuente (`corpus_coverage_pct = {qual_cov}%`; definición: *{qual_def}*), "
                 f"emergiendo **{top_cb.get('label')}** (`{top_cb.get('share_of_corpus_pct', 0)}%`) y **{second_cb.get('label')}** como fricciones dominantes de `{offer_summary[:85]}`.\n\n"
                 "| Código | Categoría Emergente | Menciones | % del Corpus |\n|---|---|---|---|\n"
                 f"{cb_rows}\n\n"
@@ -769,26 +929,60 @@ class ReportBuilderV3:
                 f"COP {int(r.get('ebitda', 0)):,} | COP {int(r.get('cumulative_cash', 0)):,} |"
                 for r in m_rows[:24]
             ) or "| M01 | 0 | 0 | COP 0 | COP 0 | COP 0 | COP 0 |"
+            cac_m = finance.get("cac_and_margin") or {}
+            op_sum = finance.get("monthly_operating_flow_summary") or {}
+            cum_sum = finance.get("cumulative_cash_summary") or {}
+            be_sum = finance.get("break_even_summary") or {}
+            prov_list = finance.get("assumptions_provenance") or []
+            src_labels = {
+                "user_input": "Dato del usuario",
+                "observed_simulation": "Observado en simulación",
+                "model_default": "Supuesto por defecto",
+            }
+            prov_rows = "\n".join(
+                f"| `{p.get('parameter')}` | `{p.get('value')}` | {p.get('unit')} | `{src_labels.get(p.get('source_type'), p.get('source_type'))}` |"
+                for p in prov_list
+            ) or "| `precio_principal_cop` | `0` | COP | `Supuesto por defecto` |"
+            be_units = be_sum.get("monthly_operating_units") or int((ue.get("break_even_cases") or {}).get("probable") or 0)
+            be_units_unit = be_sum.get("monthly_operating_units_unit") or (ue.get("break_even_cases") or {}).get("unit") or "unidades/mes"
+            be_op_m = be_sum.get("monthly_operating_break_even_month") or ue.get("break_even_month_base") or "No alcanzado (M1-M24)"
+            be_cum_m = be_sum.get("cumulative_cash_break_even_month") or "No alcanzado (M1-M24)"
             return (
                 f"### Economía Unitaria y Flujo Mensual Base (M1–M24) — {pname}\n"
+                f"#### 1. Margen y Recuperación de CAC\n"
+                f"- **Margen contribución 1.ª orden:** `COP {int(cac_m.get('first_order_contribution_margin_cop') or 0):,}` | "
+                f"**Margen combinado:** `COP {int(cac_m.get('blended_contribution_margin_cop') or (ue.get('contribution_margin_blended') or {}).get('probable') or 0):,}` `[CALCULADO]`\n"
                 f"- **LTV probable:** `COP {int((ue.get('ltv') or {}).get('probable') or 0):,}` | **CAC (CPA) probable:** `COP {int((ue.get('cpa') or {}).get('probable') or 0):,}` `[CALCULADO]`\n"
-                f"- **LTV/CAC probable:** `{ltv_cac:.2f}x` | **Payback probable:** `{payback_m:.1f}` meses | **Punto de equilibrio:** `{int((ue.get('break_even_cases') or {}).get('probable') or 0)}` unidades/mes `[CALCULADO]`\n"
-                f"- **Recurrence / LTV:** `has_proven_recurrence={bool(finance.get('has_proven_recurrence'))}`; si CAC supera margen inicial, la recuperación depende de la retención multi-mes explicada.\n\n"
-                "| Mes | Leads | Unidades Base | Ingresos | Marketing | EBITDA | Caja Acumulada |\n|---|---|---|---|---|---|---|\n"
+                f"- **LTV/CAC probable:** `{ltv_cac:.2f}x` | **Recuperación de CAC (Payback):** `{payback_m:.1f}` meses (`{cac_m.get('payback_definition') or 'CPA / margen recurrente mensual'}`) `[CALCULADO]`\n"
+                f"- **Recurrencia / LTV:** `has_proven_recurrence={bool(finance.get('has_proven_recurrence'))}`; si CAC supera margen inicial, la recuperación depende de la retención multi-mes explicada.\n\n"
+                f"#### 2. Flujo Operativo Mensual vs. Caja Acumulada vs. Punto de Equilibrio\n"
+                f"- **Flujo Operativo Mensual (EBITDA):** M1 `COP {int(op_sum.get('m1_ebitda_cop') or 0):,}` · "
+                f"M12 `COP {int(op_sum.get('m12_ebitda_cop') or 0):,}` · M24 `COP {int(op_sum.get('m24_ebitda_cop') or 0):,}` ({op_sum.get('unit', 'COP/mes')})\n"
+                f"- **Caja Acumulada (Trayectoria Base P50):** M1 `COP {int(cum_sum.get('m1_cash_cop') or 0):,}` · "
+                f"M12 `COP {int(cum_sum.get('m12_cash_cop') or 0):,}` · M24 `COP {int(cum_sum.get('m24_cash_cop') or 0):,}` "
+                f"(valle máximo en Mes {cum_sum.get('min_cash_month', '-')}: `COP {int(cum_sum.get('min_cash_cop') or 0):,}`)\n"
+                f"- **Equilibrio Operativo Mensual:** `{be_units}` `{be_units_unit}` (alcanzado en mes: `{be_op_m}`)\n"
+                f"- **Equilibrio de Caja Acumulada:** mes `{be_cum_m}` (`{be_sum.get('cumulative_definition') or 'primer mes con saldo acumulado >= 0 sin recaída'}`)\n\n"
+                "### Procedencia de Supuestos Financieros\n"
+                "| Parámetro | Valor Base | Unidad | Origen |\n|---|---|---|---|\n"
+                f"{prov_rows}\n\n"
+                "### Flujo Mensual M1–M24 (Trayectoria Base P50 Monte Carlo)\n"
+                "| Mes | Leads | Unidades Base | Ingresos | Marketing | EBITDA (Flujo Operativo) | Caja Acumulada |\n|---|---|---|---|---|---|---|\n"
                 f"{flow_rows}"
             )
 
         if ch == 13:
             rev = mc.get("revenue_24m_percentiles") or {}
             cash = mc.get("ending_cash_percentiles") or {}
+            prob_neg_mc = float(mc.get("prob_negative_ending_cash", mc.get("prob_negative_cash", 0.0)) or 0.0) * 100.0
             sens = finance.get("sensitivity_analysis") or []
             sens_rows = "\n".join(
                 f"| {s.get('shock_name')} | {s.get('impact_factor')}x | COP {int(s.get('estimated_24m_cash', 0)):,} | {s.get('severity')} |"
                 for s in sens
             ) or "| Sin choques | 1.0x | COP 0 | media |"
             scen_rows = "\n".join(
-                f"| {sc.get('scenario')} (P{sc.get('percentile', '-')}) | {sc.get('probability_pct', 0)}% | "
-                f"COP {int(sc.get('total_revenue_24m', 0)):,} | COP {int(sc.get('ending_cumulative_cash', 0)):,} | {sc.get('break_even_month') or 'N/A'} |"
+                f"| {sc.get('scenario')} (P{sc.get('percentile', '-')}, corrida #{sc.get('run_index', '-')}) | {sc.get('probability_pct', 0)}% | "
+                f"COP {int(sc.get('total_revenue_24m', 0)):,} | COP {int(sc.get('ending_cumulative_cash', 0)):,} | {sc.get('break_even_month') or 'N/A'} | {sc.get('cumulative_break_even_month') or 'N/A'} |"
                 for sc in (finance.get("scenarios") or [])
             )
             return (
@@ -797,32 +991,48 @@ class ReportBuilderV3:
                 f"- **Variables muestreadas conjuntamente:** `{', '.join(mc.get('sampled_variables') or ['cpl', 'conv_rate', 'avg_ticket_cop', 'opex'])}`\n"
                 f"- **Ingresos 24m (P10 / P50 / P90):** `COP {int(rev.get('p10', 0)):,}` / `COP {int(rev.get('p50', 0)):,}` / `COP {int(rev.get('p90', 0)):,}`\n"
                 f"- **Caja final 24m (P10 / P50 / P90):** `COP {int(cash.get('p10', 0)):,}` / `COP {int(cash.get('p50', 0)):,}` / `COP {int(cash.get('p90', 0)):,}`\n"
+                f"- **Probabilidad de caja final negativa (24m):** `{prob_neg_mc:.1f}%` `[CALCULADO]`\n"
                 f"- **Necesidad máxima de capital de trabajo:** `COP {int(mc.get('funding_need_cop', 0)):,}` `[CALCULADO]`\n\n"
-                "| Escenario | Probabilidad | Ingresos 24m | Caja Acumulada 24m | Mes Equilibrio |\n|---|---|---|---|---|\n"
+                "| Escenario (Percentil · Corrida MC) | Probabilidad | Ingresos 24m | Caja Acumulada 24m | Equil. Operativo (Mes) | Equil. Caja Acum. (Mes) |\n|---|---|---|---|---|---|\n"
                 f"{scen_rows}\n\n"
-                "### Sensibilidad Determinística (Reejecución Completa 24 Meses)\n"
+                "### Sensibilidad Determinística (Desde Trayectoria Base P50)\n"
                 "| Choque Aplicado | Factor | Caja Acumulada 24m Resultante | Severidad |\n|---|---|---|---|\n"
                 f"{sens_rows}"
             )
 
         if ch == 14:
-            real_txt = (
-                f"Datos reales cargados (`n={real_batch.get('real_trials')}`, tasa posterior `{real_batch.get('posterior_rate')}`) `[REAL]`."
+            real_section = (
+                f"- **Estado:** Lote real cargado y trazado (`n={real_batch.get('real_trials')}`, conversiones=`{real_batch.get('real_conversions', 'N/D')}`, "
+                f"tasa posterior=`{real_batch.get('posterior_rate')}`, fecha=`{real_batch.get('uploaded_at', 'registrada')}`) `[OBSERVADO]`."
                 if real_batch
-                else f"Sin lote real cargado aún; estimación sujeta a verificación de campo `{synth_tag}`."
+                else "- **Estado:** `0` encuestas reales cargadas en este corte (sin datos primarios `[OBSERVADO]` en campo aún)."
             )
+            gen_mode_c14 = str(prov_meta.get("effective_mode") or bundle.get("generation_mode") or audit.get("generation_mode") or "heuristic")
+            models_c14 = ", ".join(str(m) for m in (prov_meta.get("models_used") or audit.get("models_used") or ["none"]))
             checks = cal.get("checks") or []
+            within_n = sum(1 for c in checks if c.get("within_tolerance") is True)
+            out_n = sum(1 for c in checks if c.get("within_tolerance") is False)
             chk_rows = "\n".join(
-                f"| {c.get('anchor_id')} | {c.get('metric')} | {c.get('anchor_value')} | {c.get('simulated_value')} | {c.get('gap_pp')} pp |"
-                for c in checks[:15]
-            ) or "| ANC-000 | Gate cerrado o sin anclas verificadas con captura en disco | N/D | N/D | `PENDIENTE` |"
+                f"| {c.get('anchor_id')} | {c.get('metric')} | {c.get('anchor_value')} | {c.get('simulated_value')} | "
+                f"{c.get('gap_pp')} pp | {c.get('tolerance_pp', 'N/D')} pp | "
+                f"{'DENTRO' if c.get('within_tolerance') else 'FUERA'} |"
+                for c in checks[:16]
+            ) or "| ANC-000 | Gate cerrado o sin anclas verificadas con captura en disco | N/D | N/D | `PENDIENTE` | `N/D` | `NO_EJECUTADO` |"
             return (
                 f"### Calibración Empírica, Estabilidad de Réplicas y Datos Reales — {pname}\n"
-                f"- **Gate de Calibración Colombia:** **{cal.get('gate', 'NO_EJECUTADO')}** "
-                f"(anclas en banco: `{cal.get('anchors_count', 40)}`, verificadas: `{cal.get('verified_anchors_count', 0)}`, sector/geo: `{cal.get('sector_geo_anchors', 0)}`)\n"
-                f"- **Brecha media absoluta:** `{cal.get('mean_absolute_gap_pp', 'N/D')} pp`\n"
-                f"- **Recalibración Bayesiana:** {real_txt}\n\n"
-                "| ID Ancla | Indicador | Valor Real | Medición Cohorte | Brecha (pp) |\n|---|---|---|---|---|\n"
+                "#### 1. Separación Encuestas Reales vs. Respuestas Sintéticas\n"
+                "**Resultados de Encuestas Reales (`[OBSERVADO]`):**\n"
+                f"{real_section}\n\n"
+                "**Resultados de Respuestas Sintéticas (`[SIMULADO]`):**\n"
+                f"- **Muestra analizada:** `{audit.get('surveys_analyzed', 0)}` respuestas sintéticas y `{audit.get('events_analyzed', 0)}` eventos multicanal "
+                f"(modo `{gen_mode_c14}`, modelo(s) `{models_c14}`, `{synth_tag}`). No equivalen a encuestas humanas reales.\n\n"
+                "#### 2. Alcance y Resultado del Gate de Calibración Empírica\n"
+                f"- **Estado del Gate:** **{cal.get('gate', 'NO_EJECUTADO')}**\n"
+                f"- **Cobertura de anclas:** `{cal.get('verified_anchors_count', 0)}` verificadas de `{cal.get('anchors_count', 40)}` en banco "
+                f"| **Pertinencia sector/geografía:** `{cal.get('sector_geo_anchors', 0)}` anclas pertinentes.\n"
+                f"- **Desempeño frente a tolerancias:** `{within_n}` dentro de tolerancia · `{out_n}` fuera de tolerancia "
+                f"| **Brecha media absoluta:** `{cal.get('mean_absolute_gap_pp', 'N/D')} pp`.\n\n"
+                "| ID Ancla | Indicador | Valor Real `[OBSERVADO]` | Medición Cohorte `[SIMULADO]` | Brecha (pp) | Tolerancia (pp) | Estado |\n|---|---|---|---|---|---|---|\n"
                 f"{chk_rows}"
             )
 
@@ -908,8 +1118,14 @@ class ReportBuilderV3:
 
         sector = str(sctx.get("sector") or "servicios")
         geo = str(sctx.get("geographic_scope") or "Colombia")
-        offer_summary = str(sctx.get("offer_summary") or sctx.get("topic_short") or pname)
-        problem_stmt = str(sctx.get("problem_statement") or f"Necesidad no resuelta atendida por {pname}")
+        prov_meta = kw.get("provenance_metadata") or {}
+        offer_summary = _clean_excerpt(str(sctx.get("offer_summary") or sctx.get("topic_short") or pname), 150) or pname
+        raw_prob_ext = str(sctx.get("problem_statement") or "").strip()
+        problem_stmt = (
+            _clean_excerpt(raw_prob_ext, 150)
+            if raw_prob_ext
+            else f"la fricción operativa principal declarada para {pname}"
+        )
         pay_mech = str(sctx.get("payment_mechanism") or bm.get("revenue_mechanism") or "esquema comercial estándar")
         trust_sigs = sctx.get("trust_signals") or ["soporte oportuno", "claridad de condiciones"]
         risks_dom = sctx.get("domain_risks") or ["fricción de adopción inicial", "sensibilidad al precio"]
@@ -926,13 +1142,29 @@ class ReportBuilderV3:
         cash_p90 = float((mc.get("ending_cash_percentiles") or {}).get("p90", 0.0) or 0.0)
         ltv_cac = float((ue.get("ltv_cac_ratio") or {}).get("probable", 0.0) or 0.0)
         payback_m = float((ue.get("payback_months") or {}).get("probable", 0.0) or 0.0)
-        prob_neg = float(mc.get("prob_negative_cash") or 0.0) * 100.0
-        m_rows = finance.get("monthly_projection_24m") or []
+        prob_neg = float(mc.get("prob_negative_ending_cash", mc.get("prob_negative_cash", 0.0)) or 0.0) * 100.0
+        m_rows = (finance.get("projection_24m") or {}).get("monthly_m1_m24") or finance.get("monthly_projection_24m") or []
         m24 = m_rows[-1] if m_rows else {"cumulative_cash": 0, "ebitda": 0, "revenue": 0, "cases_a": 0, "cases_b": 0}
         competitors = comp if isinstance(comp, list) else (comp.get("competitors") or [] if isinstance(comp, dict) else [])
         comp_names = ", ".join(str(c.get("name", "Competidor") if isinstance(c, dict) else c) for c in competitors[:3]) or "actores incumbentes del sector"
-        top_seg = (cx.get("segments") or [{}])[0]
-        wilson = stats.get("wilson_high_nps_rate") or {}
+        top_seg = (cx.get("segments") or [None])[0]
+        if not isinstance(top_seg, dict) or not top_seg:
+            seg_ct = (stats.get("crosstabs") or {}).get("attitude_segment") or (stats.get("crosstabs") or {}).get("stratum_code") or {}
+            total_seg_n = sum(int((v or {}).get("n", 0) or 0) for v in seg_ct.values())
+            if seg_ct and total_seg_n > 0:
+                best_k, best_v = max(seg_ct.items(), key=lambda kv: int((kv[1] or {}).get("n", 0) or 0))
+                best_n = int((best_v or {}).get("n", 0) or 0)
+                top_seg = {
+                    "segment": str(best_k),
+                    "n": best_n,
+                    "share_pct": round(100.0 * best_n / total_seg_n, 1),
+                }
+            else:
+                top_seg = {}
+        wilson = dict(stats.get("wilson_high_nps_rate") or {})
+        w_low = float(wilson.get("ci_95_low", wilson.get("ci_low", 0.0)) or 0.0)
+        w_high = float(wilson.get("ci_95_high", wilson.get("ci_high", 0.0)) or 0.0)
+        w_n = int(wilson.get("n") if wilson.get("n") is not None else (stats.get("n_completed") or audit.get("surveys_analyzed") or 0))
 
         analyses: Dict[int, str] = {
             0: (
@@ -1001,7 +1233,7 @@ class ReportBuilderV3:
             ),
             6: (
                 f"#### Lectura Estadística de Heterogeneidad y Control de Riesgos para {pname}\n"
-                f"El intervalo de Wilson 95% de **{pname}** (`[{wilson.get('ci_low', 0)*100:.1f}%, {wilson.get('ci_high', 0)*100:.1f}%]`, `n={wilson.get('n', 0)}`) "
+                f"El intervalo de Wilson 95% de **{pname}** (`[{w_low*100:.1f}%, {w_high*100:.1f}%]`, `n={w_n}`) "
                 f"y los contrastes por `{top_seg.get('segment', 'segmentos prioritarios')}` en `{geo}` (`{sector}`, `{synth_tag}`) muestran que **{pname}** "
                 f"debe focalizar mensajes en torno a `{trust_sigs[0]}` y `{top_cb.get('label')}` durante las entrevistas reales del Experimento E2. "
                 f"Con `{audit.get('surveys_analyzed', 0)}` encuestas válidas y `{audit.get('events_analyzed', 0)}` interacciones sobre `{offer_summary[:85]}`, "

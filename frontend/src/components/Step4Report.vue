@@ -13,34 +13,56 @@
               <span v-if="reportManifest?.confidence_grade?.grade" class="report-id" style="background:#0f172a;color:#fff;padding:2px 8px;border-radius:4px;">
                 Confianza: Grado {{ reportManifest.confidence_grade.grade }}
               </span>
-              <span v-if="reportManifest?.validation_report?.status" class="report-id" style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:4px;">
-                Validación V-01..45: {{ reportManifest.validation_report.status }}
+              <span
+                v-if="currentValidationReport?.status"
+                class="report-id"
+                :style="{
+                  background: isReportBlocked ? '#dc2626' : '#16a34a',
+                  color: '#fff',
+                  padding: '2px 8px',
+                  borderRadius: '4px'
+                }"
+              >
+                Validación V-01..52: {{ isReportBlocked ? 'BLOQUEADO (Borrador)' : currentValidationReport.status }}
               </span>
               <span class="report-id" style="background:#1e293b;color:#f8fafc;padding:2px 8px;border-radius:4px;">
                 Modo: {{ generationMode }}
               </span>
               <div class="report-export-actions" v-if="reportOutline">
-                <button class="export-btn" @click="downloadReportPdf" title="Descargar informe en PDF">
+                <button
+                  class="export-btn"
+                  :style="isReportBlocked ? { background: '#b91c1c', borderColor: '#991b1b' } : {}"
+                  @click="downloadReportPdf"
+                  :title="isReportBlocked ? 'Descargar borrador bloqueado en PDF (no publicable)' : 'Descargar informe en PDF'"
+                >
                   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
                     <line x1="12" y1="15" x2="12" y2="3"></line>
                   </svg>
-                  Descargar PDF
+                  {{ isReportBlocked ? 'Descargar Borrador PDF (Bloqueado)' : 'Descargar PDF' }}
                 </button>
-                <button class="export-btn export-btn-secondary" @click="downloadReportMd" title="Descargar archivo Markdown">
-                  Descargar MD
+                <button class="export-btn export-btn-secondary" @click="downloadReportMd" :title="isReportBlocked ? 'Descargar borrador Markdown' : 'Descargar archivo Markdown'">
+                  {{ isReportBlocked ? 'Borrador MD' : 'Descargar MD' }}
                 </button>
-                <button class="export-btn export-btn-secondary" @click="downloadFormat('pptx')" title="Descargar presentación PPTX">
-                  PPTX
+                <button class="export-btn export-btn-secondary" @click="downloadFormat('pptx')" :title="isReportBlocked ? 'Descargar borrador PPTX' : 'Descargar presentación PPTX'">
+                  {{ isReportBlocked ? 'PPTX (Borrador)' : 'PPTX' }}
                 </button>
-                <button class="export-btn export-btn-secondary" @click="downloadFormat('xlsx')" title="Descargar Excel XLSX">
-                  XLSX
+                <button class="export-btn export-btn-secondary" @click="downloadFormat('xlsx')" :title="isReportBlocked ? 'Descargar borrador XLSX' : 'Descargar Excel XLSX'">
+                  {{ isReportBlocked ? 'XLSX (Borrador)' : 'XLSX' }}
                 </button>
-                <button class="export-btn export-btn-secondary" @click="downloadFormat('zip')" title="Descargar paquete completo ZIP">
-                  ZIP
+                <button class="export-btn export-btn-secondary" @click="downloadFormat('zip')" :title="isReportBlocked ? 'Descargar paquete borrador ZIP' : 'Descargar paquete completo ZIP'">
+                  {{ isReportBlocked ? 'ZIP (Borrador)' : 'ZIP' }}
                 </button>
               </div>
+            </div>
+            <div
+              v-if="isReportBlocked"
+              class="v3-blocked-banner"
+              style="margin:10px 0;padding:10px 14px;background:#fef2f2;border:1px solid #ef4444;border-left:4px solid #dc2626;border-radius:6px;color:#7f1d1d;font-size:13px;"
+            >
+              <strong>INFORME BLOQUEADO PARA PUBLICACIÓN ({{ currentValidationReport?.blocking_count ?? 0 }} errores bloqueantes):</strong>
+              Este documento es un <strong>borrador no publicable</strong>. No debe usarse como informe final ni para decisiones comerciales hasta resolver los bloqueos en <em>Gobernanza y Auditoría V3</em>.
             </div>
             <h1 class="main-title">{{ reportOutline.title }}</h1>
             <p class="sub-title">{{ reportOutline.summary }}</p>
@@ -102,15 +124,25 @@
                   <span>Advertencias: {{ currentValidationReport.warning_count ?? 0 }}</span>
                 </div>
                 <div v-if="currentValidationReport?.blocking_errors?.length" class="v3-gov-list">
-                  <div class="v3-gov-list-title">Reglas en BLOQUEO:</div>
+                  <div class="v3-gov-list-title">Errores bloqueantes (impiden publicación):</div>
                   <div v-for="rule in currentValidationReport.blocking_errors" :key="rule.rule_id" class="v3-rule-item is-blocker">
-                    <span class="mono">{{ rule.rule_id }}</span> [{{ rule.category }}] — {{ rule.message }}
+                    <span class="mono">{{ rule.rule_id }}</span> [{{ rule.family || rule.category || 'Regla' }}] — {{ rule.detail || rule.message }}
+                    <div v-if="rule.field || rule.cause" style="font-size:11px;margin-top:2px;opacity:0.9;">
+                      <span v-if="rule.field"><strong>Campo:</strong> <code>{{ rule.field }}</code></span>
+                      <span v-if="rule.expected"> · <strong>Esperado:</strong> {{ rule.expected }}</span>
+                      <span v-if="rule.cause"> · <strong>Causa:</strong> {{ rule.cause }}</span>
+                    </div>
                   </div>
                 </div>
-                <div v-if="currentValidationReport?.warnings?.length" class="v3-gov-list">
-                  <div class="v3-gov-list-title">Advertencias:</div>
-                  <div v-for="rule in currentValidationReport.warnings" :key="rule.rule_id" class="v3-rule-item is-warning">
-                    <span class="mono">{{ rule.rule_id }}</span> [{{ rule.category }}] — {{ rule.message }}
+                <div v-if="methodologicalWarnings.length" class="v3-gov-list">
+                  <div class="v3-gov-list-title">Advertencias metodológicas (no bloqueantes):</div>
+                  <div v-for="rule in methodologicalWarnings" :key="rule.rule_id" class="v3-rule-item is-warning">
+                    <span class="mono">{{ rule.rule_id }}</span> [{{ rule.family || rule.category || 'Regla' }}] — {{ rule.detail || rule.message }}
+                    <div v-if="rule.field || rule.cause" style="font-size:11px;margin-top:2px;opacity:0.9;">
+                      <span v-if="rule.field"><strong>Campo:</strong> <code>{{ rule.field }}</code></span>
+                      <span v-if="rule.expected"> · <strong>Esperado:</strong> {{ rule.expected }}</span>
+                      <span v-if="rule.cause"> · <strong>Causa:</strong> {{ rule.cause }}</span>
+                    </div>
                   </div>
                 </div>
                 <div v-if="!currentValidationReport" class="v3-gov-empty">
@@ -264,6 +296,14 @@
             </div>
             <div class="header-divider"></div>
           </div>
+
+          <LiveProgressBar
+            v-if="reportOutline && !isComplete"
+            :progress="reportGenerationProgress"
+            :active="true"
+            :label="`Generando informe · Capítulo ${Object.keys(generatedSections).length}/${reportOutline.sections?.length || 18}`"
+            :detail="currentSectionIndex ? `Redactando sección ${currentSectionIndex}...` : 'Ensamblando reporte V3...'"
+          />
 
           <!-- Tablero ECharts (ReportAgentV2 / analytics_bundle.json) -->
           <div v-if="hasEchartsSpec" class="echarts-dashboard-grid">
@@ -682,6 +722,7 @@ import GaborGrangerChart from './charts/GaborGrangerChart.vue'
 import FunnelChart from './charts/FunnelChart.vue'
 import DistributionChart from './charts/DistributionChart.vue'
 import DofaMatrix from './charts/DofaMatrix.vue'
+import LiveProgressBar from './LiveProgressBar.vue'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -729,6 +770,11 @@ const expandedContent = ref(new Set())
 const expandedLogs = ref(new Set())
 const collapsedSections = ref(new Set())
 const isComplete = ref(false)
+const reportGenerationProgress = computed(() => {
+  const total = reportOutline.value?.sections?.length || 18
+  const done = Object.keys(generatedSections.value || {}).length
+  return Math.round((done / Math.max(1, total)) * 100)
+})
 const startTime = ref(null)
 const leftPanel = ref(null)
 const rightPanel = ref(null)
@@ -765,6 +811,16 @@ const realDataForm = reactive({
 const generationMode = computed(() => reportManifest.value?.generation_mode || 'llm_agent')
 const chartsSpec = computed(() => reportManifest.value?.charts_spec || {})
 const currentValidationReport = computed(() => liveValidationReport.value || reportManifest.value?.validation_report || null)
+const isReportBlocked = computed(() => {
+  const vr = currentValidationReport.value
+  if (!vr) return false
+  if (vr.can_publish === false) return true
+  return String(vr.status || '').toUpperCase() === 'BLOCKED'
+})
+const methodologicalWarnings = computed(() => {
+  const vr = currentValidationReport.value
+  return vr?.methodological_warnings || vr?.warnings || []
+})
 
 const resolveProjectId = async () => {
   if (reportManifest.value?.project_id) {

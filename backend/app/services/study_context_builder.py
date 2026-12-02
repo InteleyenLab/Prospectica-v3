@@ -860,13 +860,68 @@ def _extract_prices_and_ladder(
     return strict_ladder, ref_price
 
 
+_DANGLING_STOPWORDS = frozenset({
+    "a", "al", "con", "de", "del", "el", "en", "entre", "hacia",
+    "la", "las", "los", "o", "para", "por", "que", "se", "sin",
+    "sobre", "su", "sus", "un", "una", "unas", "unos", "y",
+})
+
+
+def _smart_truncate(text: str, max_len: int) -> str:
+    """Recorta texto en límite de oración o palabra sin dejar preposiciones ni artículos colgantes."""
+    clean = re.sub(r"\s+", " ", (text or "").strip())
+    if not clean:
+        return ""
+    if len(clean) <= max_len:
+        candidate = clean.rstrip(".,;: ")
+    else:
+        window = clean[: max_len + 1]
+        # Preferir fin de oración si conserva al menos la mitad del presupuesto
+        sent_pos = max(window.rfind(". "), window.rfind("; "))
+        if sent_pos >= max(30, int(max_len * 0.55)):
+            candidate = window[:sent_pos].strip(".,;: ")
+        else:
+            last_space = window.rfind(" ")
+            candidate = window[:last_space].strip(".,;: ") if last_space > 20 else clean[:max_len].strip(".,;: ")
+    words = candidate.split()
+    while len(words) > 4 and _strip_accents(words[-1].lower().strip(".,;:()\"'")) in _DANGLING_STOPWORDS:
+        words.pop()
+    return " ".join(words).rstrip(".,;: ")
+
+
+def _extract_problem_statement(extracted_text: str, simulation_requirement: str, project_name: str) -> Optional[str]:
+    """Extrae el dolor o problema central declarado en el brief/documentos sin inventar placeholders."""
+    req_lines = _strip_doc_noise_lines(simulation_requirement)
+    doc_lines = _strip_doc_noise_lines(extracted_text)
+    labeled_prob = re.compile(
+        r"(?i)^(?:problema(?:\s+central|\s+que\s+resuelve)?|dolor(?:\s+principal)?|necesidad(?:\s+atendida)?|fricción\s+principal)\s*:\s*(.+)$"
+    )
+    for raw_line in req_lines + doc_lines:
+        line = re.sub(r"^#+\s*", "", raw_line or "").strip()
+        m = labeled_prob.match(line)
+        if m:
+            prob = _smart_truncate(m.group(1), 220)
+            if len(prob) >= 15:
+                return prob
+    # Buscar frase con "pierden", "temor a", "desconfianza", "problema", "dificultad", "riesgo de"
+    for raw_line in req_lines + doc_lines[:60]:
+        line = re.sub(r"^#+\s*", "", raw_line or "").strip()
+        low = _strip_accents(line).lower()
+        if any(tok in low for tok in ("desconfianza", "temor a", "riesgo de estafa", "fraude", "dificultad para", "falta de garantia", "problema de")):
+            if 25 <= len(line) <= 280 and not is_placeholder_project_name(line[:40]):
+                return _smart_truncate(line, 220)
+    return None
+
+
 def _extract_value_proposition(extracted_text: str, simulation_requirement: str, project_name: str) -> Tuple[str, str]:
     """Extrae una propuesta de valor y un resumen conciso de oferta sin ruido del prompt."""
     doc_lines = _strip_doc_noise_lines(extracted_text)
     req_lines = _strip_doc_noise_lines(simulation_requirement)
 
     def _clean_vp_line(text: str) -> str:
-        return re.sub(r"^#+\s*", "", text or "").strip()
+        cleaned = re.sub(r"^#+\s*", "", text or "").strip()
+        cleaned = re.sub(r"(?i)^(?:descripci[oó]n\s+del\s+producto|resumen\s+ejecutivo)\s*:\s*", "", cleaned).strip()
+        return cleaned
 
     # 1. Buscar etiquetas explícitas ("Qué hace:", "Propuesta de valor:", "Concepto del negocio:", "Resumen ejecutivo:")
     labeled_vp = re.compile(
@@ -878,16 +933,16 @@ def _extract_value_proposition(extracted_text: str, simulation_requirement: str,
         if m:
             vp = _clean_vp_line(m.group(1))
             if len(vp) >= 20 and not is_placeholder_project_name(vp[:40]):
-                return vp[:280], vp[:135].rstrip(".,;:")
+                return _smart_truncate(vp, 280), _smart_truncate(vp, 150)
 
     # 2. Oración definicional del proyecto o servicio
-    for raw_line in doc_lines[:80]:
+    for raw_line in req_lines[:20] + doc_lines[:80]:
         line = _clean_vp_line(raw_line)
         if is_placeholder_project_name(line[:50]):
             continue
         low = _strip_accents(line).lower()
         if any(w in low for w in ("es la capa", "es una aplicacion", "es una plataforma", "es un servicio", "es una tienda", "es una miscelanea", "organiza cada", "orienta, asesora", "servicio especializado", "ofrece ")):
-            return line[:280], line[:135].rstrip(".,;:")
+            return _smart_truncate(line, 280), _smart_truncate(line, 150)
 
     # 3. Primera línea descriptiva limpia del requirement o del documento
     for raw_line in req_lines + doc_lines[:40]:
@@ -898,10 +953,10 @@ def _extract_value_proposition(extracted_text: str, simulation_requirement: str,
         if is_placeholder_project_name(line[:50]):
             continue
         if 25 <= len(line) <= 260:
-            return line[:280], line[:135].rstrip(".,;:")
+            return _smart_truncate(line, 280), _smart_truncate(line, 150)
 
     fallback = f"Propuesta de valor de {project_name} orientada al mercado colombiano."
-    return fallback, fallback[:135]
+    return fallback, fallback[:150]
 
 
 def _extract_upsell_offer(combined_text: str, sector: str, reference_price: int) -> Optional[Dict[str, Any]]:
@@ -1173,10 +1228,10 @@ def _enrich_with_llm(base_ctx: Dict[str, Any], extracted_text: str, simulation_r
     updated = dict(base_ctx)
     vp = parsed.get("value_proposition")
     if isinstance(vp, str) and len(vp.strip()) >= 20 and not is_placeholder_project_name(vp[:45]):
-        updated["value_proposition"] = vp.strip()[:280]
+        updated["value_proposition"] = _smart_truncate(vp, 280)
     osumm = parsed.get("offer_summary")
     if isinstance(osumm, str) and len(osumm.strip()) >= 15 and not is_placeholder_project_name(osumm[:45]):
-        updated["offer_summary"] = osumm.strip()[:140]
+        updated["offer_summary"] = _smart_truncate(osumm, 150)
     for list_key in ("target_roles", "competitors", "key_risks_objections"):
         val = parsed.get(list_key)
         if isinstance(val, list):
@@ -1254,6 +1309,7 @@ def extract_and_build_study_context(
     geographic_scope = _detect_geographic_scope(combined_text)
     business_model = _detect_business_model(combined_text, sector, geographic_scope)
     value_proposition, offer_summary = _extract_value_proposition(extracted_text, simulation_requirement, project_name)
+    problem_statement = _extract_problem_statement(extracted_text, simulation_requirement, project_name)
 
     price_ladder_cop, reference_price_cop = _extract_prices_and_ladder(
         combined_text=combined_text,
@@ -1330,6 +1386,7 @@ def extract_and_build_study_context(
         "city_cap": 0.35,
         "survey_mode": "llm_agent",
         "survey_sample_size": 60,
+        "problem_statement": problem_statement,
         "value_proposition": value_proposition,
         "offer_summary": offer_summary,
         "price_ladder_cop": [int(p) for p in price_ladder_cop],

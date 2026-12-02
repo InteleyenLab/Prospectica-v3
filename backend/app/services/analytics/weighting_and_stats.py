@@ -177,10 +177,23 @@ class WeightingAndStatsEngine:
 
     def analyze(self, survey_responses: List[Dict[str, Any]]) -> Dict[str, Any]:
         completed = [r for r in survey_responses if r.get("status", "completed") == "completed"]
+        sample_reconciliation = {
+            "received": len(survey_responses),
+            "included_completed": len(completed),
+            "excluded_non_completed": len(survey_responses) - len(completed),
+        }
         if not completed:
             return {
                 "status": "not_applicable_legacy",
                 "n_completed": 0,
+                "sample_reconciliation": sample_reconciliation,
+                "wilson_high_nps_rate": {
+                    "n": 0,
+                    "successes": 0,
+                    "rate": 0.0,
+                    "ci_95_low": 0.0,
+                    "ci_95_high": 0.0,
+                },
                 "weights_summary": {},
                 "crosstabs": {},
                 "hypothesis_tests": {},
@@ -235,7 +248,10 @@ class WeightingAndStatsEngine:
         return {
             "status": "ok",
             "n_completed": int(len(df)),
+            "sample_reconciliation": sample_reconciliation,
             "wilson_high_nps_rate": {
+                "n": int(len(df)),
+                "successes": int(promoters),
                 "rate": round(promoters / len(df), 4),
                 "ci_95_low": round(ci_low, 4),
                 "ci_95_high": round(ci_high, 4),
