@@ -73,6 +73,26 @@ Se ejecutó `LLMCalibrationHoldoutRunner().run(sample_size=24, seed=2026)` contr
   - `ANC-028` (Smartphone adultos): target `94.6%` vs LLM `100.0%` -> brecha **5.40 pp** (OK)
 
 ### Limitación honesta de la corrida LLM `n=24`
-1. En una muestra de 24 agentes repartida entre 12 ciudades, **Cali tuvo solo 2 registros y Barranquilla solo 2 registros**; al estar por debajo del umbral `>= 5` de `AnchorProbe`, ambas anclas se midieron contra el agregado nacional de los 24 registros (`37.5%`), mostrando la necesidad de muestras mayores (`>= 10–15` por ciudad específica) cuando se validen anclas regionales en `llm_agent`.
+1. En una muestra de 24 agentes repartida entre 12 ciudades, **Cali tuvo solo 2 registros y Barranquilla solo 2 registros**; al estar por debajo del umbral `>= 5`, el comportamiento antiguo caía al agregado nacional (`37.5%`). **Corregido en esta actualización:** `AnchorProbe.measure_with_uncertainty` ahora **falla cerrado (`unmeasured=True`, `simulated_value=None`)** si una ancla requiere ciudad específica y la submuestra local es menor al umbral, prohibiendo comparar Cali/Barranquilla contra el promedio nacional e impidiendo que el gate quede `APROBADO`.
 2. Con `LLM_MODEL_NAME=auto`, FreeLLMAPI enrutó a 3 familias heterogéneas (`qwen`, `nemotron`, `gpt-oss-safeguard`), introduciendo variabilidad adicional y requiriendo reintentos de truncamiento (`finish_reason=length`) en 9 llamadas antes de converger en JSON válido; para evaluaciones repetibles se recomienda fijar un modelo único cuando no se use router libre.
 3. Esta calibración valida **atributos demográficos, laborales y de digitalización contra las 16 anclas verificadas**. No sustituye el **backtesting histórico de negocios (`>= 10` casos reales)**, que sigue pendiente en el frente siguiente.
+
+---
+
+## 4. Actualización: Fallo Cerrado por Ciudad, Muestra Estratificada con IC Wilson 95% y Separación Comercial
+
+1. **Fallo cerrado por ciudad (`calibration.py`):**
+   - `AnchorProbe.measure_with_uncertainty(..., min_city_sample)` nunca hace fallback al promedio nacional cuando `geo` es una ciudad específica y `n_ciudad < min_city_sample`.
+   - `CalibrationEngine.evaluate_gate(...)` contabiliza `unmeasured_count`, marca `within_tolerance=False` y bloquea `APROBADO`.
+2. **Diseño previo estratificado e incertidumbre Wilson 95% (`design_stratified_calibration_sample` + `generate_stratified_calibration_cohort`):**
+   - Con precisión objetivo `±10.0 pp` al 95% (`z=1.96`), el plan previo fija **`required_per_city = 97`** por ciudad verificada y `national_complement = 120` (`total_planned = 508`).
+   - Resultado observado sobre dicha cohorte estratificada (`precision_pp=10.0`, `seed=2026`):
+     - `scope`: `calibracion_atributos_sinteticos` | `commercial_validation_proven = False`
+     - **Gate:** `APROBADO` (`MAE = 2.97 pp`, `0` anclas no medidas)
+     - `ANC-020` Bogotá: `n=126`, sim `42.06%` `[33.8%, 50.79%]` vs `35.4%` (gap `6.66 pp`)
+     - `ANC-021` Medellín: `n=119`, sim `41.18%` `[32.74%, 50.16%]` vs `38.7%` (gap `2.48 pp`)
+     - `ANC-022` Cali (`holdout`): `n=118`, sim `46.61%` `[37.86%, 55.58%]` vs `46.5%` (gap `0.11 pp`)
+     - `ANC-023` Barranquilla (`holdout`): `n=105`, sim `56.19%` `[46.65%, 65.3%]` vs `52.7%` (gap `3.49 pp`)
+3. **Separación de validación comercial (`commercial_validation.py`):**
+   - Se incorporó `CommercialDemandValidator` para evaluar aceptación de oferta/precio y conversión **únicamente contra observaciones reales independientes y documentadas** (`piloto_real`, `encuesta_real_campo`, `experimento_independiente`, `fuente_documentada`), rechazando explícitamente con `RECHAZADO_FUENTE_SINTETICA` cualquier intento de usar salidas de LLM o perfiles sintéticos como observación real.
+

@@ -1012,12 +1012,28 @@ class ReportBuilderV3:
             checks = cal.get("checks") or []
             within_n = sum(1 for c in checks if c.get("within_tolerance") is True)
             out_n = sum(1 for c in checks if c.get("within_tolerance") is False)
-            chk_rows = "\n".join(
-                f"| {c.get('anchor_id')} | {c.get('metric')} | {c.get('anchor_value')} | {c.get('simulated_value')} | "
-                f"{c.get('gap_pp')} pp | {c.get('tolerance_pp', 'N/D')} pp | "
-                f"{'DENTRO' if c.get('within_tolerance') else 'FUERA'} |"
-                for c in checks[:16]
-            ) or "| ANC-000 | Gate cerrado o sin anclas verificadas con captura en disco | N/D | N/D | `PENDIENTE` | `N/D` | `NO_EJECUTADO` |"
+            def _fmt_check_row(c: Dict[str, Any]) -> str:
+                if c.get("unmeasured"):
+                    sim_str = f"NO MEDIDA ({c.get('n', 0)})"
+                    ci_str = "N/D"
+                    gap_str = "N/D"
+                    state_str = "NO_MEDIDA"
+                else:
+                    sim_str = str(c.get("simulated_value"))
+                    lo_v = c.get("ci_95_low_pct")
+                    hi_v = c.get("ci_95_high_pct")
+                    ci_str = "N/D" if lo_v is None else f"[{lo_v}%, {hi_v}%] (n={c.get('n')})"
+                    gap_v = c.get("gap_pp")
+                    gap_str = "N/D" if gap_v is None else f"{gap_v} pp"
+                    state_str = "DENTRO" if c.get("within_tolerance") else "FUERA"
+                return (
+                    f"| {c.get('anchor_id')} | {c.get('metric')} | {c.get('anchor_value')} | "
+                    f"{sim_str} | {ci_str} | {gap_str} | {c.get('tolerance_pp', 'N/D')} pp | {state_str} |"
+                )
+
+            chk_rows = "\n".join(_fmt_check_row(c) for c in checks[:16]) or (
+                "| ANC-000 | Gate cerrado o sin anclas verificadas con captura en disco | N/D | N/D | N/D | `PENDIENTE` | `N/D` | `NO_EJECUTADO` |"
+            )
             return (
                 f"### Calibración Empírica, Estabilidad de Réplicas y Datos Reales — {pname}\n"
                 "#### 1. Separación Encuestas Reales vs. Respuestas Sintéticas\n"
@@ -1026,13 +1042,15 @@ class ReportBuilderV3:
                 "**Resultados de Respuestas Sintéticas (`[SIMULADO]`):**\n"
                 f"- **Muestra analizada:** `{audit.get('surveys_analyzed', 0)}` respuestas sintéticas y `{audit.get('events_analyzed', 0)}` eventos multicanal "
                 f"(modo `{gen_mode_c14}`, modelo(s) `{models_c14}`, `{synth_tag}`). No equivalen a encuestas humanas reales.\n\n"
-                "#### 2. Alcance y Resultado del Gate de Calibración Empírica\n"
+                "#### 2. Calibración de Atributos Sintéticos (No Equivale a Validación Comercial)\n"
+                "- **Alcance metodológico:** este gate mide fidelidad de atributos demográficos, laborales y digitales de los agentes sintéticos frente a estadísticas oficiales; **no valida demanda comercial ni disposición real de pago** (para ello se requiere `CommercialDemandValidator` con pilotos o encuestas reales en campo).\n"
                 f"- **Estado del Gate:** **{cal.get('gate', 'NO_EJECUTADO')}**\n"
                 f"- **Cobertura de anclas:** `{cal.get('verified_anchors_count', 0)}` verificadas de `{cal.get('anchors_count', 40)}` en banco "
-                f"| **Pertinencia sector/geografía:** `{cal.get('sector_geo_anchors', 0)}` anclas pertinentes.\n"
+                f"| **Pertinencia sector/geografía:** `{cal.get('sector_geo_anchors', 0)}` anclas pertinentes "
+                f"| **No medidas:** `{cal.get('unmeasured_count', 0)}`.\n"
                 f"- **Desempeño frente a tolerancias:** `{within_n}` dentro de tolerancia · `{out_n}` fuera de tolerancia "
                 f"| **Brecha media absoluta:** `{cal.get('mean_absolute_gap_pp', 'N/D')} pp`.\n\n"
-                "| ID Ancla | Indicador | Valor Real `[OBSERVADO]` | Medición Cohorte `[SIMULADO]` | Brecha (pp) | Tolerancia (pp) | Estado |\n|---|---|---|---|---|---|---|\n"
+                "| ID Ancla | Indicador | Valor Real `[OBSERVADO]` | Medición Cohorte `[SIMULADO]` | IC 95% (n) | Brecha (pp) | Tolerancia (pp) | Estado |\n|---|---|---|---|---|---|---|---|\n"
                 f"{chk_rows}"
             )
 

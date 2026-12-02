@@ -10,6 +10,15 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
+from .analytics.weighting_and_stats import wilson_ci_95
+
+DEFAULT_MIN_CITY_SAMPLE: int = 5
+CALIBRATION_SCOPE_ID: str = "calibracion_atributos_sinteticos"
+CALIBRATION_SCOPE_LABEL: str = (
+    "Calibración de atributos sintéticos (demográficos, laborales y digitales). "
+    "NO equivale a validación comercial ni observa demanda real de mercado."
+)
+
 
 def _load_anchors_yaml() -> List[Dict[str, Any]]:
     yaml_path = Path(__file__).resolve().parents[2] / "country_packs" / "co" / "anchors.yaml"
@@ -33,26 +42,126 @@ HOLDOUT_ANCHOR_IDS: frozenset[str] = frozenset(
 )
 
 
+def design_stratified_calibration_sample(
+    anchors: List[Dict[str, Any]],
+    *,
+    precision_pp: float = 15.0,
+    confidence_z: float = 1.96,
+    min_per_city: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Calcula antes de correr el tamaño muestral estratificado por ciudad según precisión objetivo (IC 95%)."""
+    clean_prec = max(2.0, min(25.0, float(precision_pp)))
+    margin_ratio = clean_prec / 100.0
+    formula_n = int(math.ceil((float(confidence_z) ** 2) * 0.25 / (margin_ratio ** 2)))
+    req_city = max(DEFAULT_MIN_CITY_SAMPLE, formula_n)
+    if min_per_city is not None:
+        req_city = max(req_city, int(min_per_city))
+
+    cities: List[str] = []
+    seen_low: set[str] = set()
+    for anc in anchors:
+        geo_raw = str(anc.get("geo") or "Nacional").strip()
+        geo_low = geo_raw.lower()
+        if geo_low in ("nacional", "colombia", "") or geo_low in seen_low:
+            continue
+        seen_low.add(geo_low)
+        cities.append(geo_raw)
+
+    planned_by_city = {city: req_city for city in cities}
+    national_complement = max(req_city, 120)
+    total_planned = sum(planned_by_city.values()) + national_complement
+    return {
+        "target_precision_pp": round(clean_prec, 2),
+        "confidence_z": round(float(confidence_z), 3),
+        "required_per_city": req_city,
+        "national_complement": national_complement,
+        "planned_by_city": planned_by_city,
+        "total_planned": total_planned,
+    }
+
+
+def generate_stratified_calibration_cohort(
+    anchors: List[Dict[str, Any]],
+    *,
+    precision_pp: float = 15.0,
+    seed: int = 2026,
+    study_context: Optional[Dict[str, Any]] = None,
+    min_per_city: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """Genera una cohorte estratificada garantizando la cuota requerida por cada ciudad con ancla."""
+    from .persona_engine_v2 import PersonaEngineV2
+
+    plan = design_stratified_calibration_sample(
+        anchors,
+        precision_pp=precision_pp,
+        min_per_city=min_per_city,
+    )
+    engine = PersonaEngineV2("co")
+    sctx = study_context or {}
+    personas: List[Dict[str, Any]] = []
+    for idx, (city, qty) in enumerate(plan["planned_by_city"].items()):
+        sub = engine.generate_cohort(
+            count=qty,
+            study_context=sctx,
+            target_cities=[city],
+            seed=seed + (idx + 1) * 101,
+        )["personas"]
+        personas.extend(sub)
+
+    nat = engine.generate_cohort(
+        count=plan["national_complement"],
+        study_context=sctx,
+        seed=seed,
+    )["personas"]
+    personas.extend(nat)
+    return personas
+
+
 class AnchorProbe:
-    """Interroga los atributos reales de una población sintética para medir cada ancla (sin fórmulas sobre NPS)."""
+    """Interroga atributos reales de una población sintética con fallo cerrado por ciudad y Wilson 95%."""
 
     @staticmethod
-    def measure(anchor: Dict[str, Any], population: List[Dict[str, Any]]) -> Optional[float]:
+    def measure_with_uncertainty(
+        anchor: Dict[str, Any],
+        population: List[Dict[str, Any]],
+        min_city_sample: int = DEFAULT_MIN_CITY_SAMPLE,
+    ) -> Dict[str, Any]:
         if not population:
-            return 0.0
+            return {
+                "measured": False,
+                "value_pct": None,
+                "n": 0,
+                "ci_95_low_pct": None,
+                "ci_95_high_pct": None,
+                "half_width_pp": None,
+                "unmeasured_reason": "Población vacía; sin individuos para medir ancla.",
+            }
 
         metric = str(anchor.get("metric") or "").lower()
-        geo = str(anchor.get("geo") or "Nacional").strip().lower()
+        geo_raw = str(anchor.get("geo") or "Nacional").strip()
+        geo = geo_raw.lower()
 
-        # Filtrar por geografía específica si el ancla es de una ciudad y hay individuos de esa ciudad
+        # Fallo cerrado por ciudad: si requiere ciudad específica y no alcanza el umbral, nunca caer a Nacional
         cohort = population
         if geo not in ("nacional", "colombia", ""):
             city_subset = [
                 p for p in population
                 if geo in str((p.get("layer_1_demographics") or {}).get("city_name") or p.get("city_name") or "").lower()
             ]
-            if len(city_subset) >= 5:
-                cohort = city_subset
+            if len(city_subset) < min_city_sample:
+                return {
+                    "measured": False,
+                    "value_pct": None,
+                    "n": len(city_subset),
+                    "ci_95_low_pct": None,
+                    "ci_95_high_pct": None,
+                    "half_width_pp": None,
+                    "unmeasured_reason": (
+                        f"Muestra local insuficiente para {geo_raw} "
+                        f"(n={len(city_subset)} < umbral={min_city_sample}); sin fallback al promedio nacional."
+                    ),
+                }
+            cohort = city_subset
 
         # Subcohortes estructurales según unidad de medida del ancla
         if "herramientas_digitales" in metric or "facturacion_electronica" in metric:
@@ -160,9 +269,39 @@ class AnchorProbe:
             ):
                 hits += 1.0 if (openness >= 0.48 and l5.get("has_smartphone", True)) else 0.0
             else:
-                return None
+                return {
+                    "measured": False,
+                    "value_pct": None,
+                    "n": n,
+                    "ci_95_low_pct": None,
+                    "ci_95_high_pct": None,
+                    "half_width_pp": None,
+                    "unmeasured_reason": f"Sin sonda explícita para métrica '{metric}'.",
+                }
 
-        return round(100.0 * hits / max(1, n), 2)
+        k_hits = max(0, min(n, int(round(hits))))
+        val_pct = round(100.0 * k_hits / max(1, n), 2)
+        lo, hi = wilson_ci_95(k_hits, n)
+        ci_lo = round(lo * 100.0, 2)
+        ci_hi = round(hi * 100.0, 2)
+        return {
+            "measured": True,
+            "value_pct": val_pct,
+            "n": n,
+            "ci_95_low_pct": ci_lo,
+            "ci_95_high_pct": ci_hi,
+            "half_width_pp": round((ci_hi - ci_lo) / 2.0, 2),
+            "unmeasured_reason": "",
+        }
+
+    @staticmethod
+    def measure(
+        anchor: Dict[str, Any],
+        population: List[Dict[str, Any]],
+        min_city_sample: int = DEFAULT_MIN_CITY_SAMPLE,
+    ) -> Optional[float]:
+        res = AnchorProbe.measure_with_uncertainty(anchor, population, min_city_sample=min_city_sample)
+        return res["value_pct"]
 
 
 class CalibrationEngine:
@@ -174,6 +313,8 @@ class CalibrationEngine:
         study_context: Optional[Dict[str, Any]] = None,
         anchors_override: Optional[List[Dict[str, Any]]] = None,
         population: Optional[List[Dict[str, Any]]] = None,
+        min_city_sample: Optional[int] = None,
+        precision_pp: float = 15.0,
     ) -> Dict[str, Any]:
         sctx = study_context or bundle.get("study_context") or {}
         sector = str(sctx.get("sector") or "general").lower()
@@ -204,48 +345,78 @@ class CalibrationEngine:
                 "executed": False,
                 "status": "NO_EJECUTADO",
                 "gate": "NO_EJECUTADO",
+                "calibration_scope": CALIBRATION_SCOPE_ID,
+                "calibration_scope_label": CALIBRATION_SCOPE_LABEL,
+                "commercial_validation_proven": False,
+                "is_real_market_observation": False,
                 "reason": "anclas verificadas insuficientes (requiere >=15 verificadas y >=5 sector/geo)",
                 "anchors_count": len(all_anchors),
                 "verified_anchors_count": len(verified_anchors),
                 "sector_geo_anchors": len(pertinent_verified),
                 "all_dated": False,
                 "all_verified": False,
+                "unmeasured_count": 0,
                 "mean_absolute_gap_pp": None,
+                "sample_plan": None,
                 "checks": [],
                 "evaluated_at": datetime.now(timezone.utc).isoformat(),
             }
 
-        # Usar población real del estudio si se suministra o muestrear cohorte representativa del Country Pack
+        sample_plan = design_stratified_calibration_sample(
+            verified_anchors,
+            precision_pp=precision_pp,
+            min_per_city=min_city_sample,
+        )
+        effective_min_city = (
+            int(min_city_sample)
+            if min_city_sample is not None
+            else (sample_plan["required_per_city"] if population is None else DEFAULT_MIN_CITY_SAMPLE)
+        )
+
+        # Diseñar y generar cohorte estratificada por ciudad cuando no se suministra población externa
         pop = population
         if not pop:
-            from .persona_engine_v2 import PersonaEngineV2
-
-            pop = PersonaEngineV2("co").generate_cohort(count=300, study_context=sctx, seed=2026)["personas"]
+            pop = generate_stratified_calibration_cohort(
+                verified_anchors,
+                precision_pp=precision_pp,
+                seed=2026,
+                study_context=sctx,
+                min_per_city=min_city_sample,
+            )
 
         probe = AnchorProbe()
         checks: List[Dict[str, Any]] = []
         within_tol = 0
         severe_failures = 0
+        unmeasured_count = 0
         measured_gaps: List[float] = []
         for anc in verified_anchors:
             anc_id = str(anc.get("anchor_id") or anc.get("id") or "")
             split = "holdout" if anc_id in HOLDOUT_ANCHOR_IDS else "train"
             target_v = float(anc["value"])
             tol_pp = float(anc.get("tolerance_pp") or 12.0)
-            sim_v = probe.measure(anc, pop)
-            if sim_v is None:
+            meas = probe.measure_with_uncertainty(anc, pop, min_city_sample=effective_min_city)
+            sim_v = meas["value_pct"]
+            if not meas["measured"] or sim_v is None:
+                unmeasured_count += 1
                 severe_failures += 1
                 checks.append(
                     {
                         "anchor_id": anc_id,
                         "split": split,
+                        "geo": anc.get("geo") or "Nacional",
                         "metric": anc.get("metric"),
                         "anchor_value": target_v,
                         "simulated_value": None,
+                        "n": meas["n"],
+                        "ci_95_low_pct": None,
+                        "ci_95_high_pct": None,
+                        "half_width_pp": None,
                         "gap_pp": None,
                         "tolerance_pp": tol_pp,
                         "within_tolerance": False,
                         "unmeasured": True,
+                        "unmeasured_reason": meas["unmeasured_reason"],
                         "source": anc.get("source_name") or anc.get("source"),
                         "source_url": anc.get("source_url"),
                         "retrieved_at": anc.get("retrieved_at"),
@@ -265,13 +436,19 @@ class CalibrationEngine:
                 {
                     "anchor_id": anc_id,
                     "split": split,
+                    "geo": anc.get("geo") or "Nacional",
                     "metric": anc.get("metric"),
                     "anchor_value": target_v,
                     "simulated_value": sim_v,
+                    "n": meas["n"],
+                    "ci_95_low_pct": meas["ci_95_low_pct"],
+                    "ci_95_high_pct": meas["ci_95_high_pct"],
+                    "half_width_pp": meas["half_width_pp"],
                     "gap_pp": gap,
                     "tolerance_pp": tol_pp,
                     "within_tolerance": passed_tol,
                     "unmeasured": False,
+                    "unmeasured_reason": "",
                     "source": anc.get("source_name") or anc.get("source"),
                     "source_url": anc.get("source_url"),
                     "retrieved_at": anc.get("retrieved_at"),
@@ -279,11 +456,11 @@ class CalibrationEngine:
                 }
             )
 
-        mean_gap = round(sum(measured_gaps) / max(1, len(measured_gaps)), 2)
+        mean_gap = round(sum(measured_gaps) / len(measured_gaps), 2) if measured_gaps else None
         pass_ratio = within_tol / max(1, len(checks))
-        if severe_failures >= 3 or mean_gap > 22.0 or pass_ratio < 0.50:
+        if severe_failures >= 3 or mean_gap is None or mean_gap > 22.0 or pass_ratio < 0.50:
             gate = "NO APROBADO"
-        elif mean_gap <= 12.0 and severe_failures == 0 and pass_ratio >= 0.80:
+        elif unmeasured_count == 0 and mean_gap <= 12.0 and severe_failures == 0 and pass_ratio >= 0.80:
             gate = "APROBADO"
         else:
             gate = "PARCIAL"
@@ -292,9 +469,11 @@ class CalibrationEngine:
             subset = [c for c in checks if c["split"] == split_name]
             gaps = [float(c["gap_pp"]) for c in subset if c["gap_pp"] is not None]
             ok_cnt = sum(1 for c in subset if c["within_tolerance"])
+            unm_cnt = sum(1 for c in subset if c["unmeasured"])
             return {
                 "count": len(subset),
                 "within_tolerance_count": ok_cnt,
+                "unmeasured_count": unm_cnt,
                 "pass_ratio": round(ok_cnt / max(1, len(subset)), 4) if subset else 0.0,
                 "mean_absolute_gap_pp": round(sum(gaps) / len(gaps), 2) if gaps else None,
                 "max_gap_pp": round(max(gaps), 2) if gaps else None,
@@ -304,12 +483,18 @@ class CalibrationEngine:
             "executed": True,
             "status": gate,
             "gate": gate,
+            "calibration_scope": CALIBRATION_SCOPE_ID,
+            "calibration_scope_label": CALIBRATION_SCOPE_LABEL,
+            "commercial_validation_proven": False,
+            "is_real_market_observation": False,
             "anchors_count": len(all_anchors),
             "verified_anchors_count": len(verified_anchors),
             "sector_geo_anchors": len(pertinent_verified),
             "all_dated": True,
             "all_verified": True,
+            "unmeasured_count": unmeasured_count,
             "mean_absolute_gap_pp": mean_gap,
+            "sample_plan": sample_plan,
             "train_summary": _summarize_split("train"),
             "holdout_summary": _summarize_split("holdout"),
             "checks": checks,
@@ -575,21 +760,35 @@ class LLMCalibrationHoldoutRunner:
         self,
         *,
         population: Optional[List[Dict[str, Any]]] = None,
-        sample_size: int = 24,
+        sample_size: Optional[int] = None,
         seed: int = 2026,
         study_context: Optional[Dict[str, Any]] = None,
+        min_city_sample: Optional[int] = None,
+        precision_pp: float = 20.0,
     ) -> Dict[str, Any]:
         sctx = study_context or {"sector": "fintech_escrow", "geographic_scope": "Colombia"}
+        all_anchors = [a for a in _load_anchors_yaml() if a.get("verified") is True]
+        sample_plan = design_stratified_calibration_sample(
+            all_anchors,
+            precision_pp=precision_pp,
+            min_per_city=min_city_sample,
+        )
+        effective_min_city = (
+            int(min_city_sample)
+            if min_city_sample is not None
+            else sample_plan["required_per_city"]
+        )
         if population is None:
-            from .persona_engine_v2 import PersonaEngineV2
-
-            population = PersonaEngineV2("co").generate_cohort(
-                count=max(80, sample_size * 4),
-                study_context=sctx,
+            population = generate_stratified_calibration_cohort(
+                all_anchors,
+                precision_pp=precision_pp,
                 seed=seed,
-            )["personas"]
+                study_context=sctx,
+                min_per_city=effective_min_city,
+            )
 
-        sample = self._select_stratified_sample(list(population), sample_size)
+        target_n = len(population) if sample_size is None else int(sample_size)
+        sample = self._select_stratified_sample(list(population), target_n)
         records: List[Dict[str, Any]] = []
         llm_personas: List[Dict[str, Any]] = []
         requested_models: set[str] = set()
@@ -699,11 +898,16 @@ class LLMCalibrationHoldoutRunner:
         if valid_cnt == 0:
             return {
                 "status": "failed",
+                "calibration_scope": CALIBRATION_SCOPE_ID,
+                "calibration_scope_label": CALIBRATION_SCOPE_LABEL,
+                "commercial_validation_proven": False,
+                "is_real_market_observation": False,
                 "sample_size": len(records),
                 "llm_valid_count": 0,
                 "llm_error_count": err_cnt,
                 "requested_models": sorted(requested_models),
                 "resolved_models": [],
+                "sample_plan": sample_plan,
                 "holdout_gate": {"executed": False, "status": "NO_EJECUTADO"},
                 "records": records,
                 "evaluated_at": datetime.now(timezone.utc).isoformat(),
@@ -713,18 +917,26 @@ class LLMCalibrationHoldoutRunner:
             bundle={},
             study_context=sctx,
             population=llm_personas,
+            min_city_sample=effective_min_city,
+            precision_pp=precision_pp,
         )
         holdout_checks = [c for c in full_gate.get("checks", []) if c.get("split") == "holdout"]
         return {
             "status": "ok" if err_cnt == 0 else "partial",
+            "calibration_scope": CALIBRATION_SCOPE_ID,
+            "calibration_scope_label": CALIBRATION_SCOPE_LABEL,
+            "commercial_validation_proven": False,
+            "is_real_market_observation": False,
             "sample_size": len(records),
             "llm_valid_count": valid_cnt,
             "llm_error_count": err_cnt,
             "requested_models": sorted(requested_models),
             "resolved_models": sorted(resolved_models),
+            "sample_plan": sample_plan,
             "holdout_gate": {
                 "executed": full_gate.get("executed"),
                 "status": full_gate.get("gate"),
+                "unmeasured_count": full_gate.get("unmeasured_count", 0),
                 "holdout_summary": full_gate.get("holdout_summary"),
                 "checks": holdout_checks,
             },
