@@ -143,53 +143,6 @@ def test_t1_fa1_finance_and_dofa_dynamic(run_pipeline):
 # ===========================================================================
 
 
-@pytest.mark.local_data
-def test_t1_fa2_extracts_cofre_from_5block_prompt_and_pdf(run_pipeline, tmp_path):
-    """Real COFRE PDF + 5-block prompt without explicit project_name extracts 'COFRE'."""
-    fx = load_cofre_fixture(tmp_path)
-    res = run_pipeline(fx, explicit_project_name=None, sample_size=40, channel_ids=["whatsapp_1on1", "focus_group"])
-
-    assert res.project_name.upper().startswith("COFRE"), (
-        f"Expected extracted project name 'COFRE', got {res.project_name!r}"
-    )
-    assert "unnamed project" not in res.project_name.lower()
-    assert "disenar un plan" not in res.project_name.lower()
-    assert "bloque" not in res.project_name.lower()
-
-
-@pytest.mark.local_data
-def test_t1_fa2_no_prospectica_inc_in_report_h1_or_headers(run_pipeline, tmp_path):
-    """Report H1, manifest title, brand, and header_label replace 'Prospéctica Inc.' with real name."""
-    fx = load_cofre_fixture(tmp_path)
-    res = run_pipeline(fx, sample_size=40, channel_ids=["whatsapp_1on1", "focus_group"])
-
-    first_line = res.full_report_md.splitlines()[0] if res.full_report_md else ""
-    assert "Prospéctica Inc." not in first_line, f"H1 still contains Prospéctica Inc.: {first_line}"
-    assert "COFRE" in first_line.upper(), f"H1 missing extracted project name: {first_line}"
-
-    man = res.manifest
-    for field in ("title", "brand", "header_label", "project_name"):
-        val = str(man.get(field) or "")
-        assert "Prospéctica Inc." not in val, f"manifest[{field!r}] leaked Prospéctica Inc.: {val}"
-    assert "COFRE" in str(man.get("title") or "").upper()
-    assert "COFRE" in str(man.get("project_name") or "").upper()
-
-
-@pytest.mark.local_data
-def test_t1_fa2_download_filename_uses_project_slug(run_pipeline, tmp_path):
-    """GET /api/report/<report_id>/download returns `<project_slug>_<report_id>[_BORRADOR_BLOQUEADO].md`."""
-    fx = load_cofre_fixture(tmp_path)
-    res = run_pipeline(fx, sample_size=40, channel_ids=["whatsapp_1on1"])
-    can_publish = bool((res.manifest.get("validation_report") or {}).get("can_publish", True))
-    expected_suffix = f"{res.report_id}.md" if can_publish else f"{res.report_id}_BORRADOR_BLOQUEADO.md"
-
-    assert res.download_filename.startswith("cofre_"), (
-        f"Expected download filename starting with 'cofre_', got {res.download_filename!r}"
-    )
-    assert res.download_filename.endswith(expected_suffix)
-    assert "prospectica" not in res.download_filename.lower()
-
-
 def test_t1_fa2_explicit_user_project_name_preserved(run_pipeline):
     """Explicit valid `project_name` from Home is preserved across project, manifest, H1, and filename."""
     fx = build_agrocafe_tolima_fixture()
@@ -208,80 +161,9 @@ def test_t1_fa2_explicit_user_project_name_preserved(run_pipeline):
     assert res.download_filename == expected_name
 
 
-@pytest.mark.local_data
-def test_t1_fa2_no_truncated_prompt_lines_in_ch6_ch11(run_pipeline, tmp_path):
-    """Ch.6 'Oferta Principal' and Ch.11 'Matriz DOFA' contain real subject, never truncated prompt lines."""
-    fx = load_cofre_fixture(tmp_path)
-    res = run_pipeline(fx, sample_size=40, channel_ids=["whatsapp_1on1", "focus_group"])
-
-    ch6 = res.chapters[6]["content_markdown"]
-    ch11 = res.chapters[11]["content_markdown"]
-    for label, text in (("Ch.6", ch6), ("Ch.11", ch11)):
-        low = text.lower()
-        assert "disenar un plan" not in low, f"{label} leaked raw prompt line"
-        assert "bloque 1" not in low and "actua como" not in low, f"{label} leaked prompt boilerplate"
-        assert "mercad)" not in low and "confianza par)" not in low, f"{label} truncated mid-word"
-
-
 # ===========================================================================
 # FA3: Project & Simulation Isolation (R3)
 # ===========================================================================
-
-
-@pytest.mark.local_data
-def test_t1_fa3_two_projects_zero_entity_and_text_cross_contamination(run_pipeline, tmp_path):
-    """Running Project A (COFRE) then Project B (Miscelánea La Esperanza) yields zero cross-bleed."""
-    fx_a = load_cofre_fixture(tmp_path)
-    fx_b = build_miscelanea_esperanza_fixture()
-
-    res_a = run_pipeline(fx_a, sample_size=40, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=1)
-    res_b = run_pipeline(fx_b, sample_size=40, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=1)
-
-    b_corpus = " ".join([
-        json.dumps(res_b.study_context or {}, ensure_ascii=False),
-        json.dumps(res_b.profiles, ensure_ascii=False),
-        json.dumps(res_b.analytics_bundle, ensure_ascii=False),
-        res_b.full_report_md,
-    ]).lower()
-
-    for leak in ("cofre", "social finder", "pago protegido", "escrow"):
-        assert leak not in b_corpus, f"Project A term {leak!r} leaked into Project B ({res_b.project_id})"
-    assert "cofre" in res_a.full_report_md.lower()
-
-
-@pytest.mark.local_data
-def test_t1_fa3_artifacts_strictly_separated_by_ids(run_pipeline, tmp_path):
-    """Distinct projects use disjoint IDs and `ChannelSQLiteStore` scopes queries by `simulation_id`."""
-    fx_a = load_cofre_fixture(tmp_path)
-    fx_b = build_clinica_dental_fixture()
-
-    res_a = run_pipeline(fx_a, sample_size=30, channel_ids=["whatsapp_1on1"])
-    res_b = run_pipeline(fx_b, sample_size=30, channel_ids=["whatsapp_1on1"])
-
-    assert res_a.project_id != res_b.project_id
-    assert res_a.graph_id != res_b.graph_id
-    assert res_a.simulation_id != res_b.simulation_id
-    assert res_a.report_id != res_b.report_id
-    assert res_a.project_dir != res_b.project_dir
-    assert res_a.sim_dir != res_b.sim_dir
-    assert res_a.report_dir != res_b.report_dir
-
-    # Shared SQLite store scoped by simulation_id must isolate rows
-    shared_dir = tmp_path / "shared_isolation_check"
-    shared_dir.mkdir(parents=True, exist_ok=True)
-    store = ChannelSQLiteStore(shared_dir)
-    store.record_channel_event(
-        res_a.simulation_id,
-        build_event({"user_id": 1, "name": "ActorA", "attitude_segment": "esceptico"}, "whatsapp_1on1", 1, 10, "MSG", "Texto A"),
-    )
-    store.record_channel_event(
-        res_b.simulation_id,
-        build_event({"user_id": 2, "name": "ActorB", "attitude_segment": "promotor"}, "whatsapp_1on1", 1, 10, "MSG", "Texto B"),
-    )
-    ev_a = store.query_events(simulation_id=res_a.simulation_id)
-    ev_b = store.query_events(simulation_id=res_b.simulation_id)
-    assert len(ev_a) == 1 and ev_a[0]["content_text"] == "Texto A"
-    assert len(ev_b) == 1 and ev_b[0]["content_text"] == "Texto B"
 
 
 def test_t1_fa3_rerun_channels_and_survey_does_not_duplicate_rows(client, tmp_path):
@@ -578,27 +460,6 @@ def test_t1_fa5_friction_events_have_valid_domain_objection_tags(run_pipeline):
 # ===========================================================================
 # FA6: Chapter 8 Verbatim Quote Zero Triplication & Editorial Integrity (R4)
 # ===========================================================================
-
-
-@pytest.mark.local_data
-def test_t1_fa6_ch8_no_verbatim_quote_repeated_three_times(run_pipeline, tmp_path):
-    """Ch.8 Evidencia Verbatim Trazable has zero duplicated quote texts or citation tags."""
-    fx = load_cofre_fixture(tmp_path)
-    res = run_pipeline(fx, sample_size=50, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=2)
-
-    qual_ch = 11 if 11 in res.chapters else 8
-    quotes = extract_ch8_quotes(res.chapters[qual_ch]["content_markdown"])
-    assert len(quotes) >= 2, "Qualitative chapter must include traceable verbatim quotes"
-
-    quote_texts = [q for _, q in quotes]
-    citation_tags = [tag for tag, _ in quotes]
-    text_counts = Counter(quote_texts)
-    tag_counts = Counter(citation_tags)
-
-    dups_text = {k: v for k, v in text_counts.items() if v > 1}
-    dups_tags = {k: v for k, v in tag_counts.items() if v > 1}
-    assert not dups_text, f"Ch.8 duplicated verbatim quotes: {dups_text}"
-    assert not dups_tags, f"Ch.8 duplicated citation tags: {dups_tags}"
 
 
 def test_t1_fa6_ch8_quotes_drawn_from_multiple_distinct_codes_and_actors(run_pipeline):

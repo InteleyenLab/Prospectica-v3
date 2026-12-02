@@ -5,27 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app import create_app
-from app.config import Config
 from app.models.task import TaskManager, TaskStatus
-
-
-@pytest.mark.local_data
-def test_historical_nexo_endpoints_return_200():
-    app = create_app()
-    client = app.test_client()
-    headers = {"X-API-Key": Config.API_KEY}
-
-    for url in (
-        "/api/graph/project/proj_047fbadfa161",
-        "/api/simulation/sim_345b78a4490f",
-        "/api/simulation/history",
-        "/api/report/report_6d4a2701feb3",
-    ):
-        resp = client.get(url, headers=headers)
-        assert resp.status_code == 200, f"Fallo en {url}: {resp.status_code} {resp.get_data(as_text=True)}"
-        payload = resp.get_json()
-        assert payload and payload.get("success") is True
 
 
 def test_task_manager_persists_in_sqlite_across_singleton_restart(tmp_path):

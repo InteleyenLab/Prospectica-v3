@@ -530,6 +530,14 @@ class ReportValidator:
             v51_causes.append(
                 f"Contradicción de procedencia: llm_verified_records={llm_ver_n} con generation_mode='{gen_mode}' y prompt_hashes_present={audit.get('prompt_hashes_present')}"
             )
+        req_mode = str(audit.get("requested_mode") or "").strip()
+        llm_run_status = str(audit.get("llm_run_status") or "").strip()
+        if req_mode == "llm_agent" and llm_run_status in ("PARCIAL", "FALLIDO_FALLBACK"):
+            mb = audit.get("mode_breakdown") or {}
+            rules_info = mb.get("rules_domain") or {}
+            v51_causes.append(
+                f"Corrida llm_agent {llm_run_status}: {rules_info.get('count', 'parte')} registros ({rules_info.get('pct', 'N/D')}%) cayeron en fallback rules_domain"
+            )
         add_rule(
             "V-51",
             "Trazabilidad",

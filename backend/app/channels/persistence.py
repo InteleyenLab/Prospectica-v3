@@ -319,6 +319,8 @@ class ChannelSQLiteStore:
                 ("purchase_intent_0_10", "INTEGER DEFAULT 5"),
                 ("model_name", "TEXT"),
                 ("model_family", "TEXT"),
+                ("requested_model", "TEXT"),
+                ("resolved_model", "TEXT"),
                 ("prompt_hash", "TEXT"),
                 ("seed_used", "INTEGER"),
             ):
@@ -335,8 +337,8 @@ class ChannelSQLiteStore:
                     nms_intent_expensive, gg_grid_json, preferred_channel,
                     main_objection, verbatim_response, respondent_weight,
                     generation_mode, awareness, consideration, purchase_intent_0_10,
-                    model_name, model_family, prompt_hash, seed_used, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    model_name, model_family, requested_model, resolved_model, prompt_hash, seed_used, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     (
@@ -378,6 +380,8 @@ class ChannelSQLiteStore:
                         r.get("purchase_intent_0_10", 5),
                         r.get("model_name"),
                         r.get("model_family"),
+                        r.get("requested_model"),
+                        r.get("resolved_model"),
                         r.get("prompt_hash"),
                         r.get("seed_used"),
                         r["created_at"],

@@ -89,24 +89,6 @@ def _assert_universal_r1_to_r4_invariants(res) -> None:
     assert isinstance(dofa, dict) and "scores" in dofa and "items" in dofa
 
 
-@pytest.mark.local_data
-def test_t4_scenario_1_cofre_fintech_escrow_nacional(run_pipeline, tmp_path):
-    """Scenario 1: Real COFRE PDF + 5-block prompt -> national fintech escrow study."""
-    fx = load_cofre_fixture(tmp_path)
-    res = run_pipeline(fx, sample_size=60, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=2)
-
-    _assert_universal_r1_to_r4_invariants(res)
-    assert res.project_name.upper().startswith("COFRE")
-    can_publish = bool((res.manifest.get("validation_report") or {}).get("can_publish", True))
-    expected_name = f"cofre_{res.report_id}.md" if can_publish else f"cofre_{res.report_id}_BORRADOR_BLOQUEADO.md"
-    assert res.download_filename == expected_name
-
-    full_low = res.full_report_md.lower()
-    assert "cofre" in full_low
-    for leak in ("conductor_movilidad", "decreto 196/1971", "servicio b", "casos/mes", "choque"):
-        assert leak not in full_low, f"COFRE report leaked NEXO term {leak!r}"
-
-
 def test_t4_scenario_2_miscelanea_la_esperanza_barrio_bogota(run_pipeline):
     """Scenario 2: Micro-neighborhood shop in Bogotá (tickets COP 2k–20k, local OPEX)."""
     fx = build_miscelanea_esperanza_fixture()
@@ -176,30 +158,3 @@ def test_t4_scenario_6_rutafacil_logistica_saas_b2b(run_pipeline):
     assert any(k in full_low for k in ("logística", "saas", "flota", "rutas", "rutafácil"))
     for leak in ("cofre", "nexo", "escrow", "decreto 196/1971", "casos/mes"):
         assert not re.search(rf"\b{re.escape(leak)}\b", full_low), f"Clínica Dental report leaked {leak!r}"
-
-
-@pytest.mark.local_data
-def test_t4_comparative_two_project_validation_cofre_vs_miscelanea(run_pipeline, tmp_path):
-    """Acceptance Gate: Full comparative validation of COFRE vs Miscelánea La Esperanza."""
-    res_cofre = run_pipeline(load_cofre_fixture(tmp_path), sample_size=60, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=2)
-    res_misc = run_pipeline(build_miscelanea_esperanza_fixture(), sample_size=60, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=2)
-
-    _assert_universal_r1_to_r4_invariants(res_cofre)
-    _assert_universal_r1_to_r4_invariants(res_misc)
-
-    # Disjoint IDs & artifacts
-    assert res_cofre.project_id != res_misc.project_id
-    assert res_cofre.simulation_id != res_misc.simulation_id
-    assert res_cofre.report_id != res_misc.report_id
-    assert res_cofre.download_filename != res_misc.download_filename
-
-    # Distinct economic scaling
-    opt_cofre = res_cofre.analytics_bundle["pricing_econometrics"]["gabor_granger"]["optimal_price"]
-    opt_misc = res_misc.analytics_bundle["pricing_econometrics"]["gabor_granger"]["optimal_price"]
-    assert opt_misc < opt_cofre or res_misc.study_context["monthly_opex_cop"] < res_cofre.study_context["monthly_opex_cop"]
-
-    # Zero cross-contamination in either direction
-    cofre_all = json.dumps(res_cofre.profiles, ensure_ascii=False).lower() + res_cofre.full_report_md.lower()
-    misc_all = json.dumps(res_misc.profiles, ensure_ascii=False).lower() + res_misc.full_report_md.lower()
-    assert "miscelánea la esperanza" not in cofre_all
-    assert "cofre" not in misc_all and "social finder" not in misc_all

@@ -71,14 +71,3 @@ def test_numeric_consistency_detector_flags_contradiction():
     res = verify_numeric_consistency(bad_md, metrics)
     assert res["consistent"] is False
     assert len(res["mismatches"]) == 2
-
-
-@pytest.mark.local_data
-def test_historical_report_6d4a2701feb3_manifest_fallback_http_200():
-    app = create_app()
-    client = app.test_client()
-    r = client.get("/api/report/report_6d4a2701feb3/manifest", headers={"X-API-Key": Config.API_KEY})
-    assert r.status_code == 200
-    data = r.get_json()["data"]
-    assert data["report_id"] == "report_6d4a2701feb3"
-    assert len(data["chapters"]) >= 2

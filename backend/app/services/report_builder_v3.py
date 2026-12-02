@@ -264,11 +264,30 @@ class ReportBuilderV3:
             and bool(conf_at)
             and conf_at.lower() not in ("none", "null", "pendiente")
         )
+        from .agent_survey_runner import _extract_domain_profile
+
+        dom_prof = _extract_domain_profile(sctx)
+        dom_res = sctx.get("domain_model_resolution") or {
+            "resolved_domain": dom_prof["domain"],
+            "domain_label": dom_prof["domain_label"],
+            "is_fallback_general_service": dom_prof["is_fallback_general_service"],
+            "confidence_ceiling": dom_prof["confidence_ceiling"],
+            "assumptions": {
+                "assumption": dom_prof["assumption"],
+                "justification": dom_prof["justification"],
+                "source": dom_prof["source"],
+            },
+        }
         provenance_metadata = {
             "git_commit": git_commit,
             "engine_version": "Prospéctica-V3.1",
             "effective_mode": gen_mode,
+            "requested_mode": audit.get("requested_mode"),
+            "llm_run_status": audit.get("llm_run_status"),
+            "mode_breakdown": audit.get("mode_breakdown") or {},
             "models_used": audit.get("models_used") or ["none"],
+            "run_reproducibility_snapshot": audit.get("run_reproducibility_snapshot") or {},
+            "domain_model_resolution": dom_res,
             "monte_carlo_seed": mc.get("seed"),
             "generated_at": generated_at_iso,
             "analytics_bundle_id": str(bundle.get("simulation_id") or simulation_id),
@@ -624,6 +643,19 @@ class ReportBuilderV3:
                     f"| Eventos multicanal | `{ev_rec}` | `{ev_an}` | `{max(0, ev_rec - ev_an)}` | `{ev_an}` | `-` |\n"
                     f"| Encuestas | `{sr_rec}` | `{sr_an}` | `{max(0, sr_rec - sr_an)}` | `{sr_an}` | `-` |"
                 )
+            mode_breakdown = prov_meta.get("mode_breakdown") or audit.get("mode_breakdown") or {}
+            mode_breakdown_txt = (
+                " · ".join(f"{m}={info.get('count', 0)} ({info.get('pct', 0.0)}%)" for m, info in mode_breakdown.items())
+                if mode_breakdown
+                else f"{gen_mode}=100.0%"
+            )
+            llm_run_status_txt = str(prov_meta.get("llm_run_status") or audit.get("llm_run_status") or "NO_APLICA")
+            repro_snap = prov_meta.get("run_reproducibility_snapshot") or audit.get("run_reproducibility_snapshot") or {}
+            pinned_model_txt = str(repro_snap.get("pinned_model") or "no fijado")
+            dom_res_c0 = prov_meta.get("domain_model_resolution") or {}
+            dom_name_c0 = str(dom_res_c0.get("resolved_domain") or "general_service")
+            dom_ceil_c0 = str(dom_res_c0.get("confidence_ceiling") or "N/D")
+            dom_just_c0 = str(((dom_res_c0.get("assumptions") or {}).get("justification")) or "Sin justificación explícita")
             return (
                 heuristic_warn
                 + f"> {SYNTHETIC_DISCLOSURE_NOTICE}\n\n"
@@ -639,8 +671,10 @@ class ReportBuilderV3:
                 f"| Proyecto evaluado | **{pname}** `[CLIENTE]` |\n"
                 f"| Alcance y oferta base | {offer_summary} `[CLIENTE]` |\n"
                 f"| Versión del motor | `Prospéctica-V3.1` (Commit Git: `{git_commit}`) |\n"
-                f"| Modo efectivo | `{gen_mode}` |\n"
-                f"| Modelo(s) usado(s) | `{models_txt}` |\n"
+                f"| Modo efectivo / Estado corrida LLM | `{gen_mode}` (Estado LLM: `{llm_run_status_txt}`) |\n"
+                f"| Proporción de registros por modo | `{mode_breakdown_txt}` |\n"
+                f"| Modelo(s) usado(s) (fijado vs resuelto) | Fijado: `{pinned_model_txt}` · Resuelto(s): `{models_txt}` |\n"
+                f"| Modelo de dominio y límite | `{dom_name_c0}` (Techo: `{dom_ceil_c0}` — {dom_just_c0}) `[ASUMIDO]` |\n"
                 f"| Semilla Monte Carlo | `{mc_seed_txt}` |\n"
                 f"| Fecha de generación (UTC) | `{gen_date_txt}` |\n"
                 f"| Paquete analítico (ID) | `{bundle_id_txt}` |\n"
@@ -1009,6 +1043,9 @@ class ReportBuilderV3:
             )
             gen_mode_c14 = str(prov_meta.get("effective_mode") or bundle.get("generation_mode") or audit.get("generation_mode") or "heuristic")
             models_c14 = ", ".join(str(m) for m in (prov_meta.get("models_used") or audit.get("models_used") or ["none"]))
+            mb_c14 = prov_meta.get("mode_breakdown") or audit.get("mode_breakdown") or {}
+            mb_c14_txt = " · ".join(f"{m}={info.get('count', 0)} ({info.get('pct', 0.0)}%)" for m, info in mb_c14.items()) or gen_mode_c14
+            llm_stat_c14 = str(prov_meta.get("llm_run_status") or audit.get("llm_run_status") or "NO_APLICA")
             checks = cal.get("checks") or []
             within_n = sum(1 for c in checks if c.get("within_tolerance") is True)
             out_n = sum(1 for c in checks if c.get("within_tolerance") is False)
@@ -1041,7 +1078,7 @@ class ReportBuilderV3:
                 f"{real_section}\n\n"
                 "**Resultados de Respuestas Sintéticas (`[SIMULADO]`):**\n"
                 f"- **Muestra analizada:** `{audit.get('surveys_analyzed', 0)}` respuestas sintéticas y `{audit.get('events_analyzed', 0)}` eventos multicanal "
-                f"(modo `{gen_mode_c14}`, modelo(s) `{models_c14}`, `{synth_tag}`). No equivalen a encuestas humanas reales.\n\n"
+                f"(modo efectivo `{gen_mode_c14}`, estado corrida LLM `{llm_stat_c14}`, proporción `{mb_c14_txt}`, modelo(s) `{models_c14}`, `{synth_tag}`). No equivalen a encuestas humanas reales.\n\n"
                 "#### 2. Calibración de Atributos Sintéticos (No Equivale a Validación Comercial)\n"
                 "- **Alcance metodológico:** este gate mide fidelidad de atributos demográficos, laborales y digitales de los agentes sintéticos frente a estadísticas oficiales; **no valida demanda comercial ni disposición real de pago** (para ello se requiere `CommercialDemandValidator` con pilotos o encuestas reales en campo).\n"
                 f"- **Estado del Gate:** **{cal.get('gate', 'NO_EJECUTADO')}**\n"

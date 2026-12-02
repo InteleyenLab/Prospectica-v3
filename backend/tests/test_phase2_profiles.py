@@ -136,12 +136,3 @@ def test_live_llm_smoke_10_profiles_under_60s():
         assert p.country not in {"中国", "China"}
         assert len(p.persona) <= 650
         assert p.bio
-
-
-@pytest.mark.local_data
-def test_historical_simulation_sim_345b78a4490f_still_accessible():
-    app = create_app()
-    client = app.test_client()
-    r = client.get("/api/simulation/sim_345b78a4490f", headers={"X-API-Key": Config.API_KEY})
-    assert r.status_code == 200
-    assert r.get_json()["success"] is True

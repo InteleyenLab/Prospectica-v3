@@ -85,6 +85,11 @@ def _load_domain_models() -> Dict[str, Any]:
     return _DOMAIN_MODELS_CACHE
 
 
+def clear_domain_models_cache() -> None:
+    global _DOMAIN_MODELS_CACHE
+    _DOMAIN_MODELS_CACHE = None
+
+
 def _extract_domain_profile(study_context: Dict[str, Any]) -> Dict[str, Any]:
     """Resuelve modelo de dominio desde domain_models.yaml por clave exacta, sin ramificar por palabras clave de la idea (Regla 15)."""
     sctx = study_context or {}
@@ -131,6 +136,8 @@ def _extract_domain_profile(study_context: Dict[str, Any]) -> Dict[str, Any]:
         "domain": selected_id,
         "domain_label": str(spec.get("label") or ("sin modelo de dominio" if no_dom else selected_id)),
         "no_domain_model": no_dom,
+        "is_fallback_general_service": no_dom,
+        "confidence_ceiling": "Grado D" if no_dom else "Según calibración empírica y datos reales",
         "assumption": bool(spec.get("assumption", True)),
         "justification": str(spec.get("justification") or ""),
         "source": str(spec.get("source") or ""),
@@ -158,9 +165,19 @@ class AgentSurveyRunner:
         self,
         llm_gateway: Optional[UnifiedLLMGateway] = None,
         use_live_llm: bool = False,
+        pinned_provider: Optional[str] = None,
+        pinned_model: Optional[str] = None,
+        require_pinned_model: bool = False,
     ):
+        if require_pinned_model and (not pinned_model or str(pinned_model).strip().lower() == "auto"):
+            raise ValueError(
+                "Para corridas LLM reproducibles debes fijar pinned_model explícito (no 'auto')."
+            )
         self._llm_gateway = llm_gateway
         self.use_live_llm = bool(use_live_llm)
+        self.pinned_provider = str(pinned_provider).strip() if pinned_provider else None
+        self.pinned_model = str(pinned_model).strip() if pinned_model else None
+        self.require_pinned_model = bool(require_pinned_model)
         self.last_domain_label: str = "sin modelo de dominio"
         self.last_no_domain_model: bool = True
 
@@ -208,6 +225,12 @@ class AgentSurveyRunner:
 
     def evaluate_task(self, task: RespondentTask) -> Dict[str, Any]:
         """Evalúa una unidad agente-idea-precio con trazabilidad y esquema estricto."""
+        if self.pinned_model:
+            task.model_name = self.pinned_model
+            if self.pinned_provider:
+                _, task.model_family = infer_provider_and_family(self.pinned_model, self.pinned_provider)
+        requested_model = self.pinned_model or task.model_name or "unknown"
+        resolved_model = "none"
         messages = self.build_agent_prompt(task)
         prompt_hash: Optional[str] = None
         llm_payload: Optional[Dict[str, Any]] = None
@@ -226,22 +249,27 @@ class AgentSurveyRunner:
                     llm_payload = candidate
                     llm_ok = True
                     meta = getattr(gw, "last_audit_metadata", None) or {}
-                    prompt_hash = str(meta.get("prompt_hash") or compute_prompt_hash(messages, task.model_name, seed=task.seed))
-                    task.model_name = str(meta.get("model") or task.model_name or "unknown")
+                    prompt_hash = str(meta.get("prompt_hash") or compute_prompt_hash(messages, requested_model, seed=task.seed))
+                    resolved_model = str(meta.get("resolved_model") or meta.get("model") or requested_model or "unknown")
+                    task.model_name = resolved_model
                     task.model_family = str(meta.get("model_family") or task.model_family or "unknown")
             except Exception as exc:  # noqa: BLE001
-                logger.warning(f"Fallback controlado en agente {task.slot_index} ({task.model_name}): {exc}")
+                logger.warning(f"Fallback controlado en agente {task.slot_index} ({requested_model}): {exc}")
 
         mode_used = "llm_agent" if llm_ok else "rules_domain"
         if not llm_ok:
             prompt_hash = None
             task.model_name = "none"
             task.model_family = "none"
+            resolved_model = "none"
 
         dom_prof = _extract_domain_profile(task.study_context)
         self.last_domain_label = dom_prof["domain_label"]
         self.last_no_domain_model = bool(dom_prof["no_domain_model"])
-        return self._synthesize_validated_evaluation(task, prompt_hash, mode_used, llm_payload=llm_payload)
+        out = self._synthesize_validated_evaluation(task, prompt_hash, mode_used, llm_payload=llm_payload)
+        out["requested_model"] = requested_model
+        out["resolved_model"] = resolved_model
+        return out
 
     @staticmethod
     def _synthesize_validated_evaluation(

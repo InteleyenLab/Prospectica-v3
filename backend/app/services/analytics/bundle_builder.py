@@ -137,25 +137,83 @@ class AnalyticsBundleBuilder:
         )
         gen_mode = "llm_agent" if has_llm_agent else ("rules_domain" if has_rules_domain else "heuristic")
         models_used = sorted({
-            str(s.get("model_name") or "").strip()
+            str(s.get("resolved_model") or s.get("model_name") or "").strip()
             for s in data.survey_responses
-            if str(s.get("model_name") or "").strip() and str(s.get("model_name") or "").strip().lower() != "none"
+            if str(s.get("resolved_model") or s.get("model_name") or "").strip()
+            and str(s.get("resolved_model") or s.get("model_name") or "").strip().lower() != "none"
         })
         llm_verified_records = sum(
             1
             for s in data.survey_responses
             if s.get("generation_mode") == "llm_agent"
             and bool(str(s.get("prompt_hash") or "").strip())
-            and bool(str(s.get("model_name") or "").strip())
-            and str(s.get("model_name") or "").strip().lower() != "none"
+            and bool(str(s.get("resolved_model") or s.get("model_name") or "").strip())
+            and str(s.get("resolved_model") or s.get("model_name") or "").strip().lower() != "none"
         )
         prompt_hashes_present = bool(data.survey_responses) and llm_verified_records == len(data.survey_responses)
 
+        total_sr = len(data.survey_responses)
+        mode_counts: Dict[str, int] = {}
+        city_comp: Dict[str, int] = {}
+        stratum_comp: Dict[str, int] = {}
+        seeds_used: List[int] = []
+        for sr in data.survey_responses:
+            m_key = str(sr.get("generation_mode") or "heuristic").strip() or "heuristic"
+            mode_counts[m_key] = mode_counts.get(m_key, 0) + 1
+            cname = str(sr.get("city_name") or "Desconocida")
+            city_comp[cname] = city_comp.get(cname, 0) + 1
+            stcode = str(sr.get("stratum_code") or "N/D")
+            stratum_comp[stcode] = stratum_comp.get(stcode, 0) + 1
+            if sr.get("seed_used") is not None:
+                try:
+                    seeds_used.append(int(sr["seed_used"]))
+                except (TypeError, ValueError):
+                    pass
+
+        mode_breakdown = {
+            m: {
+                "count": cnt,
+                "pct": round(100.0 * cnt / total_sr, 2) if total_sr > 0 else 0.0,
+            }
+            for m, cnt in sorted(mode_counts.items())
+        }
+        requested_mode = str((study_ctx or {}).get("survey_mode") or "unknown").strip()
+        llm_cnt = mode_counts.get("llm_agent", 0)
+        if requested_mode == "llm_agent":
+            if total_sr == 0 or llm_cnt == 0:
+                llm_run_status = "FALLIDO_FALLBACK"
+            elif llm_cnt < total_sr:
+                llm_run_status = "PARCIAL"
+            else:
+                llm_run_status = "COMPLETO"
+        else:
+            llm_run_status = "NO_APLICA"
+
+        run_reproducibility_snapshot = {
+            "seed": (study_ctx or {}).get("simulation_seed") or (min(seeds_used) if seeds_used else None),
+            "monte_carlo_seed": (finance_out.get("monte_carlo") or {}).get("seed"),
+            "requested_mode": requested_mode,
+            "llm_run_status": llm_run_status,
+            "pinned_provider": (study_ctx or {}).get("pinned_provider"),
+            "pinned_model": (study_ctx or {}).get("pinned_model"),
+            "resolved_models": models_used or ["none"],
+            "price_ladder_cop": (study_ctx or {}).get("price_ladder_cop") or [],
+            "unit_var_cost_cop": (study_ctx or {}).get("unit_var_cost_cop"),
+            "monthly_opex_cop": (study_ctx or {}).get("monthly_opex_cop"),
+            "sample_size": total_sr,
+            "city_composition": city_comp,
+            "stratum_composition": stratum_comp,
+        }
+
         audit_dict = data.audit.to_dict()
         audit_dict["generation_mode"] = gen_mode
+        audit_dict["requested_mode"] = requested_mode
+        audit_dict["llm_run_status"] = llm_run_status
+        audit_dict["mode_breakdown"] = mode_breakdown
         audit_dict["models_used"] = models_used or ["none"]
         audit_dict["prompt_hashes_present"] = prompt_hashes_present
         audit_dict["llm_verified_records"] = llm_verified_records
+        audit_dict["run_reproducibility_snapshot"] = run_reproducibility_snapshot
 
         core_payload = {
             "simulation_id": simulation_id,

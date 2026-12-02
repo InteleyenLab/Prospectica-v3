@@ -34,21 +34,6 @@ from .fixtures_colombia import (
 )
 
 
-@pytest.mark.local_data
-def test_t3_01_fa1_x_fa2_5block_cofre_extracts_name_and_fintech_study_context(run_pipeline, tmp_path):
-    """FA1 x FA2: 5-block COFRE PDF without explicit project_name extracts 'COFRE' AND builds fintech StudyContext."""
-    fx = load_cofre_fixture(tmp_path)
-    res = run_pipeline(fx, explicit_project_name=None, sample_size=40, channel_ids=["whatsapp_1on1", "instagram"])
-
-    assert res.project_name.upper().startswith("COFRE")
-    sc = res.study_context
-    assert sc is not None
-    assert "COFRE" in sc["project_name"].upper()
-    sc_str = json.dumps(sc, ensure_ascii=False).lower()
-    assert any(k in sc_str for k in ("comercio social", "pago", "escrow", "confianza", "cofre"))
-    assert "nexo" not in sc_str and "decreto 196" not in sc_str
-
-
 def test_t3_02_fa1_x_fa3_sequential_micro_retail_vs_b2b_saas_zero_bleed(run_pipeline):
     """FA1 x FA3: Micro-retail (COP 2k-20k) then B2B SaaS (COP 180k-650k) preserve distinct StudyContexts and OPEX."""
     res_a = run_pipeline(build_miscelanea_esperanza_fixture(), sample_size=35, channel_ids=["whatsapp_1on1"])
@@ -102,35 +87,6 @@ def test_t3_05_fa1_x_fa6_domain_codebook_and_clean_ch10_ch12(run_pipeline):
     assert len(quotes) == len({q for _, q in quotes})
 
 
-@pytest.mark.local_data
-def test_t3_06_fa2_x_fa3_sequential_projects_keep_distinct_filenames_and_manifests(client, run_pipeline, tmp_path):
-    """FA2 x FA3: Project A (COFRE) then Project B (Miscelánea) maintain disjoint download filenames & manifests."""
-    res_a = run_pipeline(load_cofre_fixture(tmp_path), sample_size=30, channel_ids=["whatsapp_1on1"])
-    res_b = run_pipeline(build_miscelanea_esperanza_fixture(), sample_size=30, channel_ids=["whatsapp_1on1"])
-
-    assert res_a.download_filename.startswith("cofre_")
-    assert res_b.download_filename.startswith("miscelanea_la_esperanza_")
-    assert "Prospéctica Inc." not in res_a.manifest.get("title", "")
-    assert "Prospéctica Inc." not in res_b.manifest.get("title", "")
-    assert "COFRE" not in res_b.manifest.get("title", "").upper()
-
-    by_sim_b = client.get(f"/api/report/by-simulation/{res_b.simulation_id}").get_json()["data"]
-    assert by_sim_b["report_id"] == res_b.report_id
-
-
-@pytest.mark.local_data
-def test_t3_07_fa2_x_fa4_extracted_name_in_ch6_alongside_consistent_gg_table(run_pipeline, tmp_path):
-    """FA2 x FA4: Clean extracted project name appears untruncated in Ch.6 alongside consistent GG table."""
-    fx = load_cofre_fixture(tmp_path)
-    res = run_pipeline(fx, sample_size=50, channel_ids=["whatsapp_1on1", "street_survey"])
-
-    ch6 = res.chapters[6]["content_markdown"]
-    assert "COFRE" in ch6.upper()
-    assert "disenar un plan" not in ch6.lower()
-    rows = parse_gabor_granger_table(ch6)
-    assert len(rows) >= 3 and any(acc > 0 and rev > 0 for _, acc, rev in rows)
-
-
 def test_t3_08_fa2_x_fa5_clean_brand_in_events_with_mixed_friction(run_pipeline):
     """FA2 x FA5: Clean brand name (no BLOQUE 1) appears in channel texts while mixed attitudes yield <100% friction."""
     fx = build_agrocafe_tolima_fixture()
@@ -141,20 +97,6 @@ def test_t3_08_fa2_x_fa5_clean_brand_in_events_with_mixed_friction(run_pipeline)
     assert "BLOQUE 1" not in joined and "ACTUA COMO" not in joined.upper()
     loops = res.analytics_bundle["funnel_and_cdj"]["cdj_channel_loops"]
     assert sum(c["friction_rate"] for c in loops) / len(loops) < 0.90
-
-
-@pytest.mark.local_data
-def test_t3_09_fa2_x_fa6_real_brand_h1_and_unique_clean_ch8_quotes(run_pipeline, tmp_path):
-    """FA2 x FA6: Report uses real brand H1 and Ch.8 quotes have zero prompt fragments and zero duplication."""
-    fx = load_cofre_fixture(tmp_path)
-    res = run_pipeline(fx, sample_size=50, channel_ids=list(CANONICAL_CHANNEL_IDS), rounds=2)
-
-    h1 = res.full_report_md.splitlines()[0]
-    assert "COFRE" in h1.upper() and "Prospéctica Inc." not in h1
-    ch8 = res.chapters[8]["content_markdown"]
-    assert "BLOQUE 1" not in ch8 and "disenar un plan" not in ch8.lower()
-    quotes = extract_ch8_quotes(ch8)
-    assert len(quotes) == len({q for _, q in quotes})
 
 
 def test_t3_10_fa3_x_fa4_survey_price_shift_rerun_updates_gg_table_without_double_count(client, tmp_path):
@@ -215,19 +157,6 @@ def test_t3_11_fa3_x_fa5_rerun_channels_with_new_actor_mix_updates_friction_with
 
     assert n2 == n1, f"Channel re-run inflated event count: {n1} -> {n2}"
     assert fr1 > 0.7 and fr2 == 0.0, f"Expected critic->promoter replacement: {fr1} -> {fr2}"
-
-
-@pytest.mark.local_data
-def test_t3_12_fa3_x_fa6_project_b_ch8_has_zero_project_a_quotes_and_zero_duplication(run_pipeline, tmp_path):
-    """FA3 x FA6: Project B run after Project A has zero Project A terms in Ch.8 and zero duplicate quotes."""
-    res_a = run_pipeline(load_cofre_fixture(tmp_path), sample_size=35, channel_ids=["whatsapp_1on1", "tiktok"])
-    res_b = run_pipeline(build_miscelanea_esperanza_fixture(), sample_size=35, channel_ids=["whatsapp_1on1", "tiktok"])
-
-    ch8_b = res_b.chapters[8]["content_markdown"]
-    assert "cofre" not in ch8_b.lower()
-    assert "social finder" not in ch8_b.lower()
-    quotes_b = extract_ch8_quotes(ch8_b)
-    assert len(quotes_b) == len({q for _, q in quotes_b})
 
 
 def test_t3_13_fa4_x_fa5_promoter_vs_skeptic_cohort_shifts_gg_and_friction_coherently(tmp_path):

@@ -108,6 +108,32 @@ domain_models:
       - tarifa_dinamica_en_hora_pico
       - respaldo_ante_dano_o_perdida
 
+  local_discovery_marketplace:
+    assumption: true
+    label: "Descubrimiento comercial local y directorio B2B2C"
+    no_domain_model: false
+    sector_keys: ["local_discovery", "directorio_comercios", "social_discovery", "local_discovery_marketplace"]
+    justification: "Directorios y marketplaces de descubrimiento local dependen de densidad de comercios verificados, frecuencia de búsqueda barrial y confianza en reseñas o promociones."
+    source: "Supuesto de modelado Prospéctica CO v3.1 para plataformas de descubrimiento comercial local."
+    unit_value_ratio: 0.011
+    base_utility: 0.50
+    trust_sensitivity: 0.65
+    category_ceiling_cop: 45000.0
+    pain_base: 5.7
+    weights:
+      inst_trust: 0.16
+      digital_mat: 0.20
+      scam_exp: -0.18
+      risk_av: -0.14
+      openness: 0.18
+      price_sens: -0.10
+      tier_norm: 0.08
+    domain_objections:
+      - falta_comercios_verificados_cerca
+      - resenas_o_promociones_desactualizadas
+      - preferencia_busqueda_en_redes_gratuitas
+      - duda_costo_suscripcion_comercio
+
   general_service:
     assumption: true
     label: "sin modelo de dominio"

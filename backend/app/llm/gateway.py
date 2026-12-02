@@ -623,7 +623,7 @@ class UnifiedLLMGateway:
     ) -> Any:
         prepared = self._prepare_and_audit(messages, budget_profile, seed)
         extra = {"seed": int(seed)} if seed is not None else None
-        return create_chat_completion(
+        resp = create_chat_completion(
             self.client,
             model=self.model,
             messages=prepared,
@@ -636,6 +636,10 @@ class UnifiedLLMGateway:
             sleep_fn=sleep_fn,
             extra_kwargs=extra,
         )
+        resolved = getattr(resp, "model", None)
+        if resolved:
+            self.last_audit_metadata["resolved_model"] = str(resolved)
+        return resp
 
     async def acreate_completion(
         self,

@@ -1372,11 +1372,27 @@ def extract_and_build_study_context(
         regulatory_scope=regulatory_scope,
     )
 
+    from .agent_survey_runner import _extract_domain_profile
+
+    domain_profile = _extract_domain_profile({"project_name": project_name, "sector": sector, "domain_model_id": sector})
+    domain_model_resolution = {
+        "resolved_domain": domain_profile["domain"],
+        "domain_label": domain_profile["domain_label"],
+        "is_fallback_general_service": domain_profile["is_fallback_general_service"],
+        "confidence_ceiling": domain_profile["confidence_ceiling"],
+        "assumptions": {
+            "assumption": domain_profile["assumption"],
+            "justification": domain_profile["justification"],
+            "source": domain_profile["source"],
+        },
+    }
+
     study_context: Dict[str, Any] = {
         "project_id": project_id,
         "project_name": project_name,
         "project_slug": project_slug,
         "sector": sector,
+        "domain_model_resolution": domain_model_resolution,
         "business_model": business_model,
         "business_model_template": bm_template,
         "confirmed": False,
